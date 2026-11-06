@@ -85,6 +85,22 @@ const usersSeed = [
   },
 
   {
+    cedula: '1755998844',
+    nombres: 'Administrador',
+    apellidos: 'MSBM',
+    fechaNacimiento: '1994-07-15',
+    username: 'msbm919',
+    email: 'msbm919@gmail.com',
+    telefono: '0995554444',
+    password: 'ClaveSegura2026!',
+    estado: true,
+
+    roles: [
+      'ADMIN',
+    ],
+  },
+
+  {
     cedula: '1712345675',
     nombres: 'Juan Carlos',
     apellidos: 'Pérez López',

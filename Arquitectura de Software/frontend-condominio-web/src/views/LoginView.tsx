@@ -184,29 +184,40 @@ export const LoginView: React.FC = () => {
         {/* Cuentas de Prueba para Defensa / Evaluación */}
         <div className="mt-8 pt-6 border-t border-slate-100">
           <p className="text-xs text-slate-400 text-center uppercase tracking-wider font-semibold mb-3">
-            Cuentas de Prueba (Haz clic para autocompletar)
+            Roles del Condominio (Haz clic para autocompletar)
           </p>
-          <div className="grid grid-cols-3 gap-2 text-xs">
+          <div className="grid grid-cols-2 gap-2 text-xs">
             <button
               type="button"
               onClick={() => handleQuickFill('jperez', 'ClaveSegura2026!')}
-              className="py-1.5 px-2 bg-slate-50 hover:bg-slate-100 text-slate-700 rounded-lg border border-slate-200 font-medium text-center transition cursor-pointer"
+              className="py-2 px-2.5 bg-slate-50 hover:bg-slate-100 text-slate-700 rounded-xl border border-slate-200 font-medium text-left transition cursor-pointer flex flex-col"
             >
-              ADMIN
+              <span className="font-bold text-slate-900">Administrador</span>
+              <span className="text-[10px] text-slate-400">Gestión Integral</span>
             </button>
             <button
               type="button"
               onClick={() => handleQuickFill('amendoza', 'ClaveSegura2026!')}
-              className="py-1.5 px-2 bg-slate-50 hover:bg-slate-100 text-slate-700 rounded-lg border border-slate-200 font-medium text-center transition cursor-pointer"
+              className="py-2 px-2.5 bg-slate-50 hover:bg-slate-100 text-slate-700 rounded-xl border border-slate-200 font-medium text-left transition cursor-pointer flex flex-col"
             >
-              OPERADOR
+              <span className="font-bold text-slate-900">Operador</span>
+              <span className="text-[10px] text-slate-400">Garita & Seguridad</span>
             </button>
             <button
               type="button"
               onClick={() => handleQuickFill('mgomez', 'ClaveSegura2026!')}
-              className="py-1.5 px-2 bg-slate-50 hover:bg-slate-100 text-slate-700 rounded-lg border border-slate-200 font-medium text-center transition cursor-pointer"
+              className="py-2 px-2.5 bg-slate-50 hover:bg-slate-100 text-slate-700 rounded-xl border border-slate-200 font-medium text-left transition cursor-pointer flex flex-col"
             >
-              CLIENTE
+              <span className="font-bold text-indigo-700">Residente (Dueño)</span>
+              <span className="text-[10px] text-slate-400">Escrituras & Arriendos</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleQuickFill('lcastro', 'ClaveSegura2026!')}
+              className="py-2 px-2.5 bg-slate-50 hover:bg-slate-100 text-slate-700 rounded-xl border border-slate-200 font-medium text-left transition cursor-pointer flex flex-col"
+            >
+              <span className="font-bold text-emerald-700">Residente (Inquilino)</span>
+              <span className="text-[10px] text-slate-400">Alícuotas & Garita</span>
             </button>
           </div>
         </div>

@@ -60,6 +60,12 @@ export const MainLayout: React.FC = () => {
     return 'bg-emerald-100 text-emerald-700 border-emerald-200';
   };
 
+  const getRoleDisplayName = (roles: string[]) => {
+    if (roles.includes('ADMIN')) return 'Administrador';
+    if (roles.includes('OPERADOR')) return 'Operador';
+    return 'Residente';
+  };
+
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col md:flex-row">
       {/* Sidebar */}
@@ -114,7 +120,7 @@ export const MainLayout: React.FC = () => {
                     user?.roles || []
                   )}`}
                 >
-                  {user?.roles.join(', ')}
+                  {getRoleDisplayName(user?.roles || [])}
                 </span>
               </div>
             </div>

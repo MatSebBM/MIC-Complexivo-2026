@@ -1,4 +1,3 @@
-import { Calendar, FileCheck, FilePlus, Home, User } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
 import { apiClient } from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -72,253 +71,253 @@ export const OccupanciesView: React.FC = () => {
     return unit ? `${unit.numero_unidad} (${unit.codigo_catastral})` : unitId;
   };
 
-  const getEstadoBadge = (estado: string) => {
+  const getEstadoBadgeClass = (estado: string) => {
     switch (estado) {
       case 'PROPIETARIO':
-        return 'bg-emerald-100 text-emerald-800 border-emerald-200';
+        return 'bg-success';
       case 'ARRENDATARIO':
-        return 'bg-blue-100 text-blue-800 border-blue-200';
+        return 'bg-primary';
       case 'DESOCUPADO':
-        return 'bg-amber-100 text-amber-800 border-amber-200';
+        return 'bg-warning text-dark';
       case 'EN_CONSTRUCCION':
-        return 'bg-purple-100 text-purple-800 border-purple-200';
+        return 'bg-info text-dark';
       default:
-        return 'bg-slate-100 text-slate-800 border-slate-200';
+        return 'bg-secondary';
     }
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="container-fluid p-0">
+      {/* Encabezado */}
+      <div className="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center mb-4 gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Control de Ocupación e Inquilinos</h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <h4 className="fw-bold text-dark mb-1">Control de Ocupación e Inquilinos</h4>
+          <p className="text-muted small mb-0">
             Registro de estados de vivienda y contratos de arrendamiento vigentes
           </p>
         </div>
         {canWrite && (
           <button
+            type="button"
             onClick={() => setShowModal(true)}
-            className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-medium px-4 py-2.5 rounded-xl shadow-md shadow-indigo-200 transition cursor-pointer shrink-0"
+            className="btn btn-primary btn-sm"
           >
-            <FilePlus className="h-4 w-4" />
-            <span>Registrar Ocupación / Contrato</span>
+            Registrar Ocupación / Contrato
           </button>
         )}
       </div>
 
-      {isLoading ? (
-        <div className="py-12 flex justify-center">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
-        </div>
-      ) : occupancies.length === 0 ? (
-        <div className="bg-white p-12 rounded-2xl border border-slate-200 text-center">
-          <Home className="h-12 w-12 text-slate-300 mx-auto mb-3" />
-          <p className="text-slate-500 font-medium">No hay registros de ocupación vigentes</p>
-        </div>
-      ) : (
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm text-slate-600">
-              <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                <tr>
-                  <th className="px-6 py-4">Vivienda / Unidad</th>
-                  <th className="px-6 py-4">Estado de Ocupación</th>
-                  <th className="px-6 py-4">Inquilino / Habitante</th>
-                  <th className="px-6 py-4">Contacto</th>
-                  <th className="px-6 py-4">Vigencia Contrato</th>
-                  <th className="px-6 py-4">Valores (Garantía / Mes)</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {occupancies.map((occ) => (
-                  <tr key={occ.id} className="hover:bg-slate-50/60 transition">
-                    <td className="px-6 py-4 font-bold text-slate-900">{getUnitName(occ.unit_id)}</td>
-                    <td className="px-6 py-4">
-                      <span className={`text-[11px] font-bold px-2.5 py-1 rounded-full border ${getEstadoBadge(occ.estado_vivienda)}`}>
-                        {occ.estado_vivienda}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 font-medium text-slate-800">
-                      {occ.inquilino_nombre ? (
-                        <div>
-                          <div>{occ.inquilino_nombre}</div>
-                          <div className="text-xs text-slate-400 font-mono">CI: {occ.inquilino_identificacion || 'N/A'}</div>
-                        </div>
-                      ) : (
-                        <span className="text-xs text-slate-400 italic">Sin inquilino (Ocupación Directa)</span>
-                      )}
-                    </td>
-                    <td className="px-6 py-4 text-xs text-slate-500">
-                      {occ.inquilino_telefono || occ.inquilino_email ? (
-                        <>
-                          <div>{occ.inquilino_telefono}</div>
-                          <div className="text-slate-400">{occ.inquilino_email}</div>
-                        </>
-                      ) : (
-                        <span className="text-slate-400">-</span>
-                      )}
-                    </td>
-                    <td className="px-6 py-4 text-xs text-slate-600">
-                      {occ.contrato_inicio ? (
-                        <div className="flex items-center gap-1 font-mono">
-                          <Calendar className="h-3.5 w-3.5 text-slate-400" />
-                          <span>{occ.contrato_inicio} al {occ.contrato_fin || 'Indefinido'}</span>
-                        </div>
-                      ) : (
-                        <span className="text-slate-400 italic">No aplica</span>
-                      )}
-                    </td>
-                    <td className="px-6 py-4 font-semibold text-slate-800 text-xs">
-                      {occ.monto_alquiler ? (
-                        <span>${occ.monto_alquiler}/mes (Gar: ${occ.monto_garantia})</span>
-                      ) : (
-                        <span className="text-slate-400 font-normal">-</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* Modal Crear Ocupación */}
-      {showModal && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-4">
-              <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                <FileCheck className="h-5 w-5 text-indigo-600" />
-                Registrar Ocupación / Contrato
-              </h2>
-              <button onClick={() => setShowModal(false)} className="text-slate-400 hover:text-slate-600 font-bold">
-                ✕
-              </button>
+      {/* Tabla de Ocupación */}
+      <div className="card shadow-sm border-0">
+        <div className="card-body p-0">
+          {isLoading ? (
+            <div className="text-center py-5">
+              <div className="spinner-border text-primary" role="status">
+                <span className="visually-hidden">Cargando...</span>
+              </div>
             </div>
-
-            <form onSubmit={handleCreate} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Vivienda / Unidad</label>
-                <select
-                  required
-                  value={formData.unit_id}
-                  onChange={(e) => setFormData({ ...formData, unit_id: e.target.value })}
-                  className="w-full py-2 px-3 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
-                >
-                  {units.map((u) => (
-                    <option key={u.id} value={u.id}>
-                      {u.numero_unidad} - Catastro: {u.codigo_catastral} ({u.tipo_lote})
-                    </option>
+          ) : occupancies.length === 0 ? (
+            <div className="text-center py-5 text-muted">
+              <p className="mb-0">No hay registros de ocupación vigentes</p>
+            </div>
+          ) : (
+            <div className="table-responsive">
+              <table className="table table-hover table-striped mb-0 align-middle">
+                <thead className="table-light small text-uppercase fw-semibold text-secondary">
+                  <tr>
+                    <th className="py-3 px-4">Vivienda / Unidad</th>
+                    <th className="py-3 px-4">Estado</th>
+                    <th className="py-3 px-4">Habitante / Inquilino</th>
+                    <th className="py-3 px-4">Contacto</th>
+                    <th className="py-3 px-4">Vigencia Contrato</th>
+                    <th className="py-3 px-4">Valores (Renta / Garantía)</th>
+                  </tr>
+                </thead>
+                <tbody className="small">
+                  {occupancies.map((occ) => (
+                    <tr key={occ.id}>
+                      <td className="py-3 px-4 fw-bold text-dark">{getUnitName(occ.unit_id)}</td>
+                      <td className="py-3 px-4">
+                        <span className={`badge ${getEstadoBadgeClass(occ.estado_vivienda)}`}>
+                          {occ.estado_vivienda}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4">
+                        {occ.inquilino_nombre ? (
+                          <div>
+                            <div className="fw-bold text-dark">{occ.inquilino_nombre}</div>
+                            <div className="text-muted small font-monospace">
+                              CI: {occ.inquilino_identificacion || 'N/A'}
+                            </div>
+                          </div>
+                        ) : (
+                          <span className="text-muted fst-italic">Habitado por Propietario</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 text-muted">
+                        {occ.inquilino_telefono || occ.inquilino_email ? (
+                          <>
+                            <div>{occ.inquilino_telefono}</div>
+                            <div className="small text-muted">{occ.inquilino_email}</div>
+                          </>
+                        ) : (
+                          <span>-</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 font-monospace text-muted">
+                        {occ.contrato_inicio ? (
+                          <span>
+                            {occ.contrato_inicio} al {occ.contrato_fin || 'Indefinido'}
+                          </span>
+                        ) : (
+                          <span className="fst-italic">No aplica</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4">
+                        {occ.monto_alquiler ? (
+                          <span>
+                            <strong className="text-dark">${occ.monto_alquiler}/mes</strong>{' '}
+                            <span className="text-muted small">(Garantía: ${occ.monto_garantia})</span>
+                          </span>
+                        ) : (
+                          <span className="text-muted">-</span>
+                        )}
+                      </td>
+                    </tr>
                   ))}
-                </select>
-              </div>
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Estado de la Vivienda</label>
-                <select
-                  value={formData.estado_vivienda}
-                  onChange={(e) => setFormData({ ...formData, estado_vivienda: e.target.value })}
-                  className="w-full py-2 px-3 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none"
-                >
-                  <option value="PROPIETARIO">Habitado por Propietario</option>
-                  <option value="ARRENDATARIO">Arrendado a Inquilino</option>
-                  <option value="DESOCUPADO">Desocupado / Disponible</option>
-                  <option value="EN_CONSTRUCCION">En Construcción / Obras</option>
-                </select>
-              </div>
-
-              {formData.estado_vivienda === 'ARRENDATARIO' && (
-                <div className="space-y-3 p-3 bg-slate-50 rounded-xl border border-slate-200">
-                  <p className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                    <User className="h-4 w-4 text-indigo-600" />
-                    Datos del Arrendatario
-                  </p>
-                  <div>
-                    <input
-                      type="text"
-                      placeholder="Nombre completo del inquilino"
-                      value={formData.inquilino_nombre}
-                      onChange={(e) => setFormData({ ...formData, inquilino_nombre: e.target.value })}
-                      className="w-full py-2 px-3 rounded-lg border border-slate-200 text-sm bg-white"
-                    />
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <input
-                      type="text"
-                      placeholder="Cédula / RUC"
-                      value={formData.inquilino_identificacion}
-                      onChange={(e) => setFormData({ ...formData, inquilino_identificacion: e.target.value })}
-                      className="w-full py-2 px-3 rounded-lg border border-slate-200 text-sm bg-white"
-                    />
-                    <input
-                      type="text"
-                      placeholder="Teléfono móvil"
-                      value={formData.inquilino_telefono}
-                      onChange={(e) => setFormData({ ...formData, inquilino_telefono: e.target.value })}
-                      className="w-full py-2 px-3 rounded-lg border border-slate-200 text-sm bg-white"
-                    />
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="text-[10px] text-slate-500 block mb-0.5">Inicio Contrato</label>
-                      <input
-                        type="date"
-                        value={formData.contrato_inicio}
-                        onChange={(e) => setFormData({ ...formData, contrato_inicio: e.target.value })}
-                        className="w-full py-1.5 px-2 rounded-lg border border-slate-200 text-xs bg-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[10px] text-slate-500 block mb-0.5">Fin Contrato</label>
-                      <input
-                        type="date"
-                        value={formData.contrato_fin}
-                        onChange={(e) => setFormData({ ...formData, contrato_fin: e.target.value })}
-                        className="w-full py-1.5 px-2 rounded-lg border border-slate-200 text-xs bg-white"
-                      />
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <input
-                      type="number"
-                      placeholder="Monto Alquiler ($)"
-                      value={formData.monto_alquiler}
-                      onChange={(e) => setFormData({ ...formData, monto_alquiler: parseFloat(e.target.value) || 0 })}
-                      className="w-full py-2 px-3 rounded-lg border border-slate-200 text-sm bg-white"
-                    />
-                    <input
-                      type="number"
-                      placeholder="Monto Garantía ($)"
-                      value={formData.monto_garantia}
-                      onChange={(e) => setFormData({ ...formData, monto_garantia: parseFloat(e.target.value) || 0 })}
-                      className="w-full py-2 px-3 rounded-lg border border-slate-200 text-sm bg-white"
-                    />
-                  </div>
-                </div>
-              )}
-
-              <div className="flex justify-end gap-3 pt-4 border-t border-slate-100">
+      {/* Modal Registrar Ocupación (Bootstrap) */}
+      {showModal && (
+        <div
+          className="modal d-block"
+          tabIndex={-1}
+          style={{ backgroundColor: 'rgba(0, 0, 0, 0.5)' }}
+        >
+          <div className="modal-dialog modal-dialog-centered">
+            <div className="modal-content shadow border-0">
+              <div className="modal-header">
+                <h5 className="modal-title fw-bold">Registrar Ocupación / Contrato</h5>
                 <button
                   type="button"
+                  className="btn-close"
                   onClick={() => setShowModal(false)}
-                  className="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-xl text-sm font-medium transition cursor-pointer"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-semibold shadow-md shadow-indigo-200 transition cursor-pointer"
-                >
-                  Guardar Ocupación
-                </button>
+                />
               </div>
-            </form>
+
+              <form onSubmit={handleCreate}>
+                <div className="modal-body">
+                  <div className="mb-3">
+                    <label className="form-label small fw-semibold">Vivienda / Unidad</label>
+                    <select
+                      required
+                      value={formData.unit_id}
+                      onChange={(e) => setFormData({ ...formData, unit_id: e.target.value })}
+                      className="form-select"
+                    >
+                      {units.map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.numero_unidad} - Catastro: {u.codigo_catastral}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="mb-3">
+                    <label className="form-label small fw-semibold">Estado de la Vivienda</label>
+                    <select
+                      value={formData.estado_vivienda}
+                      onChange={(e) => setFormData({ ...formData, estado_vivienda: e.target.value })}
+                      className="form-select"
+                    >
+                      <option value="PROPIETARIO">Habitado por Propietario</option>
+                      <option value="ARRENDATARIO">Arrendado a Inquilino</option>
+                      <option value="DESOCUPADO">Desocupado / Disponible</option>
+                      <option value="EN_CONSTRUCCION">En Construcción / Obras</option>
+                    </select>
+                  </div>
+
+                  {formData.estado_vivienda === 'ARRENDATARIO' && (
+                    <div className="p-3 bg-light rounded border mb-3">
+                      <h6 className="fw-bold small text-secondary mb-2">Datos del Inquilino</h6>
+                      <div className="mb-2">
+                        <input
+                          type="text"
+                          required
+                          placeholder="Nombre Completo del Inquilino"
+                          value={formData.inquilino_nombre}
+                          onChange={(e) => setFormData({ ...formData, inquilino_nombre: e.target.value })}
+                          className="form-control form-control-sm"
+                        />
+                      </div>
+                      <div className="row g-2 mb-2">
+                        <div className="col-6">
+                          <input
+                            type="text"
+                            placeholder="Cédula / Identificación"
+                            value={formData.inquilino_identificacion}
+                            onChange={(e) =>
+                              setFormData({ ...formData, inquilino_identificacion: e.target.value })
+                            }
+                            className="form-control form-control-sm"
+                          />
+                        </div>
+                        <div className="col-6">
+                          <input
+                            type="text"
+                            placeholder="Teléfono"
+                            value={formData.inquilino_telefono}
+                            onChange={(e) => setFormData({ ...formData, inquilino_telefono: e.target.value })}
+                            className="form-control form-control-sm"
+                          />
+                        </div>
+                      </div>
+                      <div className="row g-2">
+                        <div className="col-6">
+                          <label className="form-label text-muted small mb-0">Renta Mensual ($)</label>
+                          <input
+                            type="number"
+                            value={formData.monto_alquiler}
+                            onChange={(e) => setFormData({ ...formData, monto_alquiler: parseFloat(e.target.value) || 0 })}
+                            className="form-control form-control-sm"
+                          />
+                        </div>
+                        <div className="col-6">
+                          <label className="form-label text-muted small mb-0">Garantía ($)</label>
+                          <input
+                            type="number"
+                            value={formData.monto_garantia}
+                            onChange={(e) => setFormData({ ...formData, monto_garantia: parseFloat(e.target.value) || 0 })}
+                            className="form-control form-control-sm"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="modal-footer">
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary btn-sm"
+                    onClick={() => setShowModal(false)}
+                  >
+                    Cancelar
+                  </button>
+                  <button type="submit" className="btn btn-primary btn-sm">
+                    Guardar Registro
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
         </div>
       )}
     </div>
   );
 };
-

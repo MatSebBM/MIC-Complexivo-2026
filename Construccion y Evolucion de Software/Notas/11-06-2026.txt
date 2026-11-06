@@ -60,5 +60,64 @@ PREPARAR PARTE GRÁFICA (MAPA CON DATOS POR CASAS, ALGO ÚTIL)
 USABILIDAD
 
 MEJORAR EL MOCKUP - EVITAR EL USO EXCESIVO DEL SCROLL
+AGREGAR EL ROL DE PRESIDENTE - ADNISTRADOR SE ENCARGA DE TEMAS ADMINISTRATIVOS, PAGOS DE EMPLEADOS, CUIDADO DE LOS BIENES DEL CONJUNTO
+QUE CHOTAS HARA EL PRESIDENTE OWO 
+REGLAMENTO DE PROPIEDAD HORIZONTAL ARTICULO 69
+AGREGAR APARTADO PARA SOLICITUD DE PERMISO/FALTA 
+VERIFICAR EL CALCULO DE EXPENSAR Y EL VALOR A COBRAR CON RESPECTO A LA DIMENSION DE LA CASA/DEPARTAMENTO
+DIFERENCIADOR DE ALICUOTAS
+
+referencias del link del mauro: justas online con el sidebar izquierda
+
+
+Etapa ---
+	|
+	Manzana---
+		 |
+		Bloque---
+			|
+		 	Piso---
+			      |
+			     Departamaneto/Casa
+
+
+
+
+- 3 Historias, 1 Sprint
+
+- PRESIDENTE
+
+- SECRETARIO
+- VOCAL
+
+- TESORERO
+- COPROPIETARIO/RESIDNETE
+
+
+ARTEFACTOS
+- REQUER
+- HU
+- BACKLOG
+PARA SIGUIENTE SEMANA ARQUITECTURA, MER Y DICCIONARIO DE DATOS (INCREMNETAL, POR AHORA 1ER SPRINT) POWER DESIGNER O WORKBENCH Y APLICATIVOS FUNCIONALES PRIMER SPRINT
+PREPARAR PARTE GRÁFICA (MAPA CON DATOS POR CASAS, ALGO ÚTIL)
+
+
+
+USABILIDAD
+- para siguiente clase corregir rf de ley de admin
+registro de arrendatarios
+regla / formula calculo de alícuotas
+(ver si usar mobile first o responsive)
+
+PROXIMA CLASE
+
+definir maquetas (flujo del sprint 1):
+https://propelercrm.com/?utm_term=software%20inmobiliario&utm_campaign=CLK+%7C+Search-Gen+%7C+Per%C3%BA&utm_source=adwords&utm_medium=ppc&utm_id=24027899267&hsa_acc=1126439570&hsa_cam=24027899267&hsa_grp=198945508792&hsa_ad=816696656320&hsa_src=g&hsa_tgt=kwd-23272510&hsa_kw=software%20inmobiliario&hsa_mt=b&hsa_net=adwords&hsa_ver=3&gad_source=1&gad_campaignid=24027899267&gbraid=0AAAAACxAEd0qVCAMBjoGhsP26JwGnX048&gclid=CjwKCAiAkrbXBhB2EiwA2y1E3qEOhCHk5Bmm14InPQAZ6GxwsjjJTW_f_CF5KDhtSZiP6CS3ObkoJhoCBgQQAvD_BwE
+
+
+ejemplo móvil https://rezydenz.com/plataforma-software/para-residentes/
+
+mandar maqueta miércoles 11
+ 
 
 

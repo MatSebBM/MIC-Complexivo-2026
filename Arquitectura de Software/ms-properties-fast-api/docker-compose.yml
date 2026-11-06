@@ -1,0 +1,26 @@
+services:
+  properties-postgres:
+    image: postgres:16-alpine
+    container_name: properties-postgres
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_DB: properties_db
+      POSTGRES_USER: property_user
+      POSTGRES_PASSWORD: Property_DB_2026.Change.This.Password
+
+    ports:
+      - "127.0.0.1:5434:5432"
+
+    volumes:
+      - properties_postgres_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U property_user -d properties_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  properties_postgres_data:
+

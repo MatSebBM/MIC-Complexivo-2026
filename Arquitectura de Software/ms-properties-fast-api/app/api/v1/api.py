@@ -1,0 +1,12 @@
+from fastapi import APIRouter
+
+from app.api.v1.endpoints.blocks import router as blocks_router
+from app.api.v1.endpoints.occupancies import router as occupancies_router
+from app.api.v1.endpoints.units import router as units_router
+from app.api.v1.endpoints.vehicles import router as vehicles_router
+
+api_router = APIRouter()
+api_router.include_router(blocks_router)
+api_router.include_router(units_router)
+api_router.include_router(occupancies_router)
+api_router.include_router(vehicles_router)

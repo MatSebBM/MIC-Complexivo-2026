@@ -1,36 +1,58 @@
 import {
-    Building,
-    Car,
-    FileCheck2,
-    LayoutDashboard,
-    LogOut,
-    Shield,
-    UserCircle,
+  Building,
+  Car,
+  FileCheck2,
+  Home,
+  LayoutDashboard,
+  LogOut,
+  Shield,
+  UserCircle,
 } from 'lucide-react';
 import React from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import type { RoleType } from '../types/auth';
+
+interface NavItem {
+  to: string;
+  label: string;
+  icon: any;
+  allowedRoles: RoleType[];
+}
 
 export const MainLayout: React.FC = () => {
   const { user, logout } = useAuth();
 
-  const navItems = [
+  const allNavItems: NavItem[] = [
     {
       to: '/units',
       label: 'Viviendas e Inmuebles',
       icon: Building,
+      allowedRoles: ['ADMIN'],
     },
     {
       to: '/occupancies',
       label: 'Control de Ocupación',
       icon: FileCheck2,
+      allowedRoles: ['ADMIN', 'OPERADOR'],
     },
     {
       to: '/vehicles',
       label: 'Censo Vehicular & Garita',
       icon: Car,
+      allowedRoles: ['ADMIN', 'OPERADOR'],
+    },
+    {
+      to: '/resident',
+      label: 'Mi Residencia & Vivienda',
+      icon: Home,
+      allowedRoles: ['CLIENTE'],
     },
   ];
+
+  const visibleNavItems = allNavItems.filter((item) =>
+    user?.roles.some((role) => item.allowedRoles.includes(role))
+  );
 
   const getRoleBadgeColor = (roles: string[]) => {
     if (roles.includes('ADMIN')) return 'bg-purple-100 text-purple-700 border-purple-200';
@@ -56,7 +78,7 @@ export const MainLayout: React.FC = () => {
 
           {/* Nav Items */}
           <nav className="p-4 space-y-1.5">
-            {navItems.map((item) => {
+            {visibleNavItems.map((item) => {
               const Icon = item.icon;
               return (
                 <NavLink
@@ -110,14 +132,17 @@ export const MainLayout: React.FC = () => {
 
       {/* Main Content Area */}
       <main className="flex-1 flex flex-col min-w-0 overflow-y-auto">
-        <header className="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-2 text-sm font-medium text-slate-700">
-            <Shield className="h-4 w-4 text-emerald-600" />
-            <span>Portal de Administración de Conjuntos Residenciales</span>
+        <header className="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between flex-wrap gap-2">
+          <div className="flex items-center gap-3 text-sm font-medium text-slate-700">
+            <Shield className="h-4 w-4 text-indigo-600 shrink-0" />
+            <span className="hidden sm:inline">Gestión Condominal:</span>
+            <span className={`text-[11px] font-bold px-3 py-1 rounded-full border tracking-wide uppercase ${getRoleBadgeColor(user?.roles || [])}`}>
+              {user?.roles.includes('ADMIN') ? 'Panel de Administración General' : user?.roles.includes('OPERADOR') ? 'Puesto de Guardia / Garita' : 'Portal del Residente'}
+            </span>
           </div>
           <div className="flex items-center gap-2 text-xs text-slate-500">
             <span className="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
-            <span>Sistema Conectado</span>
+            <span>Usuario: <strong className="text-slate-800 font-semibold">{user?.username}</strong></span>
           </div>
         </header>
 

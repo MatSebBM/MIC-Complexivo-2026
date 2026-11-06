@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Def_Macro_Gestion_Conjuntos" targetNamespace="http://espe.edu.ec/sgc" exporter="Equipo SGC" exporterVersion="1.0">
+  <collaboration id="Macro_Gestion_Conjuntos">
+    <participant id="Pt_MACRO" name="Macroproceso: Gestión de Conjuntos" processRef="Pr_MACRO"/>
+  </collaboration>
+  <process id="Pr_MACRO" name="Macroproceso: Gestión de Conjuntos" isExecutable="false">
+    <laneSet id="LS_MACRO">
+      <lane id="L_MACRO_GOB" name="Gobierno del conjunto">
+        <flowNodeRef>N_MACRO_p8</flowNodeRef>
+        <flowNodeRef>N_MACRO_p6</flowNodeRef>
+        <flowNodeRef>N_MACRO_p7</flowNodeRef>
+        <flowNodeRef>N_MACRO_p9</flowNodeRef>
+        <flowNodeRef>N_MACRO_e</flowNodeRef>
+      </lane>
+      <lane id="L_MACRO_FIN" name="Gestión económica">
+        <flowNodeRef>N_MACRO_s</flowNodeRef>
+        <flowNodeRef>N_MACRO_p1</flowNodeRef>
+        <flowNodeRef>N_MACRO_p2</flowNodeRef>
+        <flowNodeRef>N_MACRO_p3</flowNodeRef>
+        <flowNodeRef>N_MACRO_p4</flowNodeRef>
+      </lane>
+      <lane id="L_MACRO_SER" name="Servicios y bienes comunes">
+        <flowNodeRef>N_MACRO_p5</flowNodeRef>
+        <flowNodeRef>N_MACRO_p10</flowNodeRef>
+        <flowNodeRef>N_MACRO_p11</flowNodeRef>
+        <flowNodeRef>N_MACRO_s2</flowNodeRef>
+        <flowNodeRef>N_MACRO_p12</flowNodeRef>
+      </lane>
+    </laneSet>
+    <startEvent id="N_MACRO_s" name="Conjunto en operación">
+      <outgoing>F_MACRO_0</outgoing>
+    </startEvent>
+    <subProcess id="N_MACRO_p1" name="SP1 Registro de copropietarios y viviendas">
+      <incoming>F_MACRO_0</incoming>
+      <outgoing>F_MACRO_1</outgoing>
+    </subProcess>
+    <subProcess id="N_MACRO_p2" name="SP2 Generación de expensas y cobro">
+      <incoming>F_MACRO_1</incoming>
+      <outgoing>F_MACRO_2</outgoing>
+      <outgoing>F_MACRO_3</outgoing>
+      <outgoing>F_MACRO_4</outgoing>
+    </subProcess>
+    <subProcess id="N_MACRO_p3" name="SP3 Gestión de proveedores y egresos">
+      <incoming>F_MACRO_2</incoming>
+      <outgoing>F_MACRO_7</outgoing>
+    </subProcess>
+    <subProcess id="N_MACRO_p5" name="SP5 Reserva de espacios comunales">
+      <incoming>F_MACRO_3</incoming>
+      <outgoing>F_MACRO_5</outgoing>
+    </subProcess>
+    <subProcess id="N_MACRO_p10" name="SP10 Mantenimiento de bienes comunes">
+      <incoming>F_MACRO_5</incoming>
+      <outgoing>F_MACRO_6</outgoing>
+    </subProcess>
+    <subProcess id="N_MACRO_p11" name="SP11 Control de inventario">
+      <incoming>F_MACRO_6</incoming>
+      <outgoing>F_MACRO_8</outgoing>
+    </subProcess>
+    <subProcess id="N_MACRO_p8" name="SP8 Multas y sanciones">
+      <incoming>F_MACRO_4</incoming>
+      <outgoing>F_MACRO_9</outgoing>
+    </subProcess>
+    <subProcess id="N_MACRO_p4" name="SP4 Cierre mensual e informes">
+      <incoming>F_MACRO_7</incoming>
+      <incoming>F_MACRO_8</incoming>
+      <incoming>F_MACRO_9</incoming>
+      <outgoing>F_MACRO_10</outgoing>
+    </subProcess>
+    <subProcess id="N_MACRO_p6" name="SP6 Asambleas">
+      <incoming>F_MACRO_10</incoming>
+      <incoming>F_MACRO_15</incoming>
+      <outgoing>F_MACRO_11</outgoing>
+    </subProcess>
+    <subProcess id="N_MACRO_p7" name="SP7 Actas y resoluciones">
+      <incoming>F_MACRO_11</incoming>
+      <outgoing>F_MACRO_12</outgoing>
+    </subProcess>
+    <subProcess id="N_MACRO_p9" name="SP9 Gestión del Directorio">
+      <incoming>F_MACRO_12</incoming>
+      <outgoing>F_MACRO_13</outgoing>
+    </subProcess>
+    <endEvent id="N_MACRO_e" name="Período administrativo concluido">
+      <incoming>F_MACRO_13</incoming>
+    </endEvent>
+    <startEvent id="N_MACRO_s2" name="Sugerencia o queja">
+      <outgoing>F_MACRO_14</outgoing>
+    </startEvent>
+    <subProcess id="N_MACRO_p12" name="SP12 Sugerencias y quejas">
+      <incoming>F_MACRO_14</incoming>
+      <outgoing>F_MACRO_15</outgoing>
+    </subProcess>
+    <sequenceFlow id="F_MACRO_0" sourceRef="N_MACRO_s" targetRef="N_MACRO_p1"/>
+    <sequenceFlow id="F_MACRO_1" sourceRef="N_MACRO_p1" targetRef="N_MACRO_p2"/>
+    <sequenceFlow id="F_MACRO_2" sourceRef="N_MACRO_p2" targetRef="N_MACRO_p3"/>
+    <sequenceFlow id="F_MACRO_3" sourceRef="N_MACRO_p2" targetRef="N_MACRO_p5"/>
+    <sequenceFlow id="F_MACRO_4" sourceRef="N_MACRO_p2" targetRef="N_MACRO_p8"/>
+    <sequenceFlow id="F_MACRO_5" sourceRef="N_MACRO_p5" targetRef="N_MACRO_p10"/>
+    <sequenceFlow id="F_MACRO_6" sourceRef="N_MACRO_p10" targetRef="N_MACRO_p11"/>
+    <sequenceFlow id="F_MACRO_7" sourceRef="N_MACRO_p3" targetRef="N_MACRO_p4"/>
+    <sequenceFlow id="F_MACRO_8" sourceRef="N_MACRO_p11" targetRef="N_MACRO_p4"/>
+    <sequenceFlow id="F_MACRO_9" sourceRef="N_MACRO_p8" targetRef="N_MACRO_p4"/>
+    <sequenceFlow id="F_MACRO_10" sourceRef="N_MACRO_p4" targetRef="N_MACRO_p6"/>
+    <sequenceFlow id="F_MACRO_11" sourceRef="N_MACRO_p6" targetRef="N_MACRO_p7"/>
+    <sequenceFlow id="F_MACRO_12" sourceRef="N_MACRO_p7" targetRef="N_MACRO_p9"/>
+    <sequenceFlow id="F_MACRO_13" sourceRef="N_MACRO_p9" targetRef="N_MACRO_e"/>
+    <sequenceFlow id="F_MACRO_14" sourceRef="N_MACRO_s2" targetRef="N_MACRO_p12"/>
+    <sequenceFlow id="F_MACRO_15" sourceRef="N_MACRO_p12" targetRef="N_MACRO_p6"/>
+  </process>
+  <bpmndi:BPMNDiagram id="D_Macro_Gestion_Conjuntos" name="Macro_Gestion_Conjuntos">
+    <bpmndi:BPMNPlane id="P_Macro_Gestion_Conjuntos" bpmnElement="Macro_Gestion_Conjuntos">
+      <bpmndi:BPMNShape id="S_Pt_MACRO" bpmnElement="Pt_MACRO" isHorizontal="true"><dc:Bounds x="0" y="0" width="2040" height="440"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_L_MACRO_GOB" bpmnElement="L_MACRO_GOB" isHorizontal="true"><dc:Bounds x="30" y="0" width="2010" height="110"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_L_MACRO_FIN" bpmnElement="L_MACRO_FIN" isHorizontal="true"><dc:Bounds x="30" y="110" width="2010" height="110"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_L_MACRO_SER" bpmnElement="L_MACRO_SER" isHorizontal="true"><dc:Bounds x="30" y="220" width="2010" height="220"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_MACRO_s" bpmnElement="N_MACRO_s"><dc:Bounds x="143" y="147" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="106" y="187" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_MACRO_p1" bpmnElement="N_MACRO_p1" isExpanded="false"><dc:Bounds x="277" y="132" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_MACRO_p2" bpmnElement="N_MACRO_p2" isExpanded="false"><dc:Bounds x="455" y="132" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_MACRO_p3" bpmnElement="N_MACRO_p3" isExpanded="false"><dc:Bounds x="633" y="132" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_MACRO_p5" bpmnElement="N_MACRO_p5" isExpanded="false"><dc:Bounds x="633" y="242" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_MACRO_p10" bpmnElement="N_MACRO_p10" isExpanded="false"><dc:Bounds x="811" y="242" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_MACRO_p11" bpmnElement="N_MACRO_p11" isExpanded="false"><dc:Bounds x="989" y="242" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_MACRO_p8" bpmnElement="N_MACRO_p8" isExpanded="false"><dc:Bounds x="633" y="22" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_MACRO_p4" bpmnElement="N_MACRO_p4" isExpanded="false"><dc:Bounds x="1167" y="132" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_MACRO_p6" bpmnElement="N_MACRO_p6" isExpanded="false"><dc:Bounds x="1345" y="22" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_MACRO_p7" bpmnElement="N_MACRO_p7" isExpanded="false"><dc:Bounds x="1523" y="22" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_MACRO_p9" bpmnElement="N_MACRO_p9" isExpanded="false"><dc:Bounds x="1701" y="22" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_MACRO_e" bpmnElement="N_MACRO_e"><dc:Bounds x="1923" y="37" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="1886" y="77" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_MACRO_s2" bpmnElement="N_MACRO_s2"><dc:Bounds x="1033" y="367" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="996" y="407" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_MACRO_p12" bpmnElement="N_MACRO_p12" isExpanded="false"><dc:Bounds x="1167" y="352" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="E_MACRO_0" bpmnElement="F_MACRO_0"><di:waypoint x="179" y="165"/><di:waypoint x="277" y="165"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_MACRO_1" bpmnElement="F_MACRO_1"><di:waypoint x="401" y="165"/><di:waypoint x="455" y="165"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_MACRO_2" bpmnElement="F_MACRO_2"><di:waypoint x="579" y="165"/><di:waypoint x="633" y="165"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_MACRO_3" bpmnElement="F_MACRO_3"><di:waypoint x="579" y="165"/><di:waypoint x="619" y="165"/><di:waypoint x="619" y="275"/><di:waypoint x="633" y="275"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_MACRO_4" bpmnElement="F_MACRO_4"><di:waypoint x="579" y="165"/><di:waypoint x="619" y="165"/><di:waypoint x="619" y="55"/><di:waypoint x="633" y="55"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_MACRO_5" bpmnElement="F_MACRO_5"><di:waypoint x="757" y="275"/><di:waypoint x="811" y="275"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_MACRO_6" bpmnElement="F_MACRO_6"><di:waypoint x="935" y="275"/><di:waypoint x="989" y="275"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_MACRO_7" bpmnElement="F_MACRO_7"><di:waypoint x="757" y="165"/><di:waypoint x="1167" y="165"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_MACRO_8" bpmnElement="F_MACRO_8"><di:waypoint x="1113" y="275"/><di:waypoint x="1153" y="275"/><di:waypoint x="1153" y="165"/><di:waypoint x="1167" y="165"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_MACRO_9" bpmnElement="F_MACRO_9"><di:waypoint x="757" y="55"/><di:waypoint x="1153" y="55"/><di:waypoint x="1153" y="165"/><di:waypoint x="1167" y="165"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_MACRO_10" bpmnElement="F_MACRO_10"><di:waypoint x="1291" y="165"/><di:waypoint x="1331" y="165"/><di:waypoint x="1331" y="55"/><di:waypoint x="1345" y="55"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_MACRO_11" bpmnElement="F_MACRO_11"><di:waypoint x="1469" y="55"/><di:waypoint x="1523" y="55"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_MACRO_12" bpmnElement="F_MACRO_12"><di:waypoint x="1647" y="55"/><di:waypoint x="1701" y="55"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_MACRO_13" bpmnElement="F_MACRO_13"><di:waypoint x="1825" y="55"/><di:waypoint x="1923" y="55"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_MACRO_14" bpmnElement="F_MACRO_14"><di:waypoint x="1069" y="385"/><di:waypoint x="1167" y="385"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_MACRO_15" bpmnElement="F_MACRO_15"><di:waypoint x="1291" y="385"/><di:waypoint x="1331" y="385"/><di:waypoint x="1331" y="55"/><di:waypoint x="1345" y="55"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</definitions>

@@ -1,0 +1,1819 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Def_Detalle_Gestion_Conjuntos" targetNamespace="http://espe.edu.ec/sgc" exporter="Equipo SGC" exporterVersion="1.0">
+  <collaboration id="Detalle_Gestion_Conjuntos">
+    <participant id="Pt_SP1" name="SP1. Registro de copropietarios y viviendas" processRef="Pr_SP1"/>
+    <participant id="Pt_SP2" name="SP2. Generación de expensas y cobro" processRef="Pr_SP2"/>
+    <participant id="Pt_SP3" name="SP3. Gestión de proveedores y egresos" processRef="Pr_SP3"/>
+    <participant id="Pt_SP4" name="SP4. Cierre mensual e informes económicos" processRef="Pr_SP4"/>
+    <participant id="Pt_SP5" name="SP5. Reserva de espacios comunales" processRef="Pr_SP5"/>
+    <participant id="Pt_SP6" name="SP6. Asambleas: convocatoria, quórum y votación" processRef="Pr_SP6"/>
+    <participant id="Pt_SP7" name="SP7. Gestión de actas y resoluciones" processRef="Pr_SP7"/>
+    <participant id="Pt_SP8" name="SP8. Multas y sanciones" processRef="Pr_SP8"/>
+    <participant id="Pt_SP9" name="SP9. Gestión del Directorio" processRef="Pr_SP9"/>
+    <participant id="Pt_SP10" name="SP10. Mantenimiento de bienes comunes" processRef="Pr_SP10"/>
+    <participant id="Pt_SP11" name="SP11. Control de inventario" processRef="Pr_SP11"/>
+    <participant id="Pt_SP12" name="SP12. Sugerencias y quejas" processRef="Pr_SP12"/>
+  </collaboration>
+  <process id="Pr_SP1" name="SP1. Registro de copropietarios y viviendas" isExecutable="false">
+    <laneSet id="LS_SP1">
+      <lane id="L_SP1_ADM" name="Administrador">
+        <flowNodeRef>N_SP1_g1</flowNodeRef>
+        <flowNodeRef>N_SP1_a3</flowNodeRef>
+        <flowNodeRef>N_SP1_a4</flowNodeRef>
+        <flowNodeRef>N_SP1_g2</flowNodeRef>
+        <flowNodeRef>N_SP1_a6</flowNodeRef>
+        <flowNodeRef>N_SP1_a7</flowNodeRef>
+        <flowNodeRef>N_SP1_g3</flowNodeRef>
+        <flowNodeRef>N_SP1_g4</flowNodeRef>
+        <flowNodeRef>N_SP1_a11</flowNodeRef>
+        <flowNodeRef>N_SP1_a12</flowNodeRef>
+        <flowNodeRef>N_SP1_a13</flowNodeRef>
+        <flowNodeRef>N_SP1_a14</flowNodeRef>
+        <flowNodeRef>N_SP1_e</flowNodeRef>
+      </lane>
+      <lane id="L_SP1_COP" name="Copropietario">
+        <flowNodeRef>N_SP1_s</flowNodeRef>
+        <flowNodeRef>N_SP1_a1</flowNodeRef>
+        <flowNodeRef>N_SP1_a9</flowNodeRef>
+      </lane>
+    </laneSet>
+    <startEvent id="N_SP1_s" name="Solicitud de registro, arriendo o venta">
+      <outgoing>F_SP1_0</outgoing>
+    </startEvent>
+    <userTask id="N_SP1_a1" name="1.1 Presentar solicitud y documentos">
+      <documentation>El copropietario entrega su cédula, escritura o contrato de arriendo y sus datos de contacto.</documentation>
+      <incoming>F_SP1_0</incoming>
+      <outgoing>F_SP1_1</outgoing>
+    </userTask>
+    <exclusiveGateway id="N_SP1_g1" name="1.2 ¿Qué trámite es?" gatewayDirection="Diverging">
+      <documentation>El Administrador identifica si es un registro nuevo, un arriendo o una venta.</documentation>
+      <incoming>F_SP1_1</incoming>
+      <outgoing>F_SP1_2</outgoing>
+      <outgoing>F_SP1_3</outgoing>
+    </exclusiveGateway>
+    <userTask id="N_SP1_a3" name="1.3 Registrar o actualizar la vivienda">
+      <documentation>Registra o actualiza la casa: bloque, número, tipo de lote, metraje, alícuota, parqueadero y bodega.</documentation>
+      <incoming>F_SP1_2</incoming>
+      <outgoing>F_SP1_4</outgoing>
+    </userTask>
+    <userTask id="N_SP1_a4" name="1.4 Registrar al copropietario">
+      <documentation>Registra nombres, cédula, teléfono y correo, y lo vincula con la casa.</documentation>
+      <incoming>F_SP1_4</incoming>
+      <outgoing>F_SP1_5</outgoing>
+    </userTask>
+    <exclusiveGateway id="N_SP1_g2" name="1.5 ¿Tiene varios dueños?" gatewayDirection="Diverging">
+      <documentation>Si la casa pertenece a varias personas, deben nombrar un mandatario que los represente.</documentation>
+      <incoming>F_SP1_5</incoming>
+      <outgoing>F_SP1_6</outgoing>
+      <outgoing>F_SP1_8</outgoing>
+    </exclusiveGateway>
+    <userTask id="N_SP1_a6" name="1.6 Registrar al mandatario">
+      <documentation>Registra a la persona que representa a todos los dueños ante el conjunto.</documentation>
+      <incoming>F_SP1_6</incoming>
+      <outgoing>F_SP1_7</outgoing>
+    </userTask>
+    <userTask id="N_SP1_a7" name="1.7 Verificar pagos y emitir certificado">
+      <documentation>Revisa el estado de cuenta de la casa y, si no hay deuda, emite el certificado de estar al día.</documentation>
+      <incoming>F_SP1_3</incoming>
+      <incoming>F_SP1_11</incoming>
+      <outgoing>F_SP1_9</outgoing>
+    </userTask>
+    <exclusiveGateway id="N_SP1_g3" name="1.8 ¿Está al día?" gatewayDirection="Diverging">
+      <documentation>Sin certificado no se puede arrendar ni transferir la casa.</documentation>
+      <incoming>F_SP1_9</incoming>
+      <outgoing>F_SP1_10</outgoing>
+      <outgoing>F_SP1_12</outgoing>
+    </exclusiveGateway>
+    <userTask id="N_SP1_a9" name="1.9 Regularizar pagos pendientes">
+      <documentation>El copropietario paga lo pendiente (SP2) y vuelve a solicitar el certificado.</documentation>
+      <incoming>F_SP1_10</incoming>
+      <outgoing>F_SP1_11</outgoing>
+    </userTask>
+    <exclusiveGateway id="N_SP1_g4" name="1.10 ¿Arriendo o venta?" gatewayDirection="Diverging">
+      <documentation>Define si se registra un arrendatario o un nuevo dueño.</documentation>
+      <incoming>F_SP1_12</incoming>
+      <outgoing>F_SP1_13</outgoing>
+      <outgoing>F_SP1_14</outgoing>
+    </exclusiveGateway>
+    <userTask id="N_SP1_a11" name="1.11 Registrar arrendatario y contrato">
+      <documentation>Registra al arrendatario, el estado de la casa (arrendada), las fechas del contrato y quién paga las expensas.</documentation>
+      <incoming>F_SP1_14</incoming>
+      <outgoing>F_SP1_15</outgoing>
+    </userTask>
+    <userTask id="N_SP1_a12" name="1.12 Entregar el reglamento interno">
+      <documentation>Entrega el reglamento al arrendatario y deja constancia de la fecha.</documentation>
+      <incoming>F_SP1_15</incoming>
+      <outgoing>F_SP1_16</outgoing>
+    </userTask>
+    <userTask id="N_SP1_a13" name="1.13 Registrar transferencia de dominio">
+      <documentation>Registra al nuevo dueño con la fecha de transferencia; el anterior queda en el historial.</documentation>
+      <incoming>F_SP1_13</incoming>
+      <outgoing>F_SP1_17</outgoing>
+    </userTask>
+    <userTask id="N_SP1_a14" name="1.14 Registrar vehículos y parqueadero">
+      <documentation>Registra placa, marca, color y tipo de cada vehículo en una sola casa y su parqueadero privado. Los vehículos del ocupante anterior se dan de baja y quedan en el historial.</documentation>
+      <incoming>F_SP1_7</incoming>
+      <incoming>F_SP1_8</incoming>
+      <incoming>F_SP1_16</incoming>
+      <incoming>F_SP1_17</incoming>
+      <outgoing>F_SP1_18</outgoing>
+    </userTask>
+    <endEvent id="N_SP1_e" name="Registro actualizado">
+      <incoming>F_SP1_18</incoming>
+    </endEvent>
+    <sequenceFlow id="F_SP1_0" sourceRef="N_SP1_s" targetRef="N_SP1_a1"/>
+    <sequenceFlow id="F_SP1_1" sourceRef="N_SP1_a1" targetRef="N_SP1_g1"/>
+    <sequenceFlow id="F_SP1_2" sourceRef="N_SP1_g1" targetRef="N_SP1_a3" name="Registro"/>
+    <sequenceFlow id="F_SP1_3" sourceRef="N_SP1_g1" targetRef="N_SP1_a7" name="Arriendo/venta"/>
+    <sequenceFlow id="F_SP1_4" sourceRef="N_SP1_a3" targetRef="N_SP1_a4"/>
+    <sequenceFlow id="F_SP1_5" sourceRef="N_SP1_a4" targetRef="N_SP1_g2"/>
+    <sequenceFlow id="F_SP1_6" sourceRef="N_SP1_g2" targetRef="N_SP1_a6" name="Sí"/>
+    <sequenceFlow id="F_SP1_7" sourceRef="N_SP1_a6" targetRef="N_SP1_a14"/>
+    <sequenceFlow id="F_SP1_8" sourceRef="N_SP1_g2" targetRef="N_SP1_a14" name="No"/>
+    <sequenceFlow id="F_SP1_9" sourceRef="N_SP1_a7" targetRef="N_SP1_g3"/>
+    <sequenceFlow id="F_SP1_10" sourceRef="N_SP1_g3" targetRef="N_SP1_a9" name="No"/>
+    <sequenceFlow id="F_SP1_11" sourceRef="N_SP1_a9" targetRef="N_SP1_a7"/>
+    <sequenceFlow id="F_SP1_12" sourceRef="N_SP1_g3" targetRef="N_SP1_g4" name="Sí"/>
+    <sequenceFlow id="F_SP1_13" sourceRef="N_SP1_g4" targetRef="N_SP1_a13" name="Venta"/>
+    <sequenceFlow id="F_SP1_14" sourceRef="N_SP1_g4" targetRef="N_SP1_a11" name="Arriendo"/>
+    <sequenceFlow id="F_SP1_15" sourceRef="N_SP1_a11" targetRef="N_SP1_a12"/>
+    <sequenceFlow id="F_SP1_16" sourceRef="N_SP1_a12" targetRef="N_SP1_a14"/>
+    <sequenceFlow id="F_SP1_17" sourceRef="N_SP1_a13" targetRef="N_SP1_a14"/>
+    <sequenceFlow id="F_SP1_18" sourceRef="N_SP1_a14" targetRef="N_SP1_e"/>
+  </process>
+  <process id="Pr_SP2" name="SP2. Generación de expensas y cobro" isExecutable="false">
+    <laneSet id="LS_SP2">
+      <lane id="L_SP2_COP" name="Copropietario">
+        <flowNodeRef>N_SP2_a5</flowNodeRef>
+        <flowNodeRef>N_SP2_g2</flowNodeRef>
+        <flowNodeRef>N_SP2_g3</flowNodeRef>
+        <flowNodeRef>N_SP2_a8</flowNodeRef>
+        <flowNodeRef>N_SP2_a9</flowNodeRef>
+        <flowNodeRef>N_SP2_a12</flowNodeRef>
+        <flowNodeRef>N_SP2_e1</flowNodeRef>
+      </lane>
+      <lane id="L_SP2_ADM" name="Administrador / Tesorero">
+        <flowNodeRef>N_SP2_s</flowNodeRef>
+        <flowNodeRef>N_SP2_g1</flowNodeRef>
+        <flowNodeRef>N_SP2_a2</flowNodeRef>
+        <flowNodeRef>N_SP2_a3</flowNodeRef>
+        <flowNodeRef>N_SP2_a4</flowNodeRef>
+        <flowNodeRef>N_SP2_a10</flowNodeRef>
+        <flowNodeRef>N_SP2_a11</flowNodeRef>
+        <flowNodeRef>N_SP2_a13</flowNodeRef>
+        <flowNodeRef>N_SP2_g4</flowNodeRef>
+        <flowNodeRef>N_SP2_a15</flowNodeRef>
+        <flowNodeRef>N_SP2_a16</flowNodeRef>
+        <flowNodeRef>N_SP2_e2</flowNodeRef>
+        <flowNodeRef>N_SP2_e3</flowNodeRef>
+      </lane>
+    </laneSet>
+    <startEvent id="N_SP2_s" name="Inicio de mes">
+      <outgoing>F_SP2_0</outgoing>
+    </startEvent>
+    <exclusiveGateway id="N_SP2_g1" name="2.1 ¿Mes anterior cerrado?" gatewayDirection="Diverging">
+      <documentation>No se puede generar un mes nuevo si el anterior sigue abierto.</documentation>
+      <incoming>F_SP2_0</incoming>
+      <outgoing>F_SP2_1</outgoing>
+      <outgoing>F_SP2_3</outgoing>
+    </exclusiveGateway>
+    <subProcess id="N_SP2_a2" name="2.2 Cerrar el mes anterior (SP4)">
+      <documentation>Se ejecuta el subproceso de cierre mensual.</documentation>
+      <incoming>F_SP2_1</incoming>
+      <outgoing>F_SP2_2</outgoing>
+    </subProcess>
+    <userTask id="N_SP2_a3" name="2.3 Generar expensas del mes">
+      <documentation>Genera la expensa de cada casa según su alícuota o tipo de lote, más cuotas extraordinarias vigentes.</documentation>
+      <incoming>F_SP2_2</incoming>
+      <incoming>F_SP2_3</incoming>
+      <outgoing>F_SP2_4</outgoing>
+    </userTask>
+    <userTask id="N_SP2_a4" name="2.4 Emitir avisos de cobro">
+      <documentation>Emite el aviso con la expensa del mes y la deuda anterior, y lo envía por correo.</documentation>
+      <incoming>F_SP2_4</incoming>
+      <outgoing>F_SP2_5</outgoing>
+    </userTask>
+    <userTask id="N_SP2_a5" name="2.5 Recibir aviso de cobro">
+      <documentation>El copropietario revisa el valor a pagar.</documentation>
+      <incoming>F_SP2_5</incoming>
+      <outgoing>F_SP2_6</outgoing>
+    </userTask>
+    <exclusiveGateway id="N_SP2_g2" name="2.6 ¿Paga hasta el día 10?" gatewayDirection="Diverging">
+      <documentation>El plazo de pago es del día 1 al 10 de cada mes.</documentation>
+      <incoming>F_SP2_6</incoming>
+      <outgoing>F_SP2_7</outgoing>
+      <outgoing>F_SP2_8</outgoing>
+    </exclusiveGateway>
+    <exclusiveGateway id="N_SP2_g3" name="2.7 ¿Qué paga?" gatewayDirection="Diverging">
+      <documentation>Puede pagar el mes (total o parcial) o varios meses por anticipado.</documentation>
+      <incoming>F_SP2_7</incoming>
+      <outgoing>F_SP2_9</outgoing>
+      <outgoing>F_SP2_10</outgoing>
+    </exclusiveGateway>
+    <userTask id="N_SP2_a8" name="2.8 Pagar el mes (total o parcial)">
+      <documentation>Paga en efectivo, cheque, depósito o transferencia.</documentation>
+      <incoming>F_SP2_9</incoming>
+      <outgoing>F_SP2_11</outgoing>
+    </userTask>
+    <userTask id="N_SP2_a9" name="2.9 Pagar meses por anticipado">
+      <documentation>Paga varios meses futuros completos.</documentation>
+      <incoming>F_SP2_10</incoming>
+      <outgoing>F_SP2_12</outgoing>
+    </userTask>
+    <userTask id="N_SP2_a10" name="2.10 Registrar el cobro y aplicarlo">
+      <documentation>Registra el pago y lo aplica a la deuda más antigua; un pago parcial deja saldo; un anticipo cubre los meses futuros.</documentation>
+      <incoming>F_SP2_11</incoming>
+      <incoming>F_SP2_12</incoming>
+      <outgoing>F_SP2_13</outgoing>
+    </userTask>
+    <userTask id="N_SP2_a11" name="2.11 Emitir recibo original y copia">
+      <documentation>Emite el recibo numerado con fecha, valor, concepto y forma de pago.</documentation>
+      <incoming>F_SP2_13</incoming>
+      <outgoing>F_SP2_14</outgoing>
+    </userTask>
+    <userTask id="N_SP2_a12" name="2.12 Recibir el recibo">
+      <documentation>El copropietario recibe y guarda su recibo.</documentation>
+      <incoming>F_SP2_14</incoming>
+      <outgoing>F_SP2_15</outgoing>
+    </userTask>
+    <endEvent id="N_SP2_e1" name="Pago registrado">
+      <incoming>F_SP2_15</incoming>
+    </endEvent>
+    <userTask id="N_SP2_a13" name="2.13 Aplicar mora desde el día 11">
+      <documentation>Aplica la mora del conjunto: interés con la tasa activa del Banco Central (María Clara) o multa del 30 % sobre la cuota (Los Pinos).</documentation>
+      <incoming>F_SP2_8</incoming>
+      <outgoing>F_SP2_16</outgoing>
+    </userTask>
+    <exclusiveGateway id="N_SP2_g4" name="2.14 ¿Atraso mayor a 60 días?" gatewayDirection="Diverging">
+      <documentation>Revisa los días de atraso de la casa.</documentation>
+      <incoming>F_SP2_16</incoming>
+      <outgoing>F_SP2_17</outgoing>
+      <outgoing>F_SP2_18</outgoing>
+    </exclusiveGateway>
+    <userTask id="N_SP2_a15" name="2.15 Aplicar restricción por mora">
+      <documentation>Suspende los servicios comunales (María Clara) o el derecho a votar y ser elegido (Los Pinos).</documentation>
+      <incoming>F_SP2_17</incoming>
+      <outgoing>F_SP2_19</outgoing>
+    </userTask>
+    <userTask id="N_SP2_a16" name="2.16 Firmar acuerdo de pago">
+      <documentation>El copropietario firma el acuerdo y su cronograma; al firmarlo se levanta la restricción. Si incumple una cuota, la restricción vuelve.</documentation>
+      <incoming>F_SP2_19</incoming>
+      <outgoing>F_SP2_20</outgoing>
+    </userTask>
+    <endEvent id="N_SP2_e2" name="Deuda en seguimiento">
+      <incoming>F_SP2_20</incoming>
+    </endEvent>
+    <endEvent id="N_SP2_e3" name="Deuda en cartera">
+      <incoming>F_SP2_18</incoming>
+    </endEvent>
+    <sequenceFlow id="F_SP2_0" sourceRef="N_SP2_s" targetRef="N_SP2_g1"/>
+    <sequenceFlow id="F_SP2_1" sourceRef="N_SP2_g1" targetRef="N_SP2_a2" name="No"/>
+    <sequenceFlow id="F_SP2_2" sourceRef="N_SP2_a2" targetRef="N_SP2_a3"/>
+    <sequenceFlow id="F_SP2_3" sourceRef="N_SP2_g1" targetRef="N_SP2_a3" name="Sí"/>
+    <sequenceFlow id="F_SP2_4" sourceRef="N_SP2_a3" targetRef="N_SP2_a4"/>
+    <sequenceFlow id="F_SP2_5" sourceRef="N_SP2_a4" targetRef="N_SP2_a5"/>
+    <sequenceFlow id="F_SP2_6" sourceRef="N_SP2_a5" targetRef="N_SP2_g2"/>
+    <sequenceFlow id="F_SP2_7" sourceRef="N_SP2_g2" targetRef="N_SP2_g3" name="Sí"/>
+    <sequenceFlow id="F_SP2_8" sourceRef="N_SP2_g2" targetRef="N_SP2_a13" name="No"/>
+    <sequenceFlow id="F_SP2_9" sourceRef="N_SP2_g3" targetRef="N_SP2_a8" name="Mes"/>
+    <sequenceFlow id="F_SP2_10" sourceRef="N_SP2_g3" targetRef="N_SP2_a9" name="Anticipo"/>
+    <sequenceFlow id="F_SP2_11" sourceRef="N_SP2_a8" targetRef="N_SP2_a10"/>
+    <sequenceFlow id="F_SP2_12" sourceRef="N_SP2_a9" targetRef="N_SP2_a10"/>
+    <sequenceFlow id="F_SP2_13" sourceRef="N_SP2_a10" targetRef="N_SP2_a11"/>
+    <sequenceFlow id="F_SP2_14" sourceRef="N_SP2_a11" targetRef="N_SP2_a12"/>
+    <sequenceFlow id="F_SP2_15" sourceRef="N_SP2_a12" targetRef="N_SP2_e1"/>
+    <sequenceFlow id="F_SP2_16" sourceRef="N_SP2_a13" targetRef="N_SP2_g4"/>
+    <sequenceFlow id="F_SP2_17" sourceRef="N_SP2_g4" targetRef="N_SP2_a15" name="Sí"/>
+    <sequenceFlow id="F_SP2_18" sourceRef="N_SP2_g4" targetRef="N_SP2_e3" name="No"/>
+    <sequenceFlow id="F_SP2_19" sourceRef="N_SP2_a15" targetRef="N_SP2_a16"/>
+    <sequenceFlow id="F_SP2_20" sourceRef="N_SP2_a16" targetRef="N_SP2_e2"/>
+  </process>
+  <process id="Pr_SP3" name="SP3. Gestión de proveedores y egresos" isExecutable="false">
+    <laneSet id="LS_SP3">
+      <lane id="L_SP3_ADM" name="Administrador">
+        <flowNodeRef>N_SP3_s</flowNodeRef>
+        <flowNodeRef>N_SP3_g1</flowNodeRef>
+        <flowNodeRef>N_SP3_g2</flowNodeRef>
+        <flowNodeRef>N_SP3_a3</flowNodeRef>
+        <flowNodeRef>N_SP3_a4</flowNodeRef>
+        <flowNodeRef>N_SP3_a5</flowNodeRef>
+        <flowNodeRef>N_SP3_a6</flowNodeRef>
+        <flowNodeRef>N_SP3_g7</flowNodeRef>
+        <flowNodeRef>N_SP3_a11</flowNodeRef>
+        <flowNodeRef>N_SP3_a13</flowNodeRef>
+        <flowNodeRef>N_SP3_e</flowNodeRef>
+      </lane>
+      <lane id="L_SP3_PRE" name="Presidente">
+        <flowNodeRef>N_SP3_g8</flowNodeRef>
+        <flowNodeRef>N_SP3_a9</flowNodeRef>
+      </lane>
+      <lane id="L_SP3_DIR" name="Directorio / Asamblea">
+        <flowNodeRef>N_SP3_a10</flowNodeRef>
+      </lane>
+      <lane id="L_SP3_TES" name="Tesorero">
+        <flowNodeRef>N_SP3_a12</flowNodeRef>
+      </lane>
+    </laneSet>
+    <startEvent id="N_SP3_s" name="Necesidad de compra, servicio o pago">
+      <outgoing>F_SP3_0</outgoing>
+    </startEvent>
+    <exclusiveGateway id="N_SP3_g1" name="3.1 ¿Tipo de egreso?" gatewayDirection="Diverging">
+      <documentation>Separa los pagos a proveedores de los pagos al personal del conjunto.</documentation>
+      <incoming>F_SP3_0</incoming>
+      <outgoing>F_SP3_1</outgoing>
+      <outgoing>F_SP3_2</outgoing>
+    </exclusiveGateway>
+    <exclusiveGateway id="N_SP3_g2" name="3.2 ¿Proveedor registrado?" gatewayDirection="Diverging">
+      <documentation>Busca al proveedor por su RUC.</documentation>
+      <incoming>F_SP3_1</incoming>
+      <outgoing>F_SP3_3</outgoing>
+      <outgoing>F_SP3_5</outgoing>
+    </exclusiveGateway>
+    <userTask id="N_SP3_a3" name="3.3 Registrar proveedor">
+      <documentation>Registra RUC, razón social, contacto y servicio que presta.</documentation>
+      <incoming>F_SP3_3</incoming>
+      <outgoing>F_SP3_4</outgoing>
+    </userTask>
+    <userTask id="N_SP3_a4" name="3.4 Solicitar cotización y recibir factura">
+      <documentation>Obtiene la cotización y luego la factura del bien o servicio.</documentation>
+      <incoming>F_SP3_4</incoming>
+      <incoming>F_SP3_5</incoming>
+      <outgoing>F_SP3_6</outgoing>
+    </userTask>
+    <userTask id="N_SP3_a5" name="3.5 Preparar rol de pagos y planilla del IESS">
+      <documentation>Calcula el sueldo del conserje y demás personal y genera la planilla de aportes al IESS.</documentation>
+      <incoming>F_SP3_2</incoming>
+      <outgoing>F_SP3_7</outgoing>
+    </userTask>
+    <userTask id="N_SP3_a6" name="3.6 Verificar presupuesto y límite">
+      <documentation>Compara el monto con el presupuesto vigente y con el límite de autorización de cada cargo.</documentation>
+      <incoming>F_SP3_6</incoming>
+      <incoming>F_SP3_7</incoming>
+      <outgoing>F_SP3_8</outgoing>
+    </userTask>
+    <exclusiveGateway id="N_SP3_g7" name="3.7 ¿Dentro del límite del Administrador?" gatewayDirection="Diverging">
+      <documentation>María Clara: hasta 2 alícuotas al mes. Los Pinos: según lo autorizado por la Asamblea.</documentation>
+      <incoming>F_SP3_8</incoming>
+      <outgoing>F_SP3_9</outgoing>
+      <outgoing>F_SP3_10</outgoing>
+    </exclusiveGateway>
+    <exclusiveGateway id="N_SP3_g8" name="3.8 ¿Dentro del límite del Presidente?" gatewayDirection="Diverging">
+      <documentation>María Clara: hasta 6 alícuotas al mes. Los Pinos: hasta 5 salarios básicos.</documentation>
+      <incoming>F_SP3_10</incoming>
+      <outgoing>F_SP3_11</outgoing>
+      <outgoing>F_SP3_12</outgoing>
+    </exclusiveGateway>
+    <userTask id="N_SP3_a9" name="3.9 Aprobar el gasto">
+      <documentation>El Presidente aprueba el gasto y queda registrada su aprobación.</documentation>
+      <incoming>F_SP3_11</incoming>
+      <outgoing>F_SP3_13</outgoing>
+    </userTask>
+    <userTask id="N_SP3_a10" name="3.10 Aprobar gasto mayor o de emergencia">
+      <documentation>El Directorio aprueba emergencias (hasta 14 alícuotas en María Clara) y la Asamblea los gastos mayores.</documentation>
+      <incoming>F_SP3_12</incoming>
+      <outgoing>F_SP3_14</outgoing>
+    </userTask>
+    <userTask id="N_SP3_a11" name="3.11 Registrar el egreso">
+      <documentation>Registra proveedor o empleado, rubro, factura, forma de pago y concepto. No acepta facturas repetidas.</documentation>
+      <incoming>F_SP3_9</incoming>
+      <incoming>F_SP3_13</incoming>
+      <incoming>F_SP3_14</incoming>
+      <outgoing>F_SP3_15</outgoing>
+    </userTask>
+    <userTask id="N_SP3_a12" name="3.12 Firmar el egreso con el Presidente">
+      <documentation>El pago lleva la firma conjunta del Presidente y del Tesorero o Administrador.</documentation>
+      <incoming>F_SP3_15</incoming>
+      <outgoing>F_SP3_16</outgoing>
+    </userTask>
+    <userTask id="N_SP3_a13" name="3.13 Pagar y archivar el comprobante">
+      <documentation>Realiza el pago (transferencia, cheque o depósito) y archiva la factura o planilla con su comprobante.</documentation>
+      <incoming>F_SP3_16</incoming>
+      <outgoing>F_SP3_17</outgoing>
+    </userTask>
+    <endEvent id="N_SP3_e" name="Egreso pagado">
+      <incoming>F_SP3_17</incoming>
+    </endEvent>
+    <sequenceFlow id="F_SP3_0" sourceRef="N_SP3_s" targetRef="N_SP3_g1"/>
+    <sequenceFlow id="F_SP3_1" sourceRef="N_SP3_g1" targetRef="N_SP3_g2" name="Proveedor"/>
+    <sequenceFlow id="F_SP3_2" sourceRef="N_SP3_g1" targetRef="N_SP3_a5" name="Personal"/>
+    <sequenceFlow id="F_SP3_3" sourceRef="N_SP3_g2" targetRef="N_SP3_a3" name="No"/>
+    <sequenceFlow id="F_SP3_4" sourceRef="N_SP3_a3" targetRef="N_SP3_a4"/>
+    <sequenceFlow id="F_SP3_5" sourceRef="N_SP3_g2" targetRef="N_SP3_a4" name="Sí"/>
+    <sequenceFlow id="F_SP3_6" sourceRef="N_SP3_a4" targetRef="N_SP3_a6"/>
+    <sequenceFlow id="F_SP3_7" sourceRef="N_SP3_a5" targetRef="N_SP3_a6"/>
+    <sequenceFlow id="F_SP3_8" sourceRef="N_SP3_a6" targetRef="N_SP3_g7"/>
+    <sequenceFlow id="F_SP3_9" sourceRef="N_SP3_g7" targetRef="N_SP3_a11" name="Sí"/>
+    <sequenceFlow id="F_SP3_10" sourceRef="N_SP3_g7" targetRef="N_SP3_g8" name="No"/>
+    <sequenceFlow id="F_SP3_11" sourceRef="N_SP3_g8" targetRef="N_SP3_a9" name="Sí"/>
+    <sequenceFlow id="F_SP3_12" sourceRef="N_SP3_g8" targetRef="N_SP3_a10" name="No"/>
+    <sequenceFlow id="F_SP3_13" sourceRef="N_SP3_a9" targetRef="N_SP3_a11"/>
+    <sequenceFlow id="F_SP3_14" sourceRef="N_SP3_a10" targetRef="N_SP3_a11"/>
+    <sequenceFlow id="F_SP3_15" sourceRef="N_SP3_a11" targetRef="N_SP3_a12"/>
+    <sequenceFlow id="F_SP3_16" sourceRef="N_SP3_a12" targetRef="N_SP3_a13"/>
+    <sequenceFlow id="F_SP3_17" sourceRef="N_SP3_a13" targetRef="N_SP3_e"/>
+  </process>
+  <process id="Pr_SP4" name="SP4. Cierre mensual e informes económicos" isExecutable="false">
+    <laneSet id="LS_SP4">
+      <lane id="L_SP4_ADM" name="Administrador">
+        <flowNodeRef>N_SP4_s</flowNodeRef>
+        <flowNodeRef>N_SP4_a1</flowNodeRef>
+        <flowNodeRef>N_SP4_g2</flowNodeRef>
+        <flowNodeRef>N_SP4_a3</flowNodeRef>
+        <flowNodeRef>N_SP4_a4</flowNodeRef>
+        <flowNodeRef>N_SP4_a8</flowNodeRef>
+        <flowNodeRef>N_SP4_a9</flowNodeRef>
+      </lane>
+      <lane id="L_SP4_TES" name="Tesorero">
+        <flowNodeRef>N_SP4_a5</flowNodeRef>
+        <flowNodeRef>N_SP4_g6</flowNodeRef>
+        <flowNodeRef>N_SP4_a7</flowNodeRef>
+      </lane>
+      <lane id="L_SP4_DIR" name="Directorio">
+        <flowNodeRef>N_SP4_a10</flowNodeRef>
+        <flowNodeRef>N_SP4_g11</flowNodeRef>
+        <flowNodeRef>N_SP4_e</flowNodeRef>
+      </lane>
+    </laneSet>
+    <startEvent id="N_SP4_s" name="Fin de mes">
+      <outgoing>F_SP4_0</outgoing>
+    </startEvent>
+    <userTask id="N_SP4_a1" name="4.1 Registrar otros ingresos del mes">
+      <documentation>Registra reciclaje, alquiler de espacios, intereses y contribuciones.</documentation>
+      <incoming>F_SP4_0</incoming>
+      <outgoing>F_SP4_1</outgoing>
+    </userTask>
+    <exclusiveGateway id="N_SP4_g2" name="4.2 ¿Hay recibos por anular?" gatewayDirection="Diverging">
+      <documentation>Revisa si hay recibos emitidos por error.</documentation>
+      <incoming>F_SP4_1</incoming>
+      <outgoing>F_SP4_2</outgoing>
+      <outgoing>F_SP4_3</outgoing>
+    </exclusiveGateway>
+    <userTask id="N_SP4_a3" name="4.3 Anular recibo con motivo">
+      <documentation>Anula el recibo indicando motivo y responsable; el saldo de la casa se restaura si corresponde.</documentation>
+      <incoming>F_SP4_2</incoming>
+      <outgoing>F_SP4_4</outgoing>
+    </userTask>
+    <userTask id="N_SP4_a4" name="4.4 Separar aporte al fondo de reserva">
+      <documentation>Separa el porcentaje del fondo de reserva (5 % de la alícuota en María Clara).</documentation>
+      <incoming>F_SP4_3</incoming>
+      <incoming>F_SP4_4</incoming>
+      <outgoing>F_SP4_5</outgoing>
+    </userTask>
+    <userTask id="N_SP4_a5" name="4.5 Conciliar cobros, egresos y banco">
+      <documentation>Compara cobros, egresos y saldo de la cuenta bancaria.</documentation>
+      <incoming>F_SP4_5</incoming>
+      <incoming>F_SP4_8</incoming>
+      <outgoing>F_SP4_6</outgoing>
+    </userTask>
+    <exclusiveGateway id="N_SP4_g6" name="4.6 ¿Las cifras cuadran?" gatewayDirection="Diverging">
+      <documentation>Si hay diferencias se corrigen antes del cierre.</documentation>
+      <incoming>F_SP4_6</incoming>
+      <outgoing>F_SP4_7</outgoing>
+      <outgoing>F_SP4_9</outgoing>
+    </exclusiveGateway>
+    <userTask id="N_SP4_a7" name="4.7 Corregir diferencias">
+      <documentation>Ubica y corrige los registros con error.</documentation>
+      <incoming>F_SP4_7</incoming>
+      <outgoing>F_SP4_8</outgoing>
+    </userTask>
+    <userTask id="N_SP4_a8" name="4.8 Cerrar el mes">
+      <documentation>Cierra el mes; desde ese momento no se puede modificar.</documentation>
+      <incoming>F_SP4_9</incoming>
+      <outgoing>F_SP4_10</outgoing>
+    </userTask>
+    <userTask id="N_SP4_a9" name="4.9 Elaborar informe económico">
+      <documentation>Prepara ingresos, egresos, cartera, fondo de reserva y presupuesto vs. ejecutado.</documentation>
+      <incoming>F_SP4_10</incoming>
+      <incoming>F_SP4_14</incoming>
+      <outgoing>F_SP4_11</outgoing>
+    </userTask>
+    <userTask id="N_SP4_a10" name="4.10 Revisar el informe">
+      <documentation>El Directorio revisa el informe (mensual en María Clara, trimestral en Los Pinos).</documentation>
+      <incoming>F_SP4_11</incoming>
+      <outgoing>F_SP4_12</outgoing>
+    </userTask>
+    <exclusiveGateway id="N_SP4_g11" name="4.11 ¿Aprobado?" gatewayDirection="Diverging">
+      <documentation>Si hay observaciones, el Administrador corrige el informe.</documentation>
+      <incoming>F_SP4_12</incoming>
+      <outgoing>F_SP4_13</outgoing>
+      <outgoing>F_SP4_14</outgoing>
+    </exclusiveGateway>
+    <endEvent id="N_SP4_e" name="Mes cerrado e informe aprobado">
+      <incoming>F_SP4_13</incoming>
+    </endEvent>
+    <sequenceFlow id="F_SP4_0" sourceRef="N_SP4_s" targetRef="N_SP4_a1"/>
+    <sequenceFlow id="F_SP4_1" sourceRef="N_SP4_a1" targetRef="N_SP4_g2"/>
+    <sequenceFlow id="F_SP4_2" sourceRef="N_SP4_g2" targetRef="N_SP4_a3" name="Sí"/>
+    <sequenceFlow id="F_SP4_3" sourceRef="N_SP4_g2" targetRef="N_SP4_a4" name="No"/>
+    <sequenceFlow id="F_SP4_4" sourceRef="N_SP4_a3" targetRef="N_SP4_a4"/>
+    <sequenceFlow id="F_SP4_5" sourceRef="N_SP4_a4" targetRef="N_SP4_a5"/>
+    <sequenceFlow id="F_SP4_6" sourceRef="N_SP4_a5" targetRef="N_SP4_g6"/>
+    <sequenceFlow id="F_SP4_7" sourceRef="N_SP4_g6" targetRef="N_SP4_a7" name="No"/>
+    <sequenceFlow id="F_SP4_8" sourceRef="N_SP4_a7" targetRef="N_SP4_a5"/>
+    <sequenceFlow id="F_SP4_9" sourceRef="N_SP4_g6" targetRef="N_SP4_a8" name="Sí"/>
+    <sequenceFlow id="F_SP4_10" sourceRef="N_SP4_a8" targetRef="N_SP4_a9"/>
+    <sequenceFlow id="F_SP4_11" sourceRef="N_SP4_a9" targetRef="N_SP4_a10"/>
+    <sequenceFlow id="F_SP4_12" sourceRef="N_SP4_a10" targetRef="N_SP4_g11"/>
+    <sequenceFlow id="F_SP4_13" sourceRef="N_SP4_g11" targetRef="N_SP4_e" name="Sí"/>
+    <sequenceFlow id="F_SP4_14" sourceRef="N_SP4_g11" targetRef="N_SP4_a9" name="No"/>
+  </process>
+  <process id="Pr_SP5" name="SP5. Reserva de espacios comunales" isExecutable="false">
+    <laneSet id="LS_SP5">
+      <lane id="L_SP5_COP" name="Copropietario">
+        <flowNodeRef>N_SP5_s</flowNodeRef>
+        <flowNodeRef>N_SP5_a1</flowNodeRef>
+        <flowNodeRef>N_SP5_a2</flowNodeRef>
+        <flowNodeRef>N_SP5_a8</flowNodeRef>
+        <flowNodeRef>N_SP5_a11</flowNodeRef>
+      </lane>
+      <lane id="L_SP5_PRE" name="Presidente / Directorio">
+        <flowNodeRef>N_SP5_a6</flowNodeRef>
+      </lane>
+      <lane id="L_SP5_ADM" name="Administrador">
+        <flowNodeRef>N_SP5_g3</flowNodeRef>
+        <flowNodeRef>N_SP5_g4</flowNodeRef>
+        <flowNodeRef>N_SP5_a5</flowNodeRef>
+        <flowNodeRef>N_SP5_e1</flowNodeRef>
+        <flowNodeRef>N_SP5_g7</flowNodeRef>
+        <flowNodeRef>N_SP5_a9</flowNodeRef>
+        <flowNodeRef>N_SP5_a10</flowNodeRef>
+        <flowNodeRef>N_SP5_a12</flowNodeRef>
+        <flowNodeRef>N_SP5_g13</flowNodeRef>
+        <flowNodeRef>N_SP5_a14</flowNodeRef>
+        <flowNodeRef>N_SP5_e2</flowNodeRef>
+      </lane>
+    </laneSet>
+    <startEvent id="N_SP5_s" name="Necesita un espacio comunal">
+      <outgoing>F_SP5_0</outgoing>
+    </startEvent>
+    <userTask id="N_SP5_a1" name="5.1 Consultar disponibilidad y reglas">
+      <documentation>Revisa el calendario, horario, aforo, costo y anticipación del espacio.</documentation>
+      <incoming>F_SP5_0</incoming>
+      <outgoing>F_SP5_1</outgoing>
+    </userTask>
+    <userTask id="N_SP5_a2" name="5.2 Enviar solicitud de reserva">
+      <documentation>Solicita el espacio indicando fecha, hora y tipo de evento.</documentation>
+      <incoming>F_SP5_1</incoming>
+      <outgoing>F_SP5_2</outgoing>
+    </userTask>
+    <exclusiveGateway id="N_SP5_g3" name="5.3 ¿Cumple plazo, horario y sin cruces?" gatewayDirection="Diverging">
+      <documentation>María Clara: 48 horas (7 días si es uso exclusivo), de 08:00 a 23:59. Los Pinos: según el espacio (asadero 8 días; sede social de 09:00 a 02:00).</documentation>
+      <incoming>F_SP5_2</incoming>
+      <outgoing>F_SP5_3</outgoing>
+      <outgoing>F_SP5_4</outgoing>
+    </exclusiveGateway>
+    <exclusiveGateway id="N_SP5_g4" name="5.4 ¿Está al día en sus pagos?" gatewayDirection="Diverging">
+      <documentation>Una casa con restricción por mora no puede reservar.</documentation>
+      <incoming>F_SP5_3</incoming>
+      <outgoing>F_SP5_5</outgoing>
+      <outgoing>F_SP5_6</outgoing>
+    </exclusiveGateway>
+    <userTask id="N_SP5_a5" name="5.5 Notificar rechazo con motivo">
+      <documentation>Informa al copropietario por qué no procede la reserva.</documentation>
+      <incoming>F_SP5_4</incoming>
+      <incoming>F_SP5_6</incoming>
+      <outgoing>F_SP5_7</outgoing>
+    </userTask>
+    <endEvent id="N_SP5_e1" name="Reserva rechazada">
+      <incoming>F_SP5_7</incoming>
+    </endEvent>
+    <userTask id="N_SP5_a6" name="5.8 Autorizar la reserva">
+      <documentation>El Presidente, el Directorio o el Administrador (según el conjunto) autoriza el uso, verificando el pago cuando lo hay.</documentation>
+      <incoming>F_SP5_9</incoming>
+      <incoming>F_SP5_10</incoming>
+      <outgoing>F_SP5_11</outgoing>
+    </userTask>
+    <exclusiveGateway id="N_SP5_g7" name="5.6 ¿Tiene costo?" gatewayDirection="Diverging">
+      <documentation>María Clara: 20 % de la alícuota si es uso exclusivo. Los Pinos: 20 dólares la sede social; el asadero no tiene costo.</documentation>
+      <incoming>F_SP5_5</incoming>
+      <outgoing>F_SP5_8</outgoing>
+      <outgoing>F_SP5_9</outgoing>
+    </exclusiveGateway>
+    <userTask id="N_SP5_a8" name="5.7 Pagar el valor de uso">
+      <documentation>Paga antes del evento; el pago se registra como otro ingreso.</documentation>
+      <incoming>F_SP5_8</incoming>
+      <outgoing>F_SP5_10</outgoing>
+    </userTask>
+    <userTask id="N_SP5_a9" name="5.9 Confirmar la reserva">
+      <documentation>Confirma la reserva y la marca en el calendario.</documentation>
+      <incoming>F_SP5_11</incoming>
+      <outgoing>F_SP5_12</outgoing>
+    </userTask>
+    <userTask id="N_SP5_a10" name="5.10 Revisar el espacio antes del uso">
+      <documentation>Registra el estado del espacio y sus instalaciones.</documentation>
+      <incoming>F_SP5_12</incoming>
+      <outgoing>F_SP5_13</outgoing>
+    </userTask>
+    <userTask id="N_SP5_a11" name="5.11 Usar el espacio y entregarlo limpio">
+      <documentation>Usa el espacio en el horario reservado y lo entrega limpio y ordenado.</documentation>
+      <incoming>F_SP5_13</incoming>
+      <outgoing>F_SP5_14</outgoing>
+    </userTask>
+    <userTask id="N_SP5_a12" name="5.12 Revisar el espacio después del uso">
+      <documentation>Compara con el estado inicial y anota daños o falta de limpieza.</documentation>
+      <incoming>F_SP5_14</incoming>
+      <outgoing>F_SP5_15</outgoing>
+    </userTask>
+    <exclusiveGateway id="N_SP5_g13" name="5.13 ¿Hay daños?" gatewayDirection="Diverging">
+      <documentation>Si hay daños, el costo lo paga quien hizo la reserva.</documentation>
+      <incoming>F_SP5_15</incoming>
+      <outgoing>F_SP5_16</outgoing>
+      <outgoing>F_SP5_17</outgoing>
+    </exclusiveGateway>
+    <userTask id="N_SP5_a14" name="5.14 Cargar el costo del daño">
+      <documentation>Carga el valor de la reparación al estado de cuenta de la casa.</documentation>
+      <incoming>F_SP5_16</incoming>
+      <outgoing>F_SP5_18</outgoing>
+    </userTask>
+    <endEvent id="N_SP5_e2" name="Reserva cerrada">
+      <incoming>F_SP5_17</incoming>
+      <incoming>F_SP5_18</incoming>
+    </endEvent>
+    <sequenceFlow id="F_SP5_0" sourceRef="N_SP5_s" targetRef="N_SP5_a1"/>
+    <sequenceFlow id="F_SP5_1" sourceRef="N_SP5_a1" targetRef="N_SP5_a2"/>
+    <sequenceFlow id="F_SP5_2" sourceRef="N_SP5_a2" targetRef="N_SP5_g3"/>
+    <sequenceFlow id="F_SP5_3" sourceRef="N_SP5_g3" targetRef="N_SP5_g4" name="Sí"/>
+    <sequenceFlow id="F_SP5_4" sourceRef="N_SP5_g3" targetRef="N_SP5_a5" name="No"/>
+    <sequenceFlow id="F_SP5_5" sourceRef="N_SP5_g4" targetRef="N_SP5_g7" name="Sí"/>
+    <sequenceFlow id="F_SP5_6" sourceRef="N_SP5_g4" targetRef="N_SP5_a5" name="No"/>
+    <sequenceFlow id="F_SP5_7" sourceRef="N_SP5_a5" targetRef="N_SP5_e1"/>
+    <sequenceFlow id="F_SP5_8" sourceRef="N_SP5_g7" targetRef="N_SP5_a8" name="Sí"/>
+    <sequenceFlow id="F_SP5_9" sourceRef="N_SP5_g7" targetRef="N_SP5_a6" name="No"/>
+    <sequenceFlow id="F_SP5_10" sourceRef="N_SP5_a8" targetRef="N_SP5_a6"/>
+    <sequenceFlow id="F_SP5_11" sourceRef="N_SP5_a6" targetRef="N_SP5_a9"/>
+    <sequenceFlow id="F_SP5_12" sourceRef="N_SP5_a9" targetRef="N_SP5_a10"/>
+    <sequenceFlow id="F_SP5_13" sourceRef="N_SP5_a10" targetRef="N_SP5_a11"/>
+    <sequenceFlow id="F_SP5_14" sourceRef="N_SP5_a11" targetRef="N_SP5_a12"/>
+    <sequenceFlow id="F_SP5_15" sourceRef="N_SP5_a12" targetRef="N_SP5_g13"/>
+    <sequenceFlow id="F_SP5_16" sourceRef="N_SP5_g13" targetRef="N_SP5_a14" name="Sí"/>
+    <sequenceFlow id="F_SP5_17" sourceRef="N_SP5_g13" targetRef="N_SP5_e2" name="No"/>
+    <sequenceFlow id="F_SP5_18" sourceRef="N_SP5_a14" targetRef="N_SP5_e2"/>
+  </process>
+  <process id="Pr_SP6" name="SP6. Asambleas: convocatoria, quórum y votación" isExecutable="false">
+    <laneSet id="LS_SP6">
+      <lane id="L_SP6_PRE" name="Presidente">
+        <flowNodeRef>N_SP6_s</flowNodeRef>
+        <flowNodeRef>N_SP6_a1</flowNodeRef>
+        <flowNodeRef>N_SP6_a9</flowNodeRef>
+        <flowNodeRef>N_SP6_a10</flowNodeRef>
+        <flowNodeRef>N_SP6_a14</flowNodeRef>
+        <flowNodeRef>N_SP6_e</flowNodeRef>
+      </lane>
+      <lane id="L_SP6_SEC" name="Secretario">
+        <flowNodeRef>N_SP6_a2</flowNodeRef>
+        <flowNodeRef>N_SP6_a3</flowNodeRef>
+        <flowNodeRef>N_SP6_a6</flowNodeRef>
+        <flowNodeRef>N_SP6_g7</flowNodeRef>
+        <flowNodeRef>N_SP6_a8</flowNodeRef>
+        <flowNodeRef>N_SP6_a12</flowNodeRef>
+        <flowNodeRef>N_SP6_g13</flowNodeRef>
+      </lane>
+      <lane id="L_SP6_COP" name="Copropietario">
+        <flowNodeRef>N_SP6_g4</flowNodeRef>
+        <flowNodeRef>N_SP6_a5</flowNodeRef>
+        <flowNodeRef>N_SP6_a11</flowNodeRef>
+        <flowNodeRef>N_SP6_a4b</flowNodeRef>
+        <flowNodeRef>N_SP6_e0</flowNodeRef>
+      </lane>
+    </laneSet>
+    <startEvent id="N_SP6_s" name="Fecha de Asamblea o pedido de extraordinaria">
+      <outgoing>F_SP6_0</outgoing>
+    </startEvent>
+    <userTask id="N_SP6_a1" name="6.1 Definir los puntos del orden del día">
+      <documentation>El Presidente define los puntos a tratar; en extraordinarias también pueden pedirlos copropietarios que sumen el 30 % de los votos.</documentation>
+      <incoming>F_SP6_0</incoming>
+      <outgoing>F_SP6_1</outgoing>
+    </userTask>
+    <userTask id="N_SP6_a2" name="6.2 Registrar Asamblea y guardar sus puntos">
+      <documentation>Registra fecha, hora, lugar, tipo y cada punto del orden del día; estos puntos no cambian en segunda convocatoria.</documentation>
+      <incoming>F_SP6_1</incoming>
+      <outgoing>F_SP6_2</outgoing>
+    </userTask>
+    <userTask id="N_SP6_a3" name="6.3 Enviar convocatoria en el plazo">
+      <documentation>María Clara: 8 días hábiles. Los Pinos: 8 días (ordinaria) o 72 horas (extraordinaria).</documentation>
+      <incoming>F_SP6_2</incoming>
+      <outgoing>F_SP6_3</outgoing>
+    </userTask>
+    <exclusiveGateway id="N_SP6_g4" name="6.4 ¿Cómo participa?" gatewayDirection="Diverging">
+      <documentation>El copropietario asiste, delega con carta o no asiste.</documentation>
+      <incoming>F_SP6_3</incoming>
+      <outgoing>F_SP6_16</outgoing>
+      <outgoing>F_SP6_17</outgoing>
+      <outgoing>F_SP6_18</outgoing>
+    </exclusiveGateway>
+    <userTask id="N_SP6_a5" name="6.5 Enviar carta de representación">
+      <documentation>Entrega la carta antes de la Asamblea (24 horas antes en Los Pinos). Cada persona lleva una sola representación.</documentation>
+      <incoming>F_SP6_17</incoming>
+      <outgoing>F_SP6_4</outgoing>
+    </userTask>
+    <userTask id="N_SP6_a6" name="6.6 Registrar asistencia y representaciones">
+      <documentation>Registra asistentes, representados y ausentes con su firma.</documentation>
+      <incoming>F_SP6_4</incoming>
+      <incoming>F_SP6_19</incoming>
+      <outgoing>F_SP6_5</outgoing>
+    </userTask>
+    <exclusiveGateway id="N_SP6_g7" name="6.7 ¿Hay quórum?" gatewayDirection="Diverging">
+      <documentation>María Clara: más del 50 % de las alícuotas. Los Pinos: 51 % de copropietarios y arrendatarios.</documentation>
+      <incoming>F_SP6_5</incoming>
+      <outgoing>F_SP6_6</outgoing>
+      <outgoing>F_SP6_7</outgoing>
+    </exclusiveGateway>
+    <userTask id="N_SP6_a8" name="6.8 Esperar segunda convocatoria">
+      <documentation>María Clara: 45 minutos después. Los Pinos: una hora después. Se instala con los presentes y el mismo orden del día.</documentation>
+      <incoming>F_SP6_7</incoming>
+      <outgoing>F_SP6_8</outgoing>
+    </userTask>
+    <userTask id="N_SP6_a9" name="6.9 Instalar la Asamblea">
+      <documentation>El Presidente instala la sesión y somete a aprobación el orden del día.</documentation>
+      <incoming>F_SP6_6</incoming>
+      <incoming>F_SP6_8</incoming>
+      <outgoing>F_SP6_9</outgoing>
+    </userTask>
+    <userTask id="N_SP6_a10" name="6.10 Tratar el siguiente punto">
+      <documentation>Presenta el punto, dirige el debate y lo cierra.</documentation>
+      <incoming>F_SP6_9</incoming>
+      <incoming>F_SP6_13</incoming>
+      <outgoing>F_SP6_10</outgoing>
+    </userTask>
+    <userTask id="N_SP6_a11" name="6.11 Votar el punto">
+      <documentation>Votan solo quienes están al día. María Clara: voto por alícuota. Los Pinos: un voto por persona (simple, nominal o secreto).</documentation>
+      <incoming>F_SP6_10</incoming>
+      <outgoing>F_SP6_11</outgoing>
+    </userTask>
+    <userTask id="N_SP6_a12" name="6.12 Registrar votos y resultado">
+      <documentation>Registra votos a favor, en contra y abstenciones, y si el punto se aprueba con la mayoría requerida.</documentation>
+      <incoming>F_SP6_11</incoming>
+      <outgoing>F_SP6_12</outgoing>
+    </userTask>
+    <exclusiveGateway id="N_SP6_g13" name="6.13 ¿Quedan puntos?" gatewayDirection="Diverging">
+      <documentation>Se repite hasta tratar todo el orden del día.</documentation>
+      <incoming>F_SP6_12</incoming>
+      <outgoing>F_SP6_13</outgoing>
+      <outgoing>F_SP6_14</outgoing>
+    </exclusiveGateway>
+    <userTask id="N_SP6_a14" name="6.14 Clausurar la Asamblea">
+      <documentation>Declara terminada la Asamblea; los puntos no tratados pasan a la siguiente.</documentation>
+      <incoming>F_SP6_14</incoming>
+      <outgoing>F_SP6_15</outgoing>
+    </userTask>
+    <endEvent id="N_SP6_e" name="Pasa a actas (SP7) y multas (SP8)">
+      <incoming>F_SP6_15</incoming>
+    </endEvent>
+    <userTask id="N_SP6_a4b" name="6.4.1 Asistir y firmar la lista">
+      <documentation>El copropietario asiste personalmente y firma la lista de asistencia.</documentation>
+      <incoming>F_SP6_16</incoming>
+      <outgoing>F_SP6_19</outgoing>
+    </userTask>
+    <endEvent id="N_SP6_e0" name="Ausente (pasa a SP8)">
+      <incoming>F_SP6_18</incoming>
+    </endEvent>
+    <sequenceFlow id="F_SP6_0" sourceRef="N_SP6_s" targetRef="N_SP6_a1"/>
+    <sequenceFlow id="F_SP6_1" sourceRef="N_SP6_a1" targetRef="N_SP6_a2"/>
+    <sequenceFlow id="F_SP6_2" sourceRef="N_SP6_a2" targetRef="N_SP6_a3"/>
+    <sequenceFlow id="F_SP6_3" sourceRef="N_SP6_a3" targetRef="N_SP6_g4"/>
+    <sequenceFlow id="F_SP6_4" sourceRef="N_SP6_a5" targetRef="N_SP6_a6"/>
+    <sequenceFlow id="F_SP6_5" sourceRef="N_SP6_a6" targetRef="N_SP6_g7"/>
+    <sequenceFlow id="F_SP6_6" sourceRef="N_SP6_g7" targetRef="N_SP6_a9" name="Sí"/>
+    <sequenceFlow id="F_SP6_7" sourceRef="N_SP6_g7" targetRef="N_SP6_a8" name="No"/>
+    <sequenceFlow id="F_SP6_8" sourceRef="N_SP6_a8" targetRef="N_SP6_a9"/>
+    <sequenceFlow id="F_SP6_9" sourceRef="N_SP6_a9" targetRef="N_SP6_a10"/>
+    <sequenceFlow id="F_SP6_10" sourceRef="N_SP6_a10" targetRef="N_SP6_a11"/>
+    <sequenceFlow id="F_SP6_11" sourceRef="N_SP6_a11" targetRef="N_SP6_a12"/>
+    <sequenceFlow id="F_SP6_12" sourceRef="N_SP6_a12" targetRef="N_SP6_g13"/>
+    <sequenceFlow id="F_SP6_13" sourceRef="N_SP6_g13" targetRef="N_SP6_a10" name="Sí"/>
+    <sequenceFlow id="F_SP6_14" sourceRef="N_SP6_g13" targetRef="N_SP6_a14" name="No"/>
+    <sequenceFlow id="F_SP6_15" sourceRef="N_SP6_a14" targetRef="N_SP6_e"/>
+    <sequenceFlow id="F_SP6_16" sourceRef="N_SP6_g4" targetRef="N_SP6_a4b" name="Asiste"/>
+    <sequenceFlow id="F_SP6_17" sourceRef="N_SP6_g4" targetRef="N_SP6_a5" name="Delega"/>
+    <sequenceFlow id="F_SP6_18" sourceRef="N_SP6_g4" targetRef="N_SP6_e0" name="No asiste"/>
+    <sequenceFlow id="F_SP6_19" sourceRef="N_SP6_a4b" targetRef="N_SP6_a6"/>
+  </process>
+  <process id="Pr_SP7" name="SP7. Gestión de actas y resoluciones" isExecutable="false">
+    <laneSet id="LS_SP7">
+      <lane id="L_SP7_SEC" name="Secretario">
+        <flowNodeRef>N_SP7_s</flowNodeRef>
+        <flowNodeRef>N_SP7_a1</flowNodeRef>
+        <flowNodeRef>N_SP7_a2</flowNodeRef>
+        <flowNodeRef>N_SP7_a5</flowNodeRef>
+        <flowNodeRef>N_SP7_a8</flowNodeRef>
+        <flowNodeRef>N_SP7_a10</flowNodeRef>
+      </lane>
+      <lane id="L_SP7_ASA" name="Asamblea">
+        <flowNodeRef>N_SP7_a6</flowNodeRef>
+        <flowNodeRef>N_SP7_g7</flowNodeRef>
+      </lane>
+      <lane id="L_SP7_PRE" name="Presidente">
+        <flowNodeRef>N_SP7_a3</flowNodeRef>
+        <flowNodeRef>N_SP7_g4</flowNodeRef>
+        <flowNodeRef>N_SP7_a9</flowNodeRef>
+      </lane>
+      <lane id="L_SP7_ADM" name="Administrador">
+        <flowNodeRef>N_SP7_a11</flowNodeRef>
+        <flowNodeRef>N_SP7_e</flowNodeRef>
+      </lane>
+    </laneSet>
+    <startEvent id="N_SP7_s" name="Asamblea clausurada">
+      <outgoing>F_SP7_0</outgoing>
+    </startEvent>
+    <userTask id="N_SP7_a1" name="7.1 Redactar el acta">
+      <documentation>Incluye asistentes, puntos tratados, votos y resoluciones.</documentation>
+      <incoming>F_SP7_0</incoming>
+      <incoming>F_SP7_4</incoming>
+      <outgoing>F_SP7_1</outgoing>
+    </userTask>
+    <userTask id="N_SP7_a2" name="7.2 Registrar resoluciones con responsable y plazo">
+      <documentation>Cada acuerdo queda con responsable y fecha de cumplimiento.</documentation>
+      <incoming>F_SP7_1</incoming>
+      <outgoing>F_SP7_2</outgoing>
+    </userTask>
+    <userTask id="N_SP7_a3" name="7.3 Revisar el borrador">
+      <documentation>El Presidente revisa que el acta refleje lo ocurrido.</documentation>
+      <incoming>F_SP7_2</incoming>
+      <outgoing>F_SP7_3</outgoing>
+    </userTask>
+    <exclusiveGateway id="N_SP7_g4" name="7.4 ¿Tiene observaciones?" gatewayDirection="Diverging">
+      <documentation>Si hay observaciones vuelve al Secretario.</documentation>
+      <incoming>F_SP7_3</incoming>
+      <outgoing>F_SP7_4</outgoing>
+      <outgoing>F_SP7_5</outgoing>
+    </exclusiveGateway>
+    <userTask id="N_SP7_a5" name="7.5 Incluir el acta en la siguiente Asamblea">
+      <documentation>El acta se aprueba como primer punto de la siguiente Asamblea.</documentation>
+      <incoming>F_SP7_5</incoming>
+      <outgoing>F_SP7_6</outgoing>
+    </userTask>
+    <userTask id="N_SP7_a6" name="7.6 Aprobar el acta">
+      <documentation>La Asamblea aprueba el acta o pide correcciones.</documentation>
+      <incoming>F_SP7_6</incoming>
+      <incoming>F_SP7_9</incoming>
+      <outgoing>F_SP7_7</outgoing>
+    </userTask>
+    <exclusiveGateway id="N_SP7_g7" name="7.7 ¿Aprobada?" gatewayDirection="Diverging">
+      <documentation>Si no se aprueba, se corrige con lo indicado.</documentation>
+      <incoming>F_SP7_7</incoming>
+      <outgoing>F_SP7_8</outgoing>
+      <outgoing>F_SP7_10</outgoing>
+    </exclusiveGateway>
+    <userTask id="N_SP7_a8" name="7.8 Corregir el acta">
+      <documentation>Incorpora las correcciones pedidas por la Asamblea.</documentation>
+      <incoming>F_SP7_8</incoming>
+      <outgoing>F_SP7_9</outgoing>
+    </userTask>
+    <userTask id="N_SP7_a9" name="7.9 Firmar el acta">
+      <documentation>Firman el Presidente y el Secretario.</documentation>
+      <incoming>F_SP7_10</incoming>
+      <outgoing>F_SP7_11</outgoing>
+    </userTask>
+    <userTask id="N_SP7_a10" name="7.10 Archivar en el libro de actas">
+      <documentation>Archiva el original; las actas con cuotas y multas sirven como título para el cobro.</documentation>
+      <incoming>F_SP7_11</incoming>
+      <outgoing>F_SP7_12</outgoing>
+    </userTask>
+    <userTask id="N_SP7_a11" name="7.11 Dar seguimiento a las resoluciones">
+      <documentation>Informa el avance de cada resolución al Directorio hasta su cumplimiento.</documentation>
+      <incoming>F_SP7_12</incoming>
+      <outgoing>F_SP7_13</outgoing>
+    </userTask>
+    <endEvent id="N_SP7_e" name="Acta archivada y resoluciones en seguimiento">
+      <incoming>F_SP7_13</incoming>
+    </endEvent>
+    <sequenceFlow id="F_SP7_0" sourceRef="N_SP7_s" targetRef="N_SP7_a1"/>
+    <sequenceFlow id="F_SP7_1" sourceRef="N_SP7_a1" targetRef="N_SP7_a2"/>
+    <sequenceFlow id="F_SP7_2" sourceRef="N_SP7_a2" targetRef="N_SP7_a3"/>
+    <sequenceFlow id="F_SP7_3" sourceRef="N_SP7_a3" targetRef="N_SP7_g4"/>
+    <sequenceFlow id="F_SP7_4" sourceRef="N_SP7_g4" targetRef="N_SP7_a1" name="Sí"/>
+    <sequenceFlow id="F_SP7_5" sourceRef="N_SP7_g4" targetRef="N_SP7_a5" name="No"/>
+    <sequenceFlow id="F_SP7_6" sourceRef="N_SP7_a5" targetRef="N_SP7_a6"/>
+    <sequenceFlow id="F_SP7_7" sourceRef="N_SP7_a6" targetRef="N_SP7_g7"/>
+    <sequenceFlow id="F_SP7_8" sourceRef="N_SP7_g7" targetRef="N_SP7_a8" name="No"/>
+    <sequenceFlow id="F_SP7_9" sourceRef="N_SP7_a8" targetRef="N_SP7_a6"/>
+    <sequenceFlow id="F_SP7_10" sourceRef="N_SP7_g7" targetRef="N_SP7_a9" name="Sí"/>
+    <sequenceFlow id="F_SP7_11" sourceRef="N_SP7_a9" targetRef="N_SP7_a10"/>
+    <sequenceFlow id="F_SP7_12" sourceRef="N_SP7_a10" targetRef="N_SP7_a11"/>
+    <sequenceFlow id="F_SP7_13" sourceRef="N_SP7_a11" targetRef="N_SP7_e"/>
+  </process>
+  <process id="Pr_SP8" name="SP8. Multas y sanciones" isExecutable="false">
+    <laneSet id="LS_SP8">
+      <lane id="L_SP8_ADM" name="Administrador">
+        <flowNodeRef>N_SP8_s</flowNodeRef>
+        <flowNodeRef>N_SP8_a1</flowNodeRef>
+        <flowNodeRef>N_SP8_g2</flowNodeRef>
+        <flowNodeRef>N_SP8_a3</flowNodeRef>
+        <flowNodeRef>N_SP8_g4</flowNodeRef>
+        <flowNodeRef>N_SP8_e1</flowNodeRef>
+        <flowNodeRef>N_SP8_a5</flowNodeRef>
+        <flowNodeRef>N_SP8_a6</flowNodeRef>
+        <flowNodeRef>N_SP8_a11</flowNodeRef>
+        <flowNodeRef>N_SP8_a12</flowNodeRef>
+        <flowNodeRef>N_SP8_e2</flowNodeRef>
+        <flowNodeRef>N_SP8_e3</flowNodeRef>
+      </lane>
+      <lane id="L_SP8_COP" name="Copropietario">
+        <flowNodeRef>N_SP8_g7</flowNodeRef>
+        <flowNodeRef>N_SP8_a8</flowNodeRef>
+        <flowNodeRef>N_SP8_a6b</flowNodeRef>
+      </lane>
+      <lane id="L_SP8_DIR" name="Directorio / Asamblea">
+        <flowNodeRef>N_SP8_a9</flowNodeRef>
+        <flowNodeRef>N_SP8_g10</flowNodeRef>
+      </lane>
+    </laneSet>
+    <startEvent id="N_SP8_s" name="Infracción o inasistencia">
+      <outgoing>F_SP8_0</outgoing>
+    </startEvent>
+    <userTask id="N_SP8_a1" name="8.1 Registrar la infracción con evidencia">
+      <documentation>Registra casa, infracción, fecha y evidencia (foto, lista de asistencia, informe).</documentation>
+      <incoming>F_SP8_0</incoming>
+      <outgoing>F_SP8_1</outgoing>
+    </userTask>
+    <exclusiveGateway id="N_SP8_g2" name="8.2 ¿Requiere amonestación previa?" gatewayDirection="Diverging">
+      <documentation>Los Pinos exige amonestación antes de la multa.</documentation>
+      <incoming>F_SP8_1</incoming>
+      <outgoing>F_SP8_2</outgoing>
+      <outgoing>F_SP8_3</outgoing>
+    </exclusiveGateway>
+    <userTask id="N_SP8_a3" name="8.3 Enviar amonestación">
+      <documentation>Comunica por escrito la falta y el plazo para corregirla.</documentation>
+      <incoming>F_SP8_2</incoming>
+      <outgoing>F_SP8_4</outgoing>
+    </userTask>
+    <exclusiveGateway id="N_SP8_g4" name="8.4 ¿Reincide?" gatewayDirection="Diverging">
+      <documentation>Si no reincide, el caso termina con la amonestación.</documentation>
+      <incoming>F_SP8_4</incoming>
+      <outgoing>F_SP8_5</outgoing>
+      <outgoing>F_SP8_6</outgoing>
+    </exclusiveGateway>
+    <endEvent id="N_SP8_e1" name="Amonestación registrada">
+      <incoming>F_SP8_5</incoming>
+    </endEvent>
+    <userTask id="N_SP8_a5" name="8.5 Calcular la multa">
+      <documentation>Usa el catálogo del conjunto. Ej.: María Clara 30 % de la alícuota por no asistir; Los Pinos una expensa.</documentation>
+      <incoming>F_SP8_3</incoming>
+      <incoming>F_SP8_6</incoming>
+      <outgoing>F_SP8_7</outgoing>
+    </userTask>
+    <userTask id="N_SP8_a6" name="8.6 Notificar la multa">
+      <documentation>Envía la notificación con el valor, el motivo y el plazo para justificar.</documentation>
+      <incoming>F_SP8_7</incoming>
+      <outgoing>F_SP8_8</outgoing>
+    </userTask>
+    <exclusiveGateway id="N_SP8_g7" name="8.8 ¿Presenta justificación?" gatewayDirection="Diverging">
+      <documentation>Puede justificar por calamidad, enfermedad o fuerza mayor.</documentation>
+      <incoming>F_SP8_17</incoming>
+      <outgoing>F_SP8_9</outgoing>
+      <outgoing>F_SP8_10</outgoing>
+    </exclusiveGateway>
+    <userTask id="N_SP8_a8" name="8.9 Presentar justificación">
+      <documentation>Entrega la justificación con su respaldo (en Los Pinos, antes de instalar la Asamblea).</documentation>
+      <incoming>F_SP8_9</incoming>
+      <outgoing>F_SP8_11</outgoing>
+    </userTask>
+    <userTask id="N_SP8_a9" name="8.10 Resolver la justificación">
+      <documentation>María Clara: la Asamblea decide por mayoría simple. Los Pinos: el Directorio.</documentation>
+      <incoming>F_SP8_11</incoming>
+      <outgoing>F_SP8_12</outgoing>
+    </userTask>
+    <exclusiveGateway id="N_SP8_g10" name="8.11 ¿Aceptada?" gatewayDirection="Diverging">
+      <documentation>Si se acepta, la multa se anula.</documentation>
+      <incoming>F_SP8_12</incoming>
+      <outgoing>F_SP8_13</outgoing>
+      <outgoing>F_SP8_14</outgoing>
+    </exclusiveGateway>
+    <userTask id="N_SP8_a11" name="8.12 Anular la multa">
+      <documentation>Marca la multa como anulada con el motivo.</documentation>
+      <incoming>F_SP8_13</incoming>
+      <outgoing>F_SP8_15</outgoing>
+    </userTask>
+    <userTask id="N_SP8_a12" name="8.13 Cargar la multa al estado de cuenta">
+      <documentation>La multa se cobra junto con las expensas (SP2).</documentation>
+      <incoming>F_SP8_10</incoming>
+      <incoming>F_SP8_14</incoming>
+      <outgoing>F_SP8_16</outgoing>
+    </userTask>
+    <endEvent id="N_SP8_e2" name="Multa cargada">
+      <incoming>F_SP8_16</incoming>
+    </endEvent>
+    <endEvent id="N_SP8_e3" name="Multa anulada">
+      <incoming>F_SP8_15</incoming>
+    </endEvent>
+    <userTask id="N_SP8_a6b" name="8.7 Recibir la notificación">
+      <documentation>El copropietario recibe la notificación con el valor, el motivo y el plazo para justificar.</documentation>
+      <incoming>F_SP8_8</incoming>
+      <outgoing>F_SP8_17</outgoing>
+    </userTask>
+    <sequenceFlow id="F_SP8_0" sourceRef="N_SP8_s" targetRef="N_SP8_a1"/>
+    <sequenceFlow id="F_SP8_1" sourceRef="N_SP8_a1" targetRef="N_SP8_g2"/>
+    <sequenceFlow id="F_SP8_2" sourceRef="N_SP8_g2" targetRef="N_SP8_a3" name="Sí"/>
+    <sequenceFlow id="F_SP8_3" sourceRef="N_SP8_g2" targetRef="N_SP8_a5" name="No"/>
+    <sequenceFlow id="F_SP8_4" sourceRef="N_SP8_a3" targetRef="N_SP8_g4"/>
+    <sequenceFlow id="F_SP8_5" sourceRef="N_SP8_g4" targetRef="N_SP8_e1" name="No"/>
+    <sequenceFlow id="F_SP8_6" sourceRef="N_SP8_g4" targetRef="N_SP8_a5" name="Sí"/>
+    <sequenceFlow id="F_SP8_7" sourceRef="N_SP8_a5" targetRef="N_SP8_a6"/>
+    <sequenceFlow id="F_SP8_8" sourceRef="N_SP8_a6" targetRef="N_SP8_a6b"/>
+    <sequenceFlow id="F_SP8_9" sourceRef="N_SP8_g7" targetRef="N_SP8_a8" name="Sí"/>
+    <sequenceFlow id="F_SP8_10" sourceRef="N_SP8_g7" targetRef="N_SP8_a12" name="No"/>
+    <sequenceFlow id="F_SP8_11" sourceRef="N_SP8_a8" targetRef="N_SP8_a9"/>
+    <sequenceFlow id="F_SP8_12" sourceRef="N_SP8_a9" targetRef="N_SP8_g10"/>
+    <sequenceFlow id="F_SP8_13" sourceRef="N_SP8_g10" targetRef="N_SP8_a11" name="Sí"/>
+    <sequenceFlow id="F_SP8_14" sourceRef="N_SP8_g10" targetRef="N_SP8_a12" name="No"/>
+    <sequenceFlow id="F_SP8_15" sourceRef="N_SP8_a11" targetRef="N_SP8_e3"/>
+    <sequenceFlow id="F_SP8_16" sourceRef="N_SP8_a12" targetRef="N_SP8_e2"/>
+    <sequenceFlow id="F_SP8_17" sourceRef="N_SP8_a6b" targetRef="N_SP8_g7"/>
+  </process>
+  <process id="Pr_SP9" name="SP9. Gestión del Directorio" isExecutable="false">
+    <laneSet id="LS_SP9">
+      <lane id="L_SP9_ADM" name="Administrador">
+        <flowNodeRef>N_SP9_s</flowNodeRef>
+        <flowNodeRef>N_SP9_a1</flowNodeRef>
+        <flowNodeRef>N_SP9_a2</flowNodeRef>
+        <flowNodeRef>N_SP9_a5</flowNodeRef>
+        <flowNodeRef>N_SP9_a6</flowNodeRef>
+        <flowNodeRef>N_SP9_a7</flowNodeRef>
+        <flowNodeRef>N_SP9_a11</flowNodeRef>
+      </lane>
+      <lane id="L_SP9_ASA" name="Asamblea">
+        <flowNodeRef>N_SP9_a3</flowNodeRef>
+        <flowNodeRef>N_SP9_g4</flowNodeRef>
+        <flowNodeRef>N_SP9_a10</flowNodeRef>
+      </lane>
+      <lane id="L_SP9_DIR" name="Directorio">
+        <flowNodeRef>N_SP9_a8</flowNodeRef>
+        <flowNodeRef>N_SP9_g9</flowNodeRef>
+        <flowNodeRef>N_SP9_e</flowNodeRef>
+      </lane>
+    </laneSet>
+    <startEvent id="N_SP9_s" name="Fin del período del Directorio">
+      <outgoing>F_SP9_0</outgoing>
+    </startEvent>
+    <userTask id="N_SP9_a1" name="9.1 Identificar candidatos o turno de casas">
+      <documentation>María Clara: grupo de casas que le toca por turno. Los Pinos: candidatos inscritos que cumplen los requisitos del Art. 46.</documentation>
+      <incoming>F_SP9_0</incoming>
+      <outgoing>F_SP9_1</outgoing>
+    </userTask>
+    <userTask id="N_SP9_a2" name="9.2 Verificar que estén al día">
+      <documentation>Solo pueden ser elegidos copropietarios al día en sus pagos.</documentation>
+      <incoming>F_SP9_1</incoming>
+      <outgoing>F_SP9_2</outgoing>
+    </userTask>
+    <userTask id="N_SP9_a3" name="9.3 Elegir integrantes y cargos">
+      <documentation>La Asamblea elige Presidente, Secretario, Tesorero y Vocal o Vicepresidente según el conjunto.</documentation>
+      <incoming>F_SP9_2</incoming>
+      <outgoing>F_SP9_3</outgoing>
+    </userTask>
+    <exclusiveGateway id="N_SP9_g4" name="9.4 ¿Alguien se niega sin justificar?" gatewayDirection="Diverging">
+      <documentation>En María Clara negarse sin justificación tiene multa de una alícuota.</documentation>
+      <incoming>F_SP9_3</incoming>
+      <outgoing>F_SP9_4</outgoing>
+      <outgoing>F_SP9_5</outgoing>
+    </exclusiveGateway>
+    <subProcess id="N_SP9_a5" name="9.5 Aplicar multa (SP8)">
+      <documentation>Se ejecuta el subproceso de multas.</documentation>
+      <incoming>F_SP9_4</incoming>
+      <outgoing>F_SP9_6</outgoing>
+    </subProcess>
+    <userTask id="N_SP9_a6" name="9.6 Registrar período, integrantes y cargos">
+      <documentation>Registra fechas de inicio y fin, integrantes y cargos.</documentation>
+      <incoming>F_SP9_5</incoming>
+      <incoming>F_SP9_6</incoming>
+      <outgoing>F_SP9_7</outgoing>
+    </userTask>
+    <userTask id="N_SP9_a7" name="9.7 Actualizar firmas y accesos">
+      <documentation>Registra las firmas bancarias conjuntas y da acceso al sistema según cada cargo.</documentation>
+      <incoming>F_SP9_7</incoming>
+      <outgoing>F_SP9_8</outgoing>
+    </userTask>
+    <userTask id="N_SP9_a8" name="9.8 Ejercer funciones y sesionar">
+      <documentation>El Directorio sesiona (trimestral en María Clara; enero, mayo y septiembre en Los Pinos).</documentation>
+      <incoming>F_SP9_8</incoming>
+      <incoming>F_SP9_13</incoming>
+      <outgoing>F_SP9_9</outgoing>
+    </userTask>
+    <exclusiveGateway id="N_SP9_g9" name="9.9 ¿Renuncia o falta un integrante?" gatewayDirection="Diverging">
+      <documentation>Ante una renuncia o ausencia definitiva se nombra reemplazo.</documentation>
+      <incoming>F_SP9_9</incoming>
+      <outgoing>F_SP9_10</outgoing>
+      <outgoing>F_SP9_11</outgoing>
+    </exclusiveGateway>
+    <userTask id="N_SP9_a10" name="9.10 Designar reemplazo">
+      <documentation>La Asamblea designa al reemplazo. La renuncia anticipada en María Clara se multa con una alícuota.</documentation>
+      <incoming>F_SP9_10</incoming>
+      <outgoing>F_SP9_12</outgoing>
+    </userTask>
+    <userTask id="N_SP9_a11" name="9.11 Registrar el reemplazo">
+      <documentation>Cierra la vigencia del saliente y registra al nuevo integrante.</documentation>
+      <incoming>F_SP9_12</incoming>
+      <outgoing>F_SP9_13</outgoing>
+    </userTask>
+    <endEvent id="N_SP9_e" name="Período concluido">
+      <incoming>F_SP9_11</incoming>
+    </endEvent>
+    <sequenceFlow id="F_SP9_0" sourceRef="N_SP9_s" targetRef="N_SP9_a1"/>
+    <sequenceFlow id="F_SP9_1" sourceRef="N_SP9_a1" targetRef="N_SP9_a2"/>
+    <sequenceFlow id="F_SP9_2" sourceRef="N_SP9_a2" targetRef="N_SP9_a3"/>
+    <sequenceFlow id="F_SP9_3" sourceRef="N_SP9_a3" targetRef="N_SP9_g4"/>
+    <sequenceFlow id="F_SP9_4" sourceRef="N_SP9_g4" targetRef="N_SP9_a5" name="Sí"/>
+    <sequenceFlow id="F_SP9_5" sourceRef="N_SP9_g4" targetRef="N_SP9_a6" name="No"/>
+    <sequenceFlow id="F_SP9_6" sourceRef="N_SP9_a5" targetRef="N_SP9_a6"/>
+    <sequenceFlow id="F_SP9_7" sourceRef="N_SP9_a6" targetRef="N_SP9_a7"/>
+    <sequenceFlow id="F_SP9_8" sourceRef="N_SP9_a7" targetRef="N_SP9_a8"/>
+    <sequenceFlow id="F_SP9_9" sourceRef="N_SP9_a8" targetRef="N_SP9_g9"/>
+    <sequenceFlow id="F_SP9_10" sourceRef="N_SP9_g9" targetRef="N_SP9_a10" name="Sí"/>
+    <sequenceFlow id="F_SP9_11" sourceRef="N_SP9_g9" targetRef="N_SP9_e" name="No"/>
+    <sequenceFlow id="F_SP9_12" sourceRef="N_SP9_a10" targetRef="N_SP9_a11"/>
+    <sequenceFlow id="F_SP9_13" sourceRef="N_SP9_a11" targetRef="N_SP9_a8"/>
+  </process>
+  <process id="Pr_SP10" name="SP10. Mantenimiento de bienes comunes" isExecutable="false">
+    <laneSet id="LS_SP10">
+      <lane id="L_SP10_COP" name="Copropietario">
+        <flowNodeRef>N_SP10_s</flowNodeRef>
+        <flowNodeRef>N_SP10_a0</flowNodeRef>
+      </lane>
+      <lane id="L_SP10_ADM" name="Administrador">
+        <flowNodeRef>N_SP10_s2</flowNodeRef>
+        <flowNodeRef>N_SP10_a1</flowNodeRef>
+        <flowNodeRef>N_SP10_g2</flowNodeRef>
+        <flowNodeRef>N_SP10_a4</flowNodeRef>
+        <flowNodeRef>N_SP10_a5</flowNodeRef>
+        <flowNodeRef>N_SP10_a6</flowNodeRef>
+        <flowNodeRef>N_SP10_g7</flowNodeRef>
+        <flowNodeRef>N_SP10_a8</flowNodeRef>
+        <flowNodeRef>N_SP10_a9</flowNodeRef>
+        <flowNodeRef>N_SP10_e</flowNodeRef>
+      </lane>
+      <lane id="L_SP10_PRE" name="Presidente">
+        <flowNodeRef>N_SP10_a3</flowNodeRef>
+      </lane>
+    </laneSet>
+    <startEvent id="N_SP10_s" name="Daño detectado">
+      <outgoing>F_SP10_0</outgoing>
+    </startEvent>
+    <userTask id="N_SP10_a0" name="10.1 Reportar el daño">
+      <documentation>Cualquier copropietario informa el daño al Administrador o al Presidente.</documentation>
+      <incoming>F_SP10_0</incoming>
+      <outgoing>F_SP10_1</outgoing>
+    </userTask>
+    <startEvent id="N_SP10_s2" name="Mantenimiento programado">
+      <outgoing>F_SP10_2</outgoing>
+    </startEvent>
+    <userTask id="N_SP10_a1" name="10.2 Registrar la solicitud">
+      <documentation>Registra el bien común, el problema y la fecha.</documentation>
+      <incoming>F_SP10_1</incoming>
+      <incoming>F_SP10_2</incoming>
+      <outgoing>F_SP10_3</outgoing>
+    </userTask>
+    <exclusiveGateway id="N_SP10_g2" name="10.3 ¿Es urgente?" gatewayDirection="Diverging">
+      <documentation>Urgente: riesgo para la seguridad o salud de las personas o para la estructura.</documentation>
+      <incoming>F_SP10_3</incoming>
+      <outgoing>F_SP10_4</outgoing>
+      <outgoing>F_SP10_5</outgoing>
+    </exclusiveGateway>
+    <userTask id="N_SP10_a3" name="10.4 Autorizar reparación inmediata">
+      <documentation>El Presidente autoriza la reparación sin esperar a la Asamblea.</documentation>
+      <incoming>F_SP10_4</incoming>
+      <outgoing>F_SP10_6</outgoing>
+    </userTask>
+    <subProcess id="N_SP10_a4" name="10.5 Aprobar el gasto (SP3)">
+      <documentation>Se cotiza y se aprueba el gasto según el límite de cada cargo.</documentation>
+      <incoming>F_SP10_5</incoming>
+      <outgoing>F_SP10_7</outgoing>
+    </subProcess>
+    <userTask id="N_SP10_a5" name="10.6 Ejecutar o contratar el trabajo">
+      <documentation>Realiza la reparación con el personal del conjunto o un proveedor.</documentation>
+      <incoming>F_SP10_6</incoming>
+      <incoming>F_SP10_7</incoming>
+      <outgoing>F_SP10_8</outgoing>
+    </userTask>
+    <userTask id="N_SP10_a6" name="10.7 Registrar el mantenimiento">
+      <documentation>Registra fecha, responsable, costo y evidencia.</documentation>
+      <incoming>F_SP10_8</incoming>
+      <outgoing>F_SP10_9</outgoing>
+    </userTask>
+    <exclusiveGateway id="N_SP10_g7" name="10.8 ¿El daño tiene un responsable?" gatewayDirection="Diverging">
+      <documentation>Si el daño lo causó un copropietario, arrendatario o sus visitas, paga la reparación.</documentation>
+      <incoming>F_SP10_9</incoming>
+      <outgoing>F_SP10_10</outgoing>
+      <outgoing>F_SP10_11</outgoing>
+    </exclusiveGateway>
+    <userTask id="N_SP10_a8" name="10.9 Cargar el costo al responsable">
+      <documentation>Carga el valor al estado de cuenta de la casa.</documentation>
+      <incoming>F_SP10_10</incoming>
+      <outgoing>F_SP10_12</outgoing>
+    </userTask>
+    <userTask id="N_SP10_a9" name="10.10 Actualizar el estado del bien">
+      <documentation>Actualiza el estado en el inventario (SP11).</documentation>
+      <incoming>F_SP10_11</incoming>
+      <incoming>F_SP10_12</incoming>
+      <outgoing>F_SP10_13</outgoing>
+    </userTask>
+    <endEvent id="N_SP10_e" name="Bien reparado">
+      <incoming>F_SP10_13</incoming>
+    </endEvent>
+    <sequenceFlow id="F_SP10_0" sourceRef="N_SP10_s" targetRef="N_SP10_a0"/>
+    <sequenceFlow id="F_SP10_1" sourceRef="N_SP10_a0" targetRef="N_SP10_a1"/>
+    <sequenceFlow id="F_SP10_2" sourceRef="N_SP10_s2" targetRef="N_SP10_a1"/>
+    <sequenceFlow id="F_SP10_3" sourceRef="N_SP10_a1" targetRef="N_SP10_g2"/>
+    <sequenceFlow id="F_SP10_4" sourceRef="N_SP10_g2" targetRef="N_SP10_a3" name="Sí"/>
+    <sequenceFlow id="F_SP10_5" sourceRef="N_SP10_g2" targetRef="N_SP10_a4" name="No"/>
+    <sequenceFlow id="F_SP10_6" sourceRef="N_SP10_a3" targetRef="N_SP10_a5"/>
+    <sequenceFlow id="F_SP10_7" sourceRef="N_SP10_a4" targetRef="N_SP10_a5"/>
+    <sequenceFlow id="F_SP10_8" sourceRef="N_SP10_a5" targetRef="N_SP10_a6"/>
+    <sequenceFlow id="F_SP10_9" sourceRef="N_SP10_a6" targetRef="N_SP10_g7"/>
+    <sequenceFlow id="F_SP10_10" sourceRef="N_SP10_g7" targetRef="N_SP10_a8" name="Sí"/>
+    <sequenceFlow id="F_SP10_11" sourceRef="N_SP10_g7" targetRef="N_SP10_a9" name="No"/>
+    <sequenceFlow id="F_SP10_12" sourceRef="N_SP10_a8" targetRef="N_SP10_a9"/>
+    <sequenceFlow id="F_SP10_13" sourceRef="N_SP10_a9" targetRef="N_SP10_e"/>
+  </process>
+  <process id="Pr_SP11" name="SP11. Control de inventario" isExecutable="false">
+    <laneSet id="LS_SP11">
+      <lane id="L_SP11_ADM" name="Administrador">
+        <flowNodeRef>N_SP11_s</flowNodeRef>
+        <flowNodeRef>N_SP11_g1</flowNodeRef>
+        <flowNodeRef>N_SP11_a2</flowNodeRef>
+        <flowNodeRef>N_SP11_g3</flowNodeRef>
+        <flowNodeRef>N_SP11_a4</flowNodeRef>
+        <flowNodeRef>N_SP11_a5</flowNodeRef>
+        <flowNodeRef>N_SP11_a6</flowNodeRef>
+        <flowNodeRef>N_SP11_a8</flowNodeRef>
+        <flowNodeRef>N_SP11_e</flowNodeRef>
+      </lane>
+      <lane id="L_SP11_TES" name="Tesorero">
+        <flowNodeRef>N_SP11_a7</flowNodeRef>
+      </lane>
+    </laneSet>
+    <startEvent id="N_SP11_s" name="Ingreso, cambio o baja de un bien">
+      <outgoing>F_SP11_0</outgoing>
+    </startEvent>
+    <exclusiveGateway id="N_SP11_g1" name="11.1 ¿Existe la categoría?" gatewayDirection="Diverging">
+      <documentation>Cada bien pertenece a una categoría (administración, sede social, bodega, etc.).</documentation>
+      <incoming>F_SP11_0</incoming>
+      <outgoing>F_SP11_1</outgoing>
+      <outgoing>F_SP11_3</outgoing>
+    </exclusiveGateway>
+    <userTask id="N_SP11_a2" name="11.2 Crear la categoría">
+      <documentation>Registra la nueva categoría.</documentation>
+      <incoming>F_SP11_1</incoming>
+      <outgoing>F_SP11_2</outgoing>
+    </userTask>
+    <exclusiveGateway id="N_SP11_g3" name="11.3 ¿Tipo de movimiento?" gatewayDirection="Diverging">
+      <documentation>Ingreso, cambio de estado o ubicación, o baja.</documentation>
+      <incoming>F_SP11_2</incoming>
+      <incoming>F_SP11_3</incoming>
+      <outgoing>F_SP11_4</outgoing>
+      <outgoing>F_SP11_5</outgoing>
+      <outgoing>F_SP11_6</outgoing>
+    </exclusiveGateway>
+    <userTask id="N_SP11_a4" name="11.4 Registrar el bien nuevo">
+      <documentation>Registra descripción, cantidad, valor, estado y ubicación.</documentation>
+      <incoming>F_SP11_4</incoming>
+      <outgoing>F_SP11_7</outgoing>
+    </userTask>
+    <userTask id="N_SP11_a5" name="11.5 Actualizar estado o ubicación">
+      <documentation>Cambia el estado (bueno, regular, dañado) o la ubicación.</documentation>
+      <incoming>F_SP11_5</incoming>
+      <outgoing>F_SP11_8</outgoing>
+    </userTask>
+    <userTask id="N_SP11_a6" name="11.6 Registrar la baja con motivo">
+      <documentation>Da de baja el bien (daño, pérdida, venta) sin borrar su historial.</documentation>
+      <incoming>F_SP11_6</incoming>
+      <outgoing>F_SP11_9</outgoing>
+    </userTask>
+    <userTask id="N_SP11_a7" name="11.7 Verificar inventario contra registros">
+      <documentation>Compara físicamente los bienes con el registro (al menos una vez al año).</documentation>
+      <incoming>F_SP11_7</incoming>
+      <incoming>F_SP11_8</incoming>
+      <incoming>F_SP11_9</incoming>
+      <outgoing>F_SP11_10</outgoing>
+    </userTask>
+    <userTask id="N_SP11_a8" name="11.8 Emitir reporte por categoría">
+      <documentation>Emite el reporte con cantidades y valores por categoría.</documentation>
+      <incoming>F_SP11_10</incoming>
+      <outgoing>F_SP11_11</outgoing>
+    </userTask>
+    <endEvent id="N_SP11_e" name="Inventario actualizado">
+      <incoming>F_SP11_11</incoming>
+    </endEvent>
+    <sequenceFlow id="F_SP11_0" sourceRef="N_SP11_s" targetRef="N_SP11_g1"/>
+    <sequenceFlow id="F_SP11_1" sourceRef="N_SP11_g1" targetRef="N_SP11_a2" name="No"/>
+    <sequenceFlow id="F_SP11_2" sourceRef="N_SP11_a2" targetRef="N_SP11_g3"/>
+    <sequenceFlow id="F_SP11_3" sourceRef="N_SP11_g1" targetRef="N_SP11_g3" name="Sí"/>
+    <sequenceFlow id="F_SP11_4" sourceRef="N_SP11_g3" targetRef="N_SP11_a4" name="Ingreso"/>
+    <sequenceFlow id="F_SP11_5" sourceRef="N_SP11_g3" targetRef="N_SP11_a5" name="Cambio"/>
+    <sequenceFlow id="F_SP11_6" sourceRef="N_SP11_g3" targetRef="N_SP11_a6" name="Baja"/>
+    <sequenceFlow id="F_SP11_7" sourceRef="N_SP11_a4" targetRef="N_SP11_a7"/>
+    <sequenceFlow id="F_SP11_8" sourceRef="N_SP11_a5" targetRef="N_SP11_a7"/>
+    <sequenceFlow id="F_SP11_9" sourceRef="N_SP11_a6" targetRef="N_SP11_a7"/>
+    <sequenceFlow id="F_SP11_10" sourceRef="N_SP11_a7" targetRef="N_SP11_a8"/>
+    <sequenceFlow id="F_SP11_11" sourceRef="N_SP11_a8" targetRef="N_SP11_e"/>
+  </process>
+  <process id="Pr_SP12" name="SP12. Sugerencias y quejas" isExecutable="false">
+    <laneSet id="LS_SP12">
+      <lane id="L_SP12_COP" name="Copropietario">
+        <flowNodeRef>N_SP12_s</flowNodeRef>
+        <flowNodeRef>N_SP12_a1</flowNodeRef>
+        <flowNodeRef>N_SP12_a9</flowNodeRef>
+        <flowNodeRef>N_SP12_e</flowNodeRef>
+      </lane>
+      <lane id="L_SP12_ADM" name="Administrador">
+        <flowNodeRef>N_SP12_a2</flowNodeRef>
+        <flowNodeRef>N_SP12_g3</flowNodeRef>
+        <flowNodeRef>N_SP12_a4</flowNodeRef>
+        <flowNodeRef>N_SP12_a8</flowNodeRef>
+      </lane>
+      <lane id="L_SP12_DIR" name="Directorio">
+        <flowNodeRef>N_SP12_a5</flowNodeRef>
+        <flowNodeRef>N_SP12_g6</flowNodeRef>
+        <flowNodeRef>N_SP12_a7</flowNodeRef>
+      </lane>
+    </laneSet>
+    <startEvent id="N_SP12_s" name="Sugerencia o queja">
+      <outgoing>F_SP12_0</outgoing>
+    </startEvent>
+    <userTask id="N_SP12_a1" name="12.1 Presentar la sugerencia o queja por escrito">
+      <documentation>Indica casa, tipo (sugerencia o queja), descripción y, si existe, evidencia.</documentation>
+      <incoming>F_SP12_0</incoming>
+      <outgoing>F_SP12_1</outgoing>
+    </userTask>
+    <userTask id="N_SP12_a2" name="12.2 Registrar y clasificar">
+      <documentation>Registra el caso con número, fecha y tipo, y lo marca como recibido.</documentation>
+      <incoming>F_SP12_1</incoming>
+      <outgoing>F_SP12_2</outgoing>
+    </userTask>
+    <exclusiveGateway id="N_SP12_g3" name="12.3 ¿Es un asunto operativo?" gatewayDirection="Diverging">
+      <documentation>Operativo: limpieza, mantenimiento, ruido, parqueaderos. Lo demás pasa al Directorio.</documentation>
+      <incoming>F_SP12_2</incoming>
+      <outgoing>F_SP12_3</outgoing>
+      <outgoing>F_SP12_4</outgoing>
+    </exclusiveGateway>
+    <userTask id="N_SP12_a4" name="12.4 Atender el caso">
+      <documentation>El Administrador toma la acción necesaria y registra lo realizado.</documentation>
+      <incoming>F_SP12_3</incoming>
+      <outgoing>F_SP12_5</outgoing>
+    </userTask>
+    <userTask id="N_SP12_a5" name="12.5 Analizar y resolver">
+      <documentation>El Directorio conoce y resuelve las quejas contra ocupantes, empleados o la administración.</documentation>
+      <incoming>F_SP12_4</incoming>
+      <outgoing>F_SP12_6</outgoing>
+    </userTask>
+    <exclusiveGateway id="N_SP12_g6" name="12.6 ¿Cambia reglas o cuotas?" gatewayDirection="Diverging">
+      <documentation>Si la solución requiere cambiar el reglamento, cuotas o multas, la decide la Asamblea.</documentation>
+      <incoming>F_SP12_6</incoming>
+      <outgoing>F_SP12_7</outgoing>
+      <outgoing>F_SP12_8</outgoing>
+    </exclusiveGateway>
+    <subProcess id="N_SP12_a7" name="12.7 Incluir en el orden del día (SP6)">
+      <documentation>El tema se lleva a la siguiente Asamblea.</documentation>
+      <incoming>F_SP12_7</incoming>
+      <outgoing>F_SP12_9</outgoing>
+    </subProcess>
+    <userTask id="N_SP12_a8" name="12.8 Comunicar la respuesta">
+      <documentation>Registra la respuesta y cambia el estado a respondido.</documentation>
+      <incoming>F_SP12_5</incoming>
+      <incoming>F_SP12_8</incoming>
+      <incoming>F_SP12_9</incoming>
+      <outgoing>F_SP12_10</outgoing>
+    </userTask>
+    <userTask id="N_SP12_a9" name="12.9 Recibir la respuesta">
+      <documentation>El copropietario recibe la respuesta y el caso se cierra.</documentation>
+      <incoming>F_SP12_10</incoming>
+      <outgoing>F_SP12_11</outgoing>
+    </userTask>
+    <endEvent id="N_SP12_e" name="Caso cerrado">
+      <incoming>F_SP12_11</incoming>
+    </endEvent>
+    <sequenceFlow id="F_SP12_0" sourceRef="N_SP12_s" targetRef="N_SP12_a1"/>
+    <sequenceFlow id="F_SP12_1" sourceRef="N_SP12_a1" targetRef="N_SP12_a2"/>
+    <sequenceFlow id="F_SP12_2" sourceRef="N_SP12_a2" targetRef="N_SP12_g3"/>
+    <sequenceFlow id="F_SP12_3" sourceRef="N_SP12_g3" targetRef="N_SP12_a4" name="Sí"/>
+    <sequenceFlow id="F_SP12_4" sourceRef="N_SP12_g3" targetRef="N_SP12_a5" name="No"/>
+    <sequenceFlow id="F_SP12_5" sourceRef="N_SP12_a4" targetRef="N_SP12_a8"/>
+    <sequenceFlow id="F_SP12_6" sourceRef="N_SP12_a5" targetRef="N_SP12_g6"/>
+    <sequenceFlow id="F_SP12_7" sourceRef="N_SP12_g6" targetRef="N_SP12_a7" name="Sí"/>
+    <sequenceFlow id="F_SP12_8" sourceRef="N_SP12_g6" targetRef="N_SP12_a8" name="No"/>
+    <sequenceFlow id="F_SP12_9" sourceRef="N_SP12_a7" targetRef="N_SP12_a8"/>
+    <sequenceFlow id="F_SP12_10" sourceRef="N_SP12_a8" targetRef="N_SP12_a9"/>
+    <sequenceFlow id="F_SP12_11" sourceRef="N_SP12_a9" targetRef="N_SP12_e"/>
+  </process>
+  <bpmndi:BPMNDiagram id="D_Detalle_Gestion_Conjuntos" name="Detalle_Gestion_Conjuntos">
+    <bpmndi:BPMNPlane id="P_Detalle_Gestion_Conjuntos" bpmnElement="Detalle_Gestion_Conjuntos">
+      <bpmndi:BPMNShape id="S_Pt_SP1" bpmnElement="Pt_SP1" isHorizontal="true"><dc:Bounds x="0" y="0" width="1862" height="550"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_L_SP1_ADM" bpmnElement="L_SP1_ADM" isHorizontal="true"><dc:Bounds x="30" y="0" width="1832" height="440"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_L_SP1_COP" bpmnElement="L_SP1_COP" isHorizontal="true"><dc:Bounds x="30" y="440" width="1832" height="110"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP1_s" bpmnElement="N_SP1_s"><dc:Bounds x="143" y="477" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="106" y="517" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP1_a1" bpmnElement="N_SP1_a1"><dc:Bounds x="277" y="462" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP1_g1" bpmnElement="N_SP1_g1" isMarkerVisible="true"><dc:Bounds x="459" y="235" width="116" height="80"/><bpmndi:BPMNLabel><dc:Bounds x="462" y="319" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP1_a3" bpmnElement="N_SP1_a3"><dc:Bounds x="633" y="22" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP1_a4" bpmnElement="N_SP1_a4"><dc:Bounds x="811" y="22" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP1_g2" bpmnElement="N_SP1_g2" isMarkerVisible="true"><dc:Bounds x="993" y="15" width="116" height="80"/><bpmndi:BPMNLabel><dc:Bounds x="996" y="99" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP1_a6" bpmnElement="N_SP1_a6"><dc:Bounds x="1167" y="132" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP1_a7" bpmnElement="N_SP1_a7"><dc:Bounds x="633" y="242" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP1_g3" bpmnElement="N_SP1_g3" isMarkerVisible="true"><dc:Bounds x="815" y="235" width="116" height="80"/><bpmndi:BPMNLabel><dc:Bounds x="818" y="319" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP1_a9" bpmnElement="N_SP1_a9"><dc:Bounds x="811" y="462" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP1_g4" bpmnElement="N_SP1_g4" isMarkerVisible="true"><dc:Bounds x="993" y="235" width="116" height="80"/><bpmndi:BPMNLabel><dc:Bounds x="996" y="319" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP1_a11" bpmnElement="N_SP1_a11"><dc:Bounds x="1167" y="352" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP1_a12" bpmnElement="N_SP1_a12"><dc:Bounds x="1345" y="352" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP1_a13" bpmnElement="N_SP1_a13"><dc:Bounds x="1167" y="242" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP1_a14" bpmnElement="N_SP1_a14"><dc:Bounds x="1523" y="22" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP1_e" bpmnElement="N_SP1_e"><dc:Bounds x="1745" y="37" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="1708" y="77" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="E_SP1_0" bpmnElement="F_SP1_0"><di:waypoint x="179" y="495"/><di:waypoint x="277" y="495"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP1_1" bpmnElement="F_SP1_1"><di:waypoint x="401" y="495"/><di:waypoint x="517" y="495"/><di:waypoint x="517" y="315"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP1_2" bpmnElement="F_SP1_2"><di:waypoint x="517" y="235"/><di:waypoint x="517" y="55"/><di:waypoint x="633" y="55"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP1_3" bpmnElement="F_SP1_3"><di:waypoint x="575" y="275"/><di:waypoint x="633" y="275"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP1_4" bpmnElement="F_SP1_4"><di:waypoint x="757" y="55"/><di:waypoint x="811" y="55"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP1_5" bpmnElement="F_SP1_5"><di:waypoint x="935" y="55"/><di:waypoint x="993" y="55"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP1_6" bpmnElement="F_SP1_6"><di:waypoint x="1051" y="95"/><di:waypoint x="1051" y="165"/><di:waypoint x="1167" y="165"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP1_7" bpmnElement="F_SP1_7"><di:waypoint x="1291" y="165"/><di:waypoint x="1509" y="165"/><di:waypoint x="1509" y="55"/><di:waypoint x="1523" y="55"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP1_8" bpmnElement="F_SP1_8"><di:waypoint x="1109" y="55"/><di:waypoint x="1523" y="55"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP1_9" bpmnElement="F_SP1_9"><di:waypoint x="757" y="275"/><di:waypoint x="815" y="275"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP1_10" bpmnElement="F_SP1_10"><di:waypoint x="873" y="315"/><di:waypoint x="873" y="462"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP1_11" bpmnElement="F_SP1_11"><di:waypoint x="873" y="462"/><di:waypoint x="873" y="326"/><di:waypoint x="695" y="326"/><di:waypoint x="695" y="308"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP1_12" bpmnElement="F_SP1_12"><di:waypoint x="931" y="275"/><di:waypoint x="993" y="275"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP1_13" bpmnElement="F_SP1_13"><di:waypoint x="1109" y="275"/><di:waypoint x="1167" y="275"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP1_14" bpmnElement="F_SP1_14"><di:waypoint x="1051" y="315"/><di:waypoint x="1051" y="385"/><di:waypoint x="1167" y="385"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP1_15" bpmnElement="F_SP1_15"><di:waypoint x="1291" y="385"/><di:waypoint x="1345" y="385"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP1_16" bpmnElement="F_SP1_16"><di:waypoint x="1469" y="385"/><di:waypoint x="1509" y="385"/><di:waypoint x="1509" y="55"/><di:waypoint x="1523" y="55"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP1_17" bpmnElement="F_SP1_17"><di:waypoint x="1291" y="275"/><di:waypoint x="1509" y="275"/><di:waypoint x="1509" y="55"/><di:waypoint x="1523" y="55"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP1_18" bpmnElement="F_SP1_18"><di:waypoint x="1647" y="55"/><di:waypoint x="1745" y="55"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="S_Pt_SP2" bpmnElement="Pt_SP2" isHorizontal="true"><dc:Bounds x="0" y="590" width="2218" height="550"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_L_SP2_COP" bpmnElement="L_SP2_COP" isHorizontal="true"><dc:Bounds x="30" y="590" width="2188" height="220"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_L_SP2_ADM" bpmnElement="L_SP2_ADM" isHorizontal="true"><dc:Bounds x="30" y="810" width="2188" height="330"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP2_s" bpmnElement="N_SP2_s"><dc:Bounds x="143" y="847" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="106" y="887" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP2_g1" bpmnElement="N_SP2_g1" isMarkerVisible="true"><dc:Bounds x="281" y="825" width="116" height="80"/><bpmndi:BPMNLabel><dc:Bounds x="284" y="909" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP2_a2" bpmnElement="N_SP2_a2" isExpanded="false"><dc:Bounds x="277" y="942" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP2_a3" bpmnElement="N_SP2_a3"><dc:Bounds x="455" y="832" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP2_a4" bpmnElement="N_SP2_a4"><dc:Bounds x="633" y="832" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP2_a5" bpmnElement="N_SP2_a5"><dc:Bounds x="811" y="612" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP2_g2" bpmnElement="N_SP2_g2" isMarkerVisible="true"><dc:Bounds x="993" y="605" width="116" height="80"/><bpmndi:BPMNLabel><dc:Bounds x="996" y="689" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP2_g3" bpmnElement="N_SP2_g3" isMarkerVisible="true"><dc:Bounds x="1171" y="605" width="116" height="80"/><bpmndi:BPMNLabel><dc:Bounds x="1174" y="689" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP2_a8" bpmnElement="N_SP2_a8"><dc:Bounds x="1345" y="612" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP2_a9" bpmnElement="N_SP2_a9"><dc:Bounds x="1345" y="722" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP2_a10" bpmnElement="N_SP2_a10"><dc:Bounds x="1523" y="832" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP2_a11" bpmnElement="N_SP2_a11"><dc:Bounds x="1701" y="832" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP2_a12" bpmnElement="N_SP2_a12"><dc:Bounds x="1879" y="612" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP2_e1" bpmnElement="N_SP2_e1"><dc:Bounds x="2101" y="627" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="2064" y="667" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP2_a13" bpmnElement="N_SP2_a13"><dc:Bounds x="1167" y="942" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP2_g4" bpmnElement="N_SP2_g4" isMarkerVisible="true"><dc:Bounds x="1349" y="935" width="116" height="80"/><bpmndi:BPMNLabel><dc:Bounds x="1352" y="1019" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP2_a15" bpmnElement="N_SP2_a15"><dc:Bounds x="1523" y="942" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP2_a16" bpmnElement="N_SP2_a16"><dc:Bounds x="1701" y="942" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP2_e2" bpmnElement="N_SP2_e2"><dc:Bounds x="1923" y="957" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="1886" y="997" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP2_e3" bpmnElement="N_SP2_e3"><dc:Bounds x="1389" y="1067" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="1352" y="1107" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="E_SP2_0" bpmnElement="F_SP2_0"><di:waypoint x="179" y="865"/><di:waypoint x="281" y="865"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP2_1" bpmnElement="F_SP2_1"><di:waypoint x="339" y="905"/><di:waypoint x="339" y="942"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP2_2" bpmnElement="F_SP2_2"><di:waypoint x="401" y="975"/><di:waypoint x="441" y="975"/><di:waypoint x="441" y="865"/><di:waypoint x="455" y="865"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP2_3" bpmnElement="F_SP2_3"><di:waypoint x="397" y="865"/><di:waypoint x="455" y="865"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP2_4" bpmnElement="F_SP2_4"><di:waypoint x="579" y="865"/><di:waypoint x="633" y="865"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP2_5" bpmnElement="F_SP2_5"><di:waypoint x="757" y="865"/><di:waypoint x="797" y="865"/><di:waypoint x="797" y="645"/><di:waypoint x="811" y="645"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP2_6" bpmnElement="F_SP2_6"><di:waypoint x="935" y="645"/><di:waypoint x="993" y="645"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP2_7" bpmnElement="F_SP2_7"><di:waypoint x="1109" y="645"/><di:waypoint x="1171" y="645"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP2_8" bpmnElement="F_SP2_8"><di:waypoint x="1051" y="685"/><di:waypoint x="1051" y="975"/><di:waypoint x="1167" y="975"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP2_9" bpmnElement="F_SP2_9"><di:waypoint x="1287" y="645"/><di:waypoint x="1345" y="645"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP2_10" bpmnElement="F_SP2_10"><di:waypoint x="1229" y="685"/><di:waypoint x="1229" y="755"/><di:waypoint x="1345" y="755"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP2_11" bpmnElement="F_SP2_11"><di:waypoint x="1469" y="645"/><di:waypoint x="1509" y="645"/><di:waypoint x="1509" y="865"/><di:waypoint x="1523" y="865"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP2_12" bpmnElement="F_SP2_12"><di:waypoint x="1469" y="755"/><di:waypoint x="1509" y="755"/><di:waypoint x="1509" y="865"/><di:waypoint x="1523" y="865"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP2_13" bpmnElement="F_SP2_13"><di:waypoint x="1647" y="865"/><di:waypoint x="1701" y="865"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP2_14" bpmnElement="F_SP2_14"><di:waypoint x="1825" y="865"/><di:waypoint x="1865" y="865"/><di:waypoint x="1865" y="645"/><di:waypoint x="1879" y="645"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP2_15" bpmnElement="F_SP2_15"><di:waypoint x="2003" y="645"/><di:waypoint x="2101" y="645"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP2_16" bpmnElement="F_SP2_16"><di:waypoint x="1291" y="975"/><di:waypoint x="1349" y="975"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP2_17" bpmnElement="F_SP2_17"><di:waypoint x="1465" y="975"/><di:waypoint x="1523" y="975"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP2_18" bpmnElement="F_SP2_18"><di:waypoint x="1407" y="1015"/><di:waypoint x="1407" y="1067"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP2_19" bpmnElement="F_SP2_19"><di:waypoint x="1647" y="975"/><di:waypoint x="1701" y="975"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP2_20" bpmnElement="F_SP2_20"><di:waypoint x="1825" y="975"/><di:waypoint x="1923" y="975"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="S_Pt_SP3" bpmnElement="Pt_SP3" isHorizontal="true"><dc:Bounds x="0" y="1180" width="2040" height="660"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_L_SP3_ADM" bpmnElement="L_SP3_ADM" isHorizontal="true"><dc:Bounds x="30" y="1180" width="2010" height="330"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_L_SP3_PRE" bpmnElement="L_SP3_PRE" isHorizontal="true"><dc:Bounds x="30" y="1510" width="2010" height="110"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_L_SP3_DIR" bpmnElement="L_SP3_DIR" isHorizontal="true"><dc:Bounds x="30" y="1620" width="2010" height="110"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_L_SP3_TES" bpmnElement="L_SP3_TES" isHorizontal="true"><dc:Bounds x="30" y="1730" width="2010" height="110"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP3_s" bpmnElement="N_SP3_s"><dc:Bounds x="143" y="1217" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="106" y="1257" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP3_g1" bpmnElement="N_SP3_g1" isMarkerVisible="true"><dc:Bounds x="281" y="1195" width="116" height="80"/><bpmndi:BPMNLabel><dc:Bounds x="284" y="1279" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP3_g2" bpmnElement="N_SP3_g2" isMarkerVisible="true"><dc:Bounds x="459" y="1195" width="116" height="80"/><bpmndi:BPMNLabel><dc:Bounds x="462" y="1279" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP3_a3" bpmnElement="N_SP3_a3"><dc:Bounds x="455" y="1312" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP3_a4" bpmnElement="N_SP3_a4"><dc:Bounds x="633" y="1202" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP3_a5" bpmnElement="N_SP3_a5"><dc:Bounds x="633" y="1422" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP3_a6" bpmnElement="N_SP3_a6"><dc:Bounds x="811" y="1202" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP3_g7" bpmnElement="N_SP3_g7" isMarkerVisible="true"><dc:Bounds x="993" y="1195" width="116" height="80"/><bpmndi:BPMNLabel><dc:Bounds x="996" y="1279" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP3_g8" bpmnElement="N_SP3_g8" isMarkerVisible="true"><dc:Bounds x="993" y="1525" width="116" height="80"/><bpmndi:BPMNLabel><dc:Bounds x="996" y="1609" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP3_a9" bpmnElement="N_SP3_a9"><dc:Bounds x="1167" y="1532" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP3_a10" bpmnElement="N_SP3_a10"><dc:Bounds x="1167" y="1642" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP3_a11" bpmnElement="N_SP3_a11"><dc:Bounds x="1345" y="1202" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP3_a12" bpmnElement="N_SP3_a12"><dc:Bounds x="1523" y="1752" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP3_a13" bpmnElement="N_SP3_a13"><dc:Bounds x="1701" y="1202" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP3_e" bpmnElement="N_SP3_e"><dc:Bounds x="1923" y="1217" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="1886" y="1257" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="E_SP3_0" bpmnElement="F_SP3_0"><di:waypoint x="179" y="1235"/><di:waypoint x="281" y="1235"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP3_1" bpmnElement="F_SP3_1"><di:waypoint x="397" y="1235"/><di:waypoint x="459" y="1235"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP3_2" bpmnElement="F_SP3_2"><di:waypoint x="339" y="1275"/><di:waypoint x="339" y="1455"/><di:waypoint x="633" y="1455"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP3_3" bpmnElement="F_SP3_3"><di:waypoint x="517" y="1275"/><di:waypoint x="517" y="1312"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP3_4" bpmnElement="F_SP3_4"><di:waypoint x="579" y="1345"/><di:waypoint x="619" y="1345"/><di:waypoint x="619" y="1235"/><di:waypoint x="633" y="1235"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP3_5" bpmnElement="F_SP3_5"><di:waypoint x="575" y="1235"/><di:waypoint x="633" y="1235"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP3_6" bpmnElement="F_SP3_6"><di:waypoint x="757" y="1235"/><di:waypoint x="811" y="1235"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP3_7" bpmnElement="F_SP3_7"><di:waypoint x="757" y="1455"/><di:waypoint x="797" y="1455"/><di:waypoint x="797" y="1235"/><di:waypoint x="811" y="1235"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP3_8" bpmnElement="F_SP3_8"><di:waypoint x="935" y="1235"/><di:waypoint x="993" y="1235"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP3_9" bpmnElement="F_SP3_9"><di:waypoint x="1109" y="1235"/><di:waypoint x="1345" y="1235"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP3_10" bpmnElement="F_SP3_10"><di:waypoint x="1051" y="1275"/><di:waypoint x="1051" y="1525"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP3_11" bpmnElement="F_SP3_11"><di:waypoint x="1109" y="1565"/><di:waypoint x="1167" y="1565"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP3_12" bpmnElement="F_SP3_12"><di:waypoint x="1051" y="1605"/><di:waypoint x="1051" y="1675"/><di:waypoint x="1167" y="1675"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP3_13" bpmnElement="F_SP3_13"><di:waypoint x="1291" y="1565"/><di:waypoint x="1331" y="1565"/><di:waypoint x="1331" y="1235"/><di:waypoint x="1345" y="1235"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP3_14" bpmnElement="F_SP3_14"><di:waypoint x="1291" y="1675"/><di:waypoint x="1331" y="1675"/><di:waypoint x="1331" y="1235"/><di:waypoint x="1345" y="1235"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP3_15" bpmnElement="F_SP3_15"><di:waypoint x="1469" y="1235"/><di:waypoint x="1509" y="1235"/><di:waypoint x="1509" y="1785"/><di:waypoint x="1523" y="1785"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP3_16" bpmnElement="F_SP3_16"><di:waypoint x="1647" y="1785"/><di:waypoint x="1687" y="1785"/><di:waypoint x="1687" y="1235"/><di:waypoint x="1701" y="1235"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP3_17" bpmnElement="F_SP3_17"><di:waypoint x="1825" y="1235"/><di:waypoint x="1923" y="1235"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="S_Pt_SP4" bpmnElement="Pt_SP4" isHorizontal="true"><dc:Bounds x="0" y="1880" width="2040" height="550"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_L_SP4_ADM" bpmnElement="L_SP4_ADM" isHorizontal="true"><dc:Bounds x="30" y="1880" width="2010" height="220"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_L_SP4_TES" bpmnElement="L_SP4_TES" isHorizontal="true"><dc:Bounds x="30" y="2100" width="2010" height="220"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_L_SP4_DIR" bpmnElement="L_SP4_DIR" isHorizontal="true"><dc:Bounds x="30" y="2320" width="2010" height="110"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP4_s" bpmnElement="N_SP4_s"><dc:Bounds x="143" y="1917" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="106" y="1957" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP4_a1" bpmnElement="N_SP4_a1"><dc:Bounds x="277" y="1902" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP4_g2" bpmnElement="N_SP4_g2" isMarkerVisible="true"><dc:Bounds x="459" y="1895" width="116" height="80"/><bpmndi:BPMNLabel><dc:Bounds x="462" y="1979" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP4_a3" bpmnElement="N_SP4_a3"><dc:Bounds x="455" y="2012" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP4_a4" bpmnElement="N_SP4_a4"><dc:Bounds x="633" y="1902" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP4_a5" bpmnElement="N_SP4_a5"><dc:Bounds x="811" y="2122" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP4_g6" bpmnElement="N_SP4_g6" isMarkerVisible="true"><dc:Bounds x="993" y="2115" width="116" height="80"/><bpmndi:BPMNLabel><dc:Bounds x="996" y="2199" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP4_a7" bpmnElement="N_SP4_a7"><dc:Bounds x="989" y="2232" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP4_a8" bpmnElement="N_SP4_a8"><dc:Bounds x="1167" y="1902" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP4_a9" bpmnElement="N_SP4_a9"><dc:Bounds x="1345" y="1902" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP4_a10" bpmnElement="N_SP4_a10"><dc:Bounds x="1523" y="2342" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP4_g11" bpmnElement="N_SP4_g11" isMarkerVisible="true"><dc:Bounds x="1705" y="2335" width="116" height="80"/><bpmndi:BPMNLabel><dc:Bounds x="1708" y="2419" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP4_e" bpmnElement="N_SP4_e"><dc:Bounds x="1923" y="2357" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="1886" y="2397" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="E_SP4_0" bpmnElement="F_SP4_0"><di:waypoint x="179" y="1935"/><di:waypoint x="277" y="1935"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP4_1" bpmnElement="F_SP4_1"><di:waypoint x="401" y="1935"/><di:waypoint x="459" y="1935"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP4_2" bpmnElement="F_SP4_2"><di:waypoint x="517" y="1975"/><di:waypoint x="517" y="2012"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP4_3" bpmnElement="F_SP4_3"><di:waypoint x="575" y="1935"/><di:waypoint x="633" y="1935"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP4_4" bpmnElement="F_SP4_4"><di:waypoint x="579" y="2045"/><di:waypoint x="619" y="2045"/><di:waypoint x="619" y="1935"/><di:waypoint x="633" y="1935"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP4_5" bpmnElement="F_SP4_5"><di:waypoint x="757" y="1935"/><di:waypoint x="797" y="1935"/><di:waypoint x="797" y="2155"/><di:waypoint x="811" y="2155"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP4_6" bpmnElement="F_SP4_6"><di:waypoint x="935" y="2155"/><di:waypoint x="993" y="2155"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP4_7" bpmnElement="F_SP4_7"><di:waypoint x="1051" y="2195"/><di:waypoint x="1051" y="2232"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP4_8" bpmnElement="F_SP4_8"><di:waypoint x="1051" y="2232"/><di:waypoint x="1051" y="2206"/><di:waypoint x="873" y="2206"/><di:waypoint x="873" y="2188"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP4_9" bpmnElement="F_SP4_9"><di:waypoint x="1051" y="2115"/><di:waypoint x="1051" y="1935"/><di:waypoint x="1167" y="1935"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP4_10" bpmnElement="F_SP4_10"><di:waypoint x="1291" y="1935"/><di:waypoint x="1345" y="1935"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP4_11" bpmnElement="F_SP4_11"><di:waypoint x="1469" y="1935"/><di:waypoint x="1509" y="1935"/><di:waypoint x="1509" y="2375"/><di:waypoint x="1523" y="2375"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP4_12" bpmnElement="F_SP4_12"><di:waypoint x="1647" y="2375"/><di:waypoint x="1705" y="2375"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP4_13" bpmnElement="F_SP4_13"><di:waypoint x="1821" y="2375"/><di:waypoint x="1923" y="2375"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP4_14" bpmnElement="F_SP4_14"><di:waypoint x="1763" y="2335"/><di:waypoint x="1763" y="1986"/><di:waypoint x="1407" y="1986"/><di:waypoint x="1407" y="1968"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="S_Pt_SP5" bpmnElement="Pt_SP5" isHorizontal="true"><dc:Bounds x="0" y="2470" width="2574" height="440"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_L_SP5_COP" bpmnElement="L_SP5_COP" isHorizontal="true"><dc:Bounds x="30" y="2470" width="2544" height="110"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_L_SP5_PRE" bpmnElement="L_SP5_PRE" isHorizontal="true"><dc:Bounds x="30" y="2580" width="2544" height="110"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_L_SP5_ADM" bpmnElement="L_SP5_ADM" isHorizontal="true"><dc:Bounds x="30" y="2690" width="2544" height="220"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP5_s" bpmnElement="N_SP5_s"><dc:Bounds x="143" y="2507" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="106" y="2547" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP5_a1" bpmnElement="N_SP5_a1"><dc:Bounds x="277" y="2492" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP5_a2" bpmnElement="N_SP5_a2"><dc:Bounds x="455" y="2492" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP5_g3" bpmnElement="N_SP5_g3" isMarkerVisible="true"><dc:Bounds x="637" y="2705" width="116" height="80"/><bpmndi:BPMNLabel><dc:Bounds x="640" y="2789" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP5_g4" bpmnElement="N_SP5_g4" isMarkerVisible="true"><dc:Bounds x="815" y="2705" width="116" height="80"/><bpmndi:BPMNLabel><dc:Bounds x="818" y="2789" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP5_a5" bpmnElement="N_SP5_a5"><dc:Bounds x="811" y="2822" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP5_e1" bpmnElement="N_SP5_e1"><dc:Bounds x="1033" y="2837" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="996" y="2877" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP5_a6" bpmnElement="N_SP5_a6"><dc:Bounds x="1345" y="2602" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP5_g7" bpmnElement="N_SP5_g7" isMarkerVisible="true"><dc:Bounds x="993" y="2705" width="116" height="80"/><bpmndi:BPMNLabel><dc:Bounds x="996" y="2789" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP5_a8" bpmnElement="N_SP5_a8"><dc:Bounds x="1167" y="2492" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP5_a9" bpmnElement="N_SP5_a9"><dc:Bounds x="1523" y="2712" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP5_a10" bpmnElement="N_SP5_a10"><dc:Bounds x="1701" y="2712" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP5_a11" bpmnElement="N_SP5_a11"><dc:Bounds x="1879" y="2492" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP5_a12" bpmnElement="N_SP5_a12"><dc:Bounds x="2057" y="2712" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP5_g13" bpmnElement="N_SP5_g13" isMarkerVisible="true"><dc:Bounds x="2239" y="2705" width="116" height="80"/><bpmndi:BPMNLabel><dc:Bounds x="2242" y="2789" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP5_a14" bpmnElement="N_SP5_a14"><dc:Bounds x="2235" y="2822" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP5_e2" bpmnElement="N_SP5_e2"><dc:Bounds x="2457" y="2727" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="2420" y="2767" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="E_SP5_0" bpmnElement="F_SP5_0"><di:waypoint x="179" y="2525"/><di:waypoint x="277" y="2525"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP5_1" bpmnElement="F_SP5_1"><di:waypoint x="401" y="2525"/><di:waypoint x="455" y="2525"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP5_2" bpmnElement="F_SP5_2"><di:waypoint x="579" y="2525"/><di:waypoint x="695" y="2525"/><di:waypoint x="695" y="2705"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP5_3" bpmnElement="F_SP5_3"><di:waypoint x="753" y="2745"/><di:waypoint x="815" y="2745"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP5_4" bpmnElement="F_SP5_4"><di:waypoint x="695" y="2785"/><di:waypoint x="695" y="2855"/><di:waypoint x="811" y="2855"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP5_5" bpmnElement="F_SP5_5"><di:waypoint x="931" y="2745"/><di:waypoint x="993" y="2745"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP5_6" bpmnElement="F_SP5_6"><di:waypoint x="873" y="2785"/><di:waypoint x="873" y="2822"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP5_7" bpmnElement="F_SP5_7"><di:waypoint x="935" y="2855"/><di:waypoint x="1033" y="2855"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP5_8" bpmnElement="F_SP5_8"><di:waypoint x="1051" y="2705"/><di:waypoint x="1051" y="2525"/><di:waypoint x="1167" y="2525"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP5_9" bpmnElement="F_SP5_9"><di:waypoint x="1051" y="2705"/><di:waypoint x="1051" y="2635"/><di:waypoint x="1345" y="2635"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP5_10" bpmnElement="F_SP5_10"><di:waypoint x="1291" y="2525"/><di:waypoint x="1331" y="2525"/><di:waypoint x="1331" y="2635"/><di:waypoint x="1345" y="2635"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP5_11" bpmnElement="F_SP5_11"><di:waypoint x="1469" y="2635"/><di:waypoint x="1509" y="2635"/><di:waypoint x="1509" y="2745"/><di:waypoint x="1523" y="2745"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP5_12" bpmnElement="F_SP5_12"><di:waypoint x="1647" y="2745"/><di:waypoint x="1701" y="2745"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP5_13" bpmnElement="F_SP5_13"><di:waypoint x="1825" y="2745"/><di:waypoint x="1865" y="2745"/><di:waypoint x="1865" y="2525"/><di:waypoint x="1879" y="2525"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP5_14" bpmnElement="F_SP5_14"><di:waypoint x="2003" y="2525"/><di:waypoint x="2043" y="2525"/><di:waypoint x="2043" y="2745"/><di:waypoint x="2057" y="2745"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP5_15" bpmnElement="F_SP5_15"><di:waypoint x="2181" y="2745"/><di:waypoint x="2239" y="2745"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP5_16" bpmnElement="F_SP5_16"><di:waypoint x="2297" y="2785"/><di:waypoint x="2297" y="2822"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP5_17" bpmnElement="F_SP5_17"><di:waypoint x="2355" y="2745"/><di:waypoint x="2457" y="2745"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP5_18" bpmnElement="F_SP5_18"><di:waypoint x="2359" y="2855"/><di:waypoint x="2443" y="2855"/><di:waypoint x="2443" y="2745"/><di:waypoint x="2457" y="2745"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="S_Pt_SP6" bpmnElement="Pt_SP6" isHorizontal="true"><dc:Bounds x="0" y="2950" width="2752" height="660"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_L_SP6_PRE" bpmnElement="L_SP6_PRE" isHorizontal="true"><dc:Bounds x="30" y="2950" width="2722" height="110"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_L_SP6_SEC" bpmnElement="L_SP6_SEC" isHorizontal="true"><dc:Bounds x="30" y="3060" width="2722" height="220"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_L_SP6_COP" bpmnElement="L_SP6_COP" isHorizontal="true"><dc:Bounds x="30" y="3280" width="2722" height="330"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP6_s" bpmnElement="N_SP6_s"><dc:Bounds x="143" y="2987" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="106" y="3027" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP6_a1" bpmnElement="N_SP6_a1"><dc:Bounds x="277" y="2972" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP6_a2" bpmnElement="N_SP6_a2"><dc:Bounds x="455" y="3082" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP6_a3" bpmnElement="N_SP6_a3"><dc:Bounds x="633" y="3082" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP6_g4" bpmnElement="N_SP6_g4" isMarkerVisible="true"><dc:Bounds x="815" y="3295" width="116" height="80"/><bpmndi:BPMNLabel><dc:Bounds x="818" y="3379" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP6_a5" bpmnElement="N_SP6_a5"><dc:Bounds x="989" y="3412" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP6_a6" bpmnElement="N_SP6_a6"><dc:Bounds x="1167" y="3082" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP6_g7" bpmnElement="N_SP6_g7" isMarkerVisible="true"><dc:Bounds x="1349" y="3075" width="116" height="80"/><bpmndi:BPMNLabel><dc:Bounds x="1352" y="3159" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP6_a8" bpmnElement="N_SP6_a8"><dc:Bounds x="1345" y="3192" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP6_a9" bpmnElement="N_SP6_a9"><dc:Bounds x="1523" y="2972" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP6_a10" bpmnElement="N_SP6_a10"><dc:Bounds x="1701" y="2972" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP6_a11" bpmnElement="N_SP6_a11"><dc:Bounds x="1879" y="3302" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP6_a12" bpmnElement="N_SP6_a12"><dc:Bounds x="2057" y="3082" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP6_g13" bpmnElement="N_SP6_g13" isMarkerVisible="true"><dc:Bounds x="2239" y="3075" width="116" height="80"/><bpmndi:BPMNLabel><dc:Bounds x="2242" y="3159" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP6_a14" bpmnElement="N_SP6_a14"><dc:Bounds x="2413" y="2972" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP6_e" bpmnElement="N_SP6_e"><dc:Bounds x="2635" y="2987" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="2598" y="3027" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP6_a4b" bpmnElement="N_SP6_a4b"><dc:Bounds x="989" y="3302" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP6_e0" bpmnElement="N_SP6_e0"><dc:Bounds x="855" y="3537" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="818" y="3577" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="E_SP6_0" bpmnElement="F_SP6_0"><di:waypoint x="179" y="3005"/><di:waypoint x="277" y="3005"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP6_1" bpmnElement="F_SP6_1"><di:waypoint x="401" y="3005"/><di:waypoint x="441" y="3005"/><di:waypoint x="441" y="3115"/><di:waypoint x="455" y="3115"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP6_2" bpmnElement="F_SP6_2"><di:waypoint x="579" y="3115"/><di:waypoint x="633" y="3115"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP6_3" bpmnElement="F_SP6_3"><di:waypoint x="757" y="3115"/><di:waypoint x="873" y="3115"/><di:waypoint x="873" y="3295"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP6_4" bpmnElement="F_SP6_4"><di:waypoint x="1113" y="3445"/><di:waypoint x="1153" y="3445"/><di:waypoint x="1153" y="3115"/><di:waypoint x="1167" y="3115"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP6_5" bpmnElement="F_SP6_5"><di:waypoint x="1291" y="3115"/><di:waypoint x="1349" y="3115"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP6_6" bpmnElement="F_SP6_6"><di:waypoint x="1407" y="3075"/><di:waypoint x="1407" y="3005"/><di:waypoint x="1523" y="3005"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP6_7" bpmnElement="F_SP6_7"><di:waypoint x="1407" y="3155"/><di:waypoint x="1407" y="3192"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP6_8" bpmnElement="F_SP6_8"><di:waypoint x="1469" y="3225"/><di:waypoint x="1509" y="3225"/><di:waypoint x="1509" y="3005"/><di:waypoint x="1523" y="3005"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP6_9" bpmnElement="F_SP6_9"><di:waypoint x="1647" y="3005"/><di:waypoint x="1701" y="3005"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP6_10" bpmnElement="F_SP6_10"><di:waypoint x="1825" y="3005"/><di:waypoint x="1865" y="3005"/><di:waypoint x="1865" y="3335"/><di:waypoint x="1879" y="3335"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP6_11" bpmnElement="F_SP6_11"><di:waypoint x="2003" y="3335"/><di:waypoint x="2043" y="3335"/><di:waypoint x="2043" y="3115"/><di:waypoint x="2057" y="3115"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP6_12" bpmnElement="F_SP6_12"><di:waypoint x="2181" y="3115"/><di:waypoint x="2239" y="3115"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP6_13" bpmnElement="F_SP6_13"><di:waypoint x="2297" y="3155"/><di:waypoint x="2297" y="3189"/><di:waypoint x="1763" y="3189"/><di:waypoint x="1763" y="3038"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP6_14" bpmnElement="F_SP6_14"><di:waypoint x="2297" y="3075"/><di:waypoint x="2297" y="3005"/><di:waypoint x="2413" y="3005"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP6_15" bpmnElement="F_SP6_15"><di:waypoint x="2537" y="3005"/><di:waypoint x="2635" y="3005"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP6_16" bpmnElement="F_SP6_16"><di:waypoint x="931" y="3335"/><di:waypoint x="989" y="3335"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP6_17" bpmnElement="F_SP6_17"><di:waypoint x="873" y="3375"/><di:waypoint x="873" y="3445"/><di:waypoint x="989" y="3445"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP6_18" bpmnElement="F_SP6_18"><di:waypoint x="873" y="3375"/><di:waypoint x="873" y="3537"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP6_19" bpmnElement="F_SP6_19"><di:waypoint x="1113" y="3335"/><di:waypoint x="1153" y="3335"/><di:waypoint x="1153" y="3115"/><di:waypoint x="1167" y="3115"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="S_Pt_SP7" bpmnElement="Pt_SP7" isHorizontal="true"><dc:Bounds x="0" y="3650" width="2218" height="550"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_L_SP7_SEC" bpmnElement="L_SP7_SEC" isHorizontal="true"><dc:Bounds x="30" y="3650" width="2188" height="220"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_L_SP7_ASA" bpmnElement="L_SP7_ASA" isHorizontal="true"><dc:Bounds x="30" y="3870" width="2188" height="110"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_L_SP7_PRE" bpmnElement="L_SP7_PRE" isHorizontal="true"><dc:Bounds x="30" y="3980" width="2188" height="110"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_L_SP7_ADM" bpmnElement="L_SP7_ADM" isHorizontal="true"><dc:Bounds x="30" y="4090" width="2188" height="110"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP7_s" bpmnElement="N_SP7_s"><dc:Bounds x="143" y="3687" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="106" y="3727" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP7_a1" bpmnElement="N_SP7_a1"><dc:Bounds x="277" y="3672" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP7_a2" bpmnElement="N_SP7_a2"><dc:Bounds x="455" y="3672" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP7_a3" bpmnElement="N_SP7_a3"><dc:Bounds x="633" y="4002" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP7_g4" bpmnElement="N_SP7_g4" isMarkerVisible="true"><dc:Bounds x="815" y="3995" width="116" height="80"/><bpmndi:BPMNLabel><dc:Bounds x="818" y="4079" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP7_a5" bpmnElement="N_SP7_a5"><dc:Bounds x="989" y="3672" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP7_a6" bpmnElement="N_SP7_a6"><dc:Bounds x="1167" y="3892" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP7_g7" bpmnElement="N_SP7_g7" isMarkerVisible="true"><dc:Bounds x="1349" y="3885" width="116" height="80"/><bpmndi:BPMNLabel><dc:Bounds x="1352" y="3969" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP7_a8" bpmnElement="N_SP7_a8"><dc:Bounds x="1523" y="3782" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP7_a9" bpmnElement="N_SP7_a9"><dc:Bounds x="1523" y="4002" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP7_a10" bpmnElement="N_SP7_a10"><dc:Bounds x="1701" y="3672" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP7_a11" bpmnElement="N_SP7_a11"><dc:Bounds x="1879" y="4112" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP7_e" bpmnElement="N_SP7_e"><dc:Bounds x="2101" y="4127" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="2064" y="4167" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="E_SP7_0" bpmnElement="F_SP7_0"><di:waypoint x="179" y="3705"/><di:waypoint x="277" y="3705"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP7_1" bpmnElement="F_SP7_1"><di:waypoint x="401" y="3705"/><di:waypoint x="455" y="3705"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP7_2" bpmnElement="F_SP7_2"><di:waypoint x="579" y="3705"/><di:waypoint x="619" y="3705"/><di:waypoint x="619" y="4035"/><di:waypoint x="633" y="4035"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP7_3" bpmnElement="F_SP7_3"><di:waypoint x="757" y="4035"/><di:waypoint x="815" y="4035"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP7_4" bpmnElement="F_SP7_4"><di:waypoint x="873" y="4075"/><di:waypoint x="873" y="4109"/><di:waypoint x="339" y="4109"/><di:waypoint x="339" y="3738"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP7_5" bpmnElement="F_SP7_5"><di:waypoint x="873" y="3995"/><di:waypoint x="873" y="3705"/><di:waypoint x="989" y="3705"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP7_6" bpmnElement="F_SP7_6"><di:waypoint x="1113" y="3705"/><di:waypoint x="1153" y="3705"/><di:waypoint x="1153" y="3925"/><di:waypoint x="1167" y="3925"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP7_7" bpmnElement="F_SP7_7"><di:waypoint x="1291" y="3925"/><di:waypoint x="1349" y="3925"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP7_8" bpmnElement="F_SP7_8"><di:waypoint x="1407" y="3885"/><di:waypoint x="1407" y="3815"/><di:waypoint x="1523" y="3815"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP7_9" bpmnElement="F_SP7_9"><di:waypoint x="1585" y="3848"/><di:waypoint x="1585" y="3874"/><di:waypoint x="1229" y="3874"/><di:waypoint x="1229" y="3892"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP7_10" bpmnElement="F_SP7_10"><di:waypoint x="1407" y="3965"/><di:waypoint x="1407" y="4035"/><di:waypoint x="1523" y="4035"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP7_11" bpmnElement="F_SP7_11"><di:waypoint x="1647" y="4035"/><di:waypoint x="1687" y="4035"/><di:waypoint x="1687" y="3705"/><di:waypoint x="1701" y="3705"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP7_12" bpmnElement="F_SP7_12"><di:waypoint x="1825" y="3705"/><di:waypoint x="1865" y="3705"/><di:waypoint x="1865" y="4145"/><di:waypoint x="1879" y="4145"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP7_13" bpmnElement="F_SP7_13"><di:waypoint x="2003" y="4145"/><di:waypoint x="2101" y="4145"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="S_Pt_SP8" bpmnElement="Pt_SP8" isHorizontal="true"><dc:Bounds x="0" y="4240" width="2396" height="440"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_L_SP8_ADM" bpmnElement="L_SP8_ADM" isHorizontal="true"><dc:Bounds x="30" y="4240" width="2366" height="220"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_L_SP8_COP" bpmnElement="L_SP8_COP" isHorizontal="true"><dc:Bounds x="30" y="4460" width="2366" height="110"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_L_SP8_DIR" bpmnElement="L_SP8_DIR" isHorizontal="true"><dc:Bounds x="30" y="4570" width="2366" height="110"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP8_s" bpmnElement="N_SP8_s"><dc:Bounds x="143" y="4277" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="106" y="4317" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP8_a1" bpmnElement="N_SP8_a1"><dc:Bounds x="277" y="4262" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP8_g2" bpmnElement="N_SP8_g2" isMarkerVisible="true"><dc:Bounds x="459" y="4255" width="116" height="80"/><bpmndi:BPMNLabel><dc:Bounds x="462" y="4339" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP8_a3" bpmnElement="N_SP8_a3"><dc:Bounds x="455" y="4372" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP8_g4" bpmnElement="N_SP8_g4" isMarkerVisible="true"><dc:Bounds x="637" y="4365" width="116" height="80"/><bpmndi:BPMNLabel><dc:Bounds x="640" y="4449" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP8_e1" bpmnElement="N_SP8_e1"><dc:Bounds x="855" y="4387" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="818" y="4427" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP8_a5" bpmnElement="N_SP8_a5"><dc:Bounds x="811" y="4262" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP8_a6" bpmnElement="N_SP8_a6"><dc:Bounds x="989" y="4262" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP8_g7" bpmnElement="N_SP8_g7" isMarkerVisible="true"><dc:Bounds x="1349" y="4475" width="116" height="80"/><bpmndi:BPMNLabel><dc:Bounds x="1352" y="4559" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP8_a8" bpmnElement="N_SP8_a8"><dc:Bounds x="1523" y="4482" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP8_a9" bpmnElement="N_SP8_a9"><dc:Bounds x="1701" y="4592" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP8_g10" bpmnElement="N_SP8_g10" isMarkerVisible="true"><dc:Bounds x="1883" y="4585" width="116" height="80"/><bpmndi:BPMNLabel><dc:Bounds x="1886" y="4669" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP8_a11" bpmnElement="N_SP8_a11"><dc:Bounds x="2057" y="4372" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP8_a12" bpmnElement="N_SP8_a12"><dc:Bounds x="2057" y="4262" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP8_e2" bpmnElement="N_SP8_e2"><dc:Bounds x="2279" y="4277" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="2242" y="4317" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP8_e3" bpmnElement="N_SP8_e3"><dc:Bounds x="2279" y="4387" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="2242" y="4427" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP8_a6b" bpmnElement="N_SP8_a6b"><dc:Bounds x="1167" y="4482" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="E_SP8_0" bpmnElement="F_SP8_0"><di:waypoint x="179" y="4295"/><di:waypoint x="277" y="4295"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP8_1" bpmnElement="F_SP8_1"><di:waypoint x="401" y="4295"/><di:waypoint x="459" y="4295"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP8_2" bpmnElement="F_SP8_2"><di:waypoint x="517" y="4335"/><di:waypoint x="517" y="4372"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP8_3" bpmnElement="F_SP8_3"><di:waypoint x="575" y="4295"/><di:waypoint x="811" y="4295"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP8_4" bpmnElement="F_SP8_4"><di:waypoint x="579" y="4405"/><di:waypoint x="637" y="4405"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP8_5" bpmnElement="F_SP8_5"><di:waypoint x="753" y="4405"/><di:waypoint x="855" y="4405"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP8_6" bpmnElement="F_SP8_6"><di:waypoint x="695" y="4365"/><di:waypoint x="695" y="4295"/><di:waypoint x="811" y="4295"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP8_7" bpmnElement="F_SP8_7"><di:waypoint x="935" y="4295"/><di:waypoint x="989" y="4295"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP8_8" bpmnElement="F_SP8_8"><di:waypoint x="1113" y="4295"/><di:waypoint x="1153" y="4295"/><di:waypoint x="1153" y="4515"/><di:waypoint x="1167" y="4515"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP8_9" bpmnElement="F_SP8_9"><di:waypoint x="1465" y="4515"/><di:waypoint x="1523" y="4515"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP8_10" bpmnElement="F_SP8_10"><di:waypoint x="1407" y="4475"/><di:waypoint x="1407" y="4295"/><di:waypoint x="2057" y="4295"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP8_11" bpmnElement="F_SP8_11"><di:waypoint x="1647" y="4515"/><di:waypoint x="1687" y="4515"/><di:waypoint x="1687" y="4625"/><di:waypoint x="1701" y="4625"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP8_12" bpmnElement="F_SP8_12"><di:waypoint x="1825" y="4625"/><di:waypoint x="1883" y="4625"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP8_13" bpmnElement="F_SP8_13"><di:waypoint x="1941" y="4585"/><di:waypoint x="1941" y="4405"/><di:waypoint x="2057" y="4405"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP8_14" bpmnElement="F_SP8_14"><di:waypoint x="1941" y="4585"/><di:waypoint x="1941" y="4295"/><di:waypoint x="2057" y="4295"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP8_15" bpmnElement="F_SP8_15"><di:waypoint x="2181" y="4405"/><di:waypoint x="2279" y="4405"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP8_16" bpmnElement="F_SP8_16"><di:waypoint x="2181" y="4295"/><di:waypoint x="2279" y="4295"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP8_17" bpmnElement="F_SP8_17"><di:waypoint x="1291" y="4515"/><di:waypoint x="1349" y="4515"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="S_Pt_SP9" bpmnElement="Pt_SP9" isHorizontal="true"><dc:Bounds x="0" y="4720" width="2218" height="440"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_L_SP9_ADM" bpmnElement="L_SP9_ADM" isHorizontal="true"><dc:Bounds x="30" y="4720" width="2188" height="220"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_L_SP9_ASA" bpmnElement="L_SP9_ASA" isHorizontal="true"><dc:Bounds x="30" y="4940" width="2188" height="110"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_L_SP9_DIR" bpmnElement="L_SP9_DIR" isHorizontal="true"><dc:Bounds x="30" y="5050" width="2188" height="110"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP9_s" bpmnElement="N_SP9_s"><dc:Bounds x="143" y="4757" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="106" y="4797" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP9_a1" bpmnElement="N_SP9_a1"><dc:Bounds x="277" y="4742" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP9_a2" bpmnElement="N_SP9_a2"><dc:Bounds x="455" y="4742" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP9_a3" bpmnElement="N_SP9_a3"><dc:Bounds x="633" y="4962" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP9_g4" bpmnElement="N_SP9_g4" isMarkerVisible="true"><dc:Bounds x="815" y="4955" width="116" height="80"/><bpmndi:BPMNLabel><dc:Bounds x="818" y="5039" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP9_a5" bpmnElement="N_SP9_a5" isExpanded="false"><dc:Bounds x="811" y="4852" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP9_a6" bpmnElement="N_SP9_a6"><dc:Bounds x="989" y="4742" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP9_a7" bpmnElement="N_SP9_a7"><dc:Bounds x="1167" y="4742" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP9_a8" bpmnElement="N_SP9_a8"><dc:Bounds x="1345" y="5072" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP9_g9" bpmnElement="N_SP9_g9" isMarkerVisible="true"><dc:Bounds x="1527" y="5065" width="116" height="80"/><bpmndi:BPMNLabel><dc:Bounds x="1530" y="5149" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP9_a10" bpmnElement="N_SP9_a10"><dc:Bounds x="1701" y="4962" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP9_a11" bpmnElement="N_SP9_a11"><dc:Bounds x="1879" y="4852" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP9_e" bpmnElement="N_SP9_e"><dc:Bounds x="2101" y="5087" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="2064" y="5127" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="E_SP9_0" bpmnElement="F_SP9_0"><di:waypoint x="179" y="4775"/><di:waypoint x="277" y="4775"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP9_1" bpmnElement="F_SP9_1"><di:waypoint x="401" y="4775"/><di:waypoint x="455" y="4775"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP9_2" bpmnElement="F_SP9_2"><di:waypoint x="579" y="4775"/><di:waypoint x="619" y="4775"/><di:waypoint x="619" y="4995"/><di:waypoint x="633" y="4995"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP9_3" bpmnElement="F_SP9_3"><di:waypoint x="757" y="4995"/><di:waypoint x="815" y="4995"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP9_4" bpmnElement="F_SP9_4"><di:waypoint x="873" y="4955"/><di:waypoint x="873" y="4918"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP9_5" bpmnElement="F_SP9_5"><di:waypoint x="873" y="4955"/><di:waypoint x="873" y="4775"/><di:waypoint x="989" y="4775"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP9_6" bpmnElement="F_SP9_6"><di:waypoint x="935" y="4885"/><di:waypoint x="975" y="4885"/><di:waypoint x="975" y="4775"/><di:waypoint x="989" y="4775"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP9_7" bpmnElement="F_SP9_7"><di:waypoint x="1113" y="4775"/><di:waypoint x="1167" y="4775"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP9_8" bpmnElement="F_SP9_8"><di:waypoint x="1291" y="4775"/><di:waypoint x="1331" y="4775"/><di:waypoint x="1331" y="5105"/><di:waypoint x="1345" y="5105"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP9_9" bpmnElement="F_SP9_9"><di:waypoint x="1469" y="5105"/><di:waypoint x="1527" y="5105"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP9_10" bpmnElement="F_SP9_10"><di:waypoint x="1585" y="5065"/><di:waypoint x="1585" y="4995"/><di:waypoint x="1701" y="4995"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP9_11" bpmnElement="F_SP9_11"><di:waypoint x="1643" y="5105"/><di:waypoint x="2101" y="5105"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP9_12" bpmnElement="F_SP9_12"><di:waypoint x="1825" y="4995"/><di:waypoint x="1865" y="4995"/><di:waypoint x="1865" y="4885"/><di:waypoint x="1879" y="4885"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP9_13" bpmnElement="F_SP9_13"><di:waypoint x="1941" y="4918"/><di:waypoint x="1941" y="5054"/><di:waypoint x="1407" y="5054"/><di:waypoint x="1407" y="5072"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="S_Pt_SP10" bpmnElement="Pt_SP10" isHorizontal="true"><dc:Bounds x="0" y="5200" width="1862" height="440"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_L_SP10_COP" bpmnElement="L_SP10_COP" isHorizontal="true"><dc:Bounds x="30" y="5200" width="1832" height="110"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_L_SP10_ADM" bpmnElement="L_SP10_ADM" isHorizontal="true"><dc:Bounds x="30" y="5310" width="1832" height="220"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_L_SP10_PRE" bpmnElement="L_SP10_PRE" isHorizontal="true"><dc:Bounds x="30" y="5530" width="1832" height="110"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP10_s" bpmnElement="N_SP10_s"><dc:Bounds x="143" y="5237" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="106" y="5277" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP10_a0" bpmnElement="N_SP10_a0"><dc:Bounds x="277" y="5222" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP10_s2" bpmnElement="N_SP10_s2"><dc:Bounds x="143" y="5457" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="106" y="5497" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP10_a1" bpmnElement="N_SP10_a1"><dc:Bounds x="455" y="5332" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP10_g2" bpmnElement="N_SP10_g2" isMarkerVisible="true"><dc:Bounds x="637" y="5325" width="116" height="80"/><bpmndi:BPMNLabel><dc:Bounds x="640" y="5409" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP10_a3" bpmnElement="N_SP10_a3"><dc:Bounds x="811" y="5552" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP10_a4" bpmnElement="N_SP10_a4" isExpanded="false"><dc:Bounds x="811" y="5332" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP10_a5" bpmnElement="N_SP10_a5"><dc:Bounds x="989" y="5332" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP10_a6" bpmnElement="N_SP10_a6"><dc:Bounds x="1167" y="5332" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP10_g7" bpmnElement="N_SP10_g7" isMarkerVisible="true"><dc:Bounds x="1349" y="5325" width="116" height="80"/><bpmndi:BPMNLabel><dc:Bounds x="1352" y="5409" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP10_a8" bpmnElement="N_SP10_a8"><dc:Bounds x="1345" y="5442" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP10_a9" bpmnElement="N_SP10_a9"><dc:Bounds x="1523" y="5332" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP10_e" bpmnElement="N_SP10_e"><dc:Bounds x="1745" y="5347" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="1708" y="5387" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="E_SP10_0" bpmnElement="F_SP10_0"><di:waypoint x="179" y="5255"/><di:waypoint x="277" y="5255"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP10_1" bpmnElement="F_SP10_1"><di:waypoint x="401" y="5255"/><di:waypoint x="441" y="5255"/><di:waypoint x="441" y="5365"/><di:waypoint x="455" y="5365"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP10_2" bpmnElement="F_SP10_2"><di:waypoint x="179" y="5475"/><di:waypoint x="441" y="5475"/><di:waypoint x="441" y="5365"/><di:waypoint x="455" y="5365"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP10_3" bpmnElement="F_SP10_3"><di:waypoint x="579" y="5365"/><di:waypoint x="637" y="5365"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP10_4" bpmnElement="F_SP10_4"><di:waypoint x="695" y="5405"/><di:waypoint x="695" y="5585"/><di:waypoint x="811" y="5585"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP10_5" bpmnElement="F_SP10_5"><di:waypoint x="753" y="5365"/><di:waypoint x="811" y="5365"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP10_6" bpmnElement="F_SP10_6"><di:waypoint x="935" y="5585"/><di:waypoint x="975" y="5585"/><di:waypoint x="975" y="5365"/><di:waypoint x="989" y="5365"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP10_7" bpmnElement="F_SP10_7"><di:waypoint x="935" y="5365"/><di:waypoint x="989" y="5365"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP10_8" bpmnElement="F_SP10_8"><di:waypoint x="1113" y="5365"/><di:waypoint x="1167" y="5365"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP10_9" bpmnElement="F_SP10_9"><di:waypoint x="1291" y="5365"/><di:waypoint x="1349" y="5365"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP10_10" bpmnElement="F_SP10_10"><di:waypoint x="1407" y="5405"/><di:waypoint x="1407" y="5442"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP10_11" bpmnElement="F_SP10_11"><di:waypoint x="1465" y="5365"/><di:waypoint x="1523" y="5365"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP10_12" bpmnElement="F_SP10_12"><di:waypoint x="1469" y="5475"/><di:waypoint x="1509" y="5475"/><di:waypoint x="1509" y="5365"/><di:waypoint x="1523" y="5365"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP10_13" bpmnElement="F_SP10_13"><di:waypoint x="1647" y="5365"/><di:waypoint x="1745" y="5365"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="S_Pt_SP11" bpmnElement="Pt_SP11" isHorizontal="true"><dc:Bounds x="0" y="5680" width="1506" height="550"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_L_SP11_ADM" bpmnElement="L_SP11_ADM" isHorizontal="true"><dc:Bounds x="30" y="5680" width="1476" height="440"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_L_SP11_TES" bpmnElement="L_SP11_TES" isHorizontal="true"><dc:Bounds x="30" y="6120" width="1476" height="110"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP11_s" bpmnElement="N_SP11_s"><dc:Bounds x="143" y="5827" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="106" y="5867" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP11_g1" bpmnElement="N_SP11_g1" isMarkerVisible="true"><dc:Bounds x="281" y="5805" width="116" height="80"/><bpmndi:BPMNLabel><dc:Bounds x="284" y="5889" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP11_a2" bpmnElement="N_SP11_a2"><dc:Bounds x="455" y="5702" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP11_g3" bpmnElement="N_SP11_g3" isMarkerVisible="true"><dc:Bounds x="637" y="5805" width="116" height="80"/><bpmndi:BPMNLabel><dc:Bounds x="640" y="5889" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP11_a4" bpmnElement="N_SP11_a4"><dc:Bounds x="811" y="5812" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP11_a5" bpmnElement="N_SP11_a5"><dc:Bounds x="811" y="5922" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP11_a6" bpmnElement="N_SP11_a6"><dc:Bounds x="811" y="6032" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP11_a7" bpmnElement="N_SP11_a7"><dc:Bounds x="989" y="6142" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP11_a8" bpmnElement="N_SP11_a8"><dc:Bounds x="1167" y="5812" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP11_e" bpmnElement="N_SP11_e"><dc:Bounds x="1389" y="5827" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="1352" y="5867" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="E_SP11_0" bpmnElement="F_SP11_0"><di:waypoint x="179" y="5845"/><di:waypoint x="281" y="5845"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP11_1" bpmnElement="F_SP11_1"><di:waypoint x="339" y="5805"/><di:waypoint x="339" y="5735"/><di:waypoint x="455" y="5735"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP11_2" bpmnElement="F_SP11_2"><di:waypoint x="579" y="5735"/><di:waypoint x="695" y="5735"/><di:waypoint x="695" y="5805"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP11_3" bpmnElement="F_SP11_3"><di:waypoint x="397" y="5845"/><di:waypoint x="637" y="5845"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP11_4" bpmnElement="F_SP11_4"><di:waypoint x="753" y="5845"/><di:waypoint x="811" y="5845"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP11_5" bpmnElement="F_SP11_5"><di:waypoint x="695" y="5885"/><di:waypoint x="695" y="5955"/><di:waypoint x="811" y="5955"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP11_6" bpmnElement="F_SP11_6"><di:waypoint x="695" y="5885"/><di:waypoint x="695" y="6065"/><di:waypoint x="811" y="6065"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP11_7" bpmnElement="F_SP11_7"><di:waypoint x="935" y="5845"/><di:waypoint x="975" y="5845"/><di:waypoint x="975" y="6175"/><di:waypoint x="989" y="6175"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP11_8" bpmnElement="F_SP11_8"><di:waypoint x="935" y="5955"/><di:waypoint x="975" y="5955"/><di:waypoint x="975" y="6175"/><di:waypoint x="989" y="6175"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP11_9" bpmnElement="F_SP11_9"><di:waypoint x="935" y="6065"/><di:waypoint x="975" y="6065"/><di:waypoint x="975" y="6175"/><di:waypoint x="989" y="6175"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP11_10" bpmnElement="F_SP11_10"><di:waypoint x="1113" y="6175"/><di:waypoint x="1153" y="6175"/><di:waypoint x="1153" y="5845"/><di:waypoint x="1167" y="5845"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP11_11" bpmnElement="F_SP11_11"><di:waypoint x="1291" y="5845"/><di:waypoint x="1389" y="5845"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="S_Pt_SP12" bpmnElement="Pt_SP12" isHorizontal="true"><dc:Bounds x="0" y="6270" width="1862" height="330"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_L_SP12_COP" bpmnElement="L_SP12_COP" isHorizontal="true"><dc:Bounds x="30" y="6270" width="1832" height="110"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_L_SP12_ADM" bpmnElement="L_SP12_ADM" isHorizontal="true"><dc:Bounds x="30" y="6380" width="1832" height="110"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_L_SP12_DIR" bpmnElement="L_SP12_DIR" isHorizontal="true"><dc:Bounds x="30" y="6490" width="1832" height="110"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP12_s" bpmnElement="N_SP12_s"><dc:Bounds x="143" y="6307" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="106" y="6347" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP12_a1" bpmnElement="N_SP12_a1"><dc:Bounds x="277" y="6292" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP12_a2" bpmnElement="N_SP12_a2"><dc:Bounds x="455" y="6402" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP12_g3" bpmnElement="N_SP12_g3" isMarkerVisible="true"><dc:Bounds x="637" y="6395" width="116" height="80"/><bpmndi:BPMNLabel><dc:Bounds x="640" y="6479" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP12_a4" bpmnElement="N_SP12_a4"><dc:Bounds x="811" y="6402" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP12_a5" bpmnElement="N_SP12_a5"><dc:Bounds x="811" y="6512" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP12_g6" bpmnElement="N_SP12_g6" isMarkerVisible="true"><dc:Bounds x="993" y="6505" width="116" height="80"/><bpmndi:BPMNLabel><dc:Bounds x="996" y="6589" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP12_a7" bpmnElement="N_SP12_a7" isExpanded="false"><dc:Bounds x="1167" y="6512" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP12_a8" bpmnElement="N_SP12_a8"><dc:Bounds x="1345" y="6402" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP12_a9" bpmnElement="N_SP12_a9"><dc:Bounds x="1523" y="6292" width="124" height="66"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_N_SP12_e" bpmnElement="N_SP12_e"><dc:Bounds x="1745" y="6307" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="1708" y="6347" width="110" height="28"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="E_SP12_0" bpmnElement="F_SP12_0"><di:waypoint x="179" y="6325"/><di:waypoint x="277" y="6325"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP12_1" bpmnElement="F_SP12_1"><di:waypoint x="401" y="6325"/><di:waypoint x="441" y="6325"/><di:waypoint x="441" y="6435"/><di:waypoint x="455" y="6435"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP12_2" bpmnElement="F_SP12_2"><di:waypoint x="579" y="6435"/><di:waypoint x="637" y="6435"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP12_3" bpmnElement="F_SP12_3"><di:waypoint x="753" y="6435"/><di:waypoint x="811" y="6435"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP12_4" bpmnElement="F_SP12_4"><di:waypoint x="695" y="6475"/><di:waypoint x="695" y="6545"/><di:waypoint x="811" y="6545"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP12_5" bpmnElement="F_SP12_5"><di:waypoint x="935" y="6435"/><di:waypoint x="1345" y="6435"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP12_6" bpmnElement="F_SP12_6"><di:waypoint x="935" y="6545"/><di:waypoint x="993" y="6545"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP12_7" bpmnElement="F_SP12_7"><di:waypoint x="1109" y="6545"/><di:waypoint x="1167" y="6545"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP12_8" bpmnElement="F_SP12_8"><di:waypoint x="1051" y="6505"/><di:waypoint x="1051" y="6435"/><di:waypoint x="1345" y="6435"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP12_9" bpmnElement="F_SP12_9"><di:waypoint x="1291" y="6545"/><di:waypoint x="1331" y="6545"/><di:waypoint x="1331" y="6435"/><di:waypoint x="1345" y="6435"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP12_10" bpmnElement="F_SP12_10"><di:waypoint x="1469" y="6435"/><di:waypoint x="1509" y="6435"/><di:waypoint x="1509" y="6325"/><di:waypoint x="1523" y="6325"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_SP12_11" bpmnElement="F_SP12_11"><di:waypoint x="1647" y="6325"/><di:waypoint x="1745" y="6325"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</definitions>

@@ -1,0 +1,28 @@
+1er srpint HU 1 hasta HU 3 (ingreso de alicoutas, rubros, propietarios, vehiculos --> aqui se genera la boleta de pago)
+
+
+
+
+
+
+RUBROS
+- debe permitirme crear los valores mensuales (los que sean)
+- regla de negocio sobrantes se van a fondo comun (limitacion es que no es ocntable, sino un flujo de caja)
+
+
+HU1
+- etapa, manzana, bloque, piso, # casa (PARAMETRIZACION DE RF01)
+
+
+
+
+CRONOGRAMA EN PLANNER (SOFTWARE)
+trabajamos con scrum 
+
+EN CADA SPRINT
+desarollo
+reunones
+pruebas
+produccion
+retrospective review valido si cumpli con todo (si me falta algo pongo lo que me falto en el backlog)
+

@@ -1,0 +1,101 @@
+import React, { createContext, useContext, useEffect, useState } from 'react';
+import { apiClient, setAuthToken } from '../api/client';
+import type { LoginResponse, RoleType, UserProfile } from '../types/auth';
+
+interface AuthContextType {
+  user: UserProfile | null;
+  token: string | null;
+  isAuthenticated: boolean;
+  isLoading: boolean;
+  login: (identifier: string, password: string) => Promise<void>;
+  logout: () => Promise<void>;
+  hasRole: (roles: RoleType[]) => boolean;
+}
+
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [user, setUser] = useState<UserProfile | null>(() => {
+    const saved = localStorage.getItem('user_profile');
+    return saved ? JSON.parse(saved) : null;
+  });
+  const [token, setToken] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+
+  // Restaurar token si existe indicador de sesión
+  useEffect(() => {
+    const savedToken = sessionStorage.getItem('app_jwt');
+    if (savedToken && user) {
+      setToken(savedToken);
+      setAuthToken(savedToken);
+    }
+    setIsLoading(false);
+  }, []);
+
+  const login = async (identifier: string, password: string) => {
+    setIsLoading(true);
+    try {
+      const { data } = await apiClient.post<LoginResponse>('/auth/login', {
+        identifier,
+        password,
+      });
+
+      setToken(data.accessToken);
+      setAuthToken(data.accessToken);
+      setUser(data.user);
+
+      // Guardar perfil y token en memoria de pestaña (sessionStorage)
+      sessionStorage.setItem('app_jwt', data.accessToken);
+      localStorage.setItem('user_profile', JSON.stringify(data.user));
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const logout = async () => {
+    try {
+      if (token) {
+        // Notificar a ms-users para invalidar token_version
+        await apiClient.post('/auth/logout');
+      }
+    } catch {
+      // Ignorar error si el token ya expiró
+    } finally {
+      setToken(null);
+      setUser(null);
+      setAuthToken(null);
+      sessionStorage.removeItem('app_jwt');
+      localStorage.removeItem('user_profile');
+      window.location.href = '/login';
+    }
+  };
+
+  const hasRole = (allowedRoles: RoleType[]): boolean => {
+    if (!user) return false;
+    return user.roles.some((role) => allowedRoles.includes(role));
+  };
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        token,
+        isAuthenticated: !!token && !!user,
+        isLoading,
+        login,
+        logout,
+        hasRole,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+};
+
+export const useAuth = (): AuthContextType => {
+  const context = useContext(AuthContext);
+  if (!context) {
+    throw new Error('useAuth debe ser usado dentro de un AuthProvider');
+  }
+  return context;
+};

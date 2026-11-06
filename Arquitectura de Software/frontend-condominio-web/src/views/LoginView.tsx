@@ -1,6 +1,7 @@
 import { AlertCircle, Building2, KeyRound, Loader2, ShieldCheck, User } from 'lucide-react';
 import React, { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { GoogleLogin } from '@react-oauth/google';
 import { useAuth } from '../context/AuthContext';
 
 export const LoginView: React.FC = () => {
@@ -9,11 +10,44 @@ export const LoginView: React.FC = () => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const { login } = useAuth();
+  const { login, loginWithGoogle } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
   const isExpired = new URLSearchParams(location.search).get('expired') === 'true';
+
+  const handleGoogleSuccess = async (credentialResponse: any) => {
+    if (!credentialResponse.credential) {
+      setErrorMsg('No se recibió la credencial de autenticación de Google.');
+      return;
+    }
+    setErrorMsg(null);
+    setIsSubmitting(true);
+    try {
+      await loginWithGoogle(credentialResponse.credential);
+      navigate('/');
+    } catch (err: any) {
+      if (err.response?.status === 403) {
+        setErrorMsg(
+          err.response.data?.message ||
+            'Acceso denegado: Tu cuenta de Google no se encuentra registrada como copropietario o personal del condominio. Contacta a la administración.',
+        );
+      } else if (err.response?.status === 429) {
+        setErrorMsg('Demasiados intentos. Espera unos momentos antes de reintentar.');
+      } else {
+        setErrorMsg(
+          err.response?.data?.message ||
+            'Error al autenticar con Google. Por favor intenta nuevamente o utiliza tus credenciales.',
+        );
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleGoogleError = () => {
+    setErrorMsg('No se pudo completar la autenticación con Google o se cerró la ventana.');
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -66,6 +100,32 @@ export const LoginView: React.FC = () => {
             <span>{errorMsg}</span>
           </div>
         )}
+
+        {/* Google OAuth 2.0 Sign In */}
+        <div className="mb-6 flex flex-col items-center">
+          <div className="w-full flex justify-center">
+            <GoogleLogin
+              onSuccess={handleGoogleSuccess}
+              onError={handleGoogleError}
+              shape="pill"
+              size="large"
+              width="360"
+              theme="outline"
+              text="continue_with"
+            />
+          </div>
+
+          <div className="relative w-full my-5">
+            <div className="absolute inset-0 flex items-center">
+              <div className="w-full border-t border-slate-200" />
+            </div>
+            <div className="relative flex justify-center text-xs uppercase">
+              <span className="bg-white px-3 text-slate-400 font-medium tracking-wider">
+                o ingresa con tu usuario
+              </span>
+            </div>
+          </div>
+        </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>

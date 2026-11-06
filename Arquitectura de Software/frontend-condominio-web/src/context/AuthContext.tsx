@@ -8,6 +8,7 @@ interface AuthContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (identifier: string, password: string) => Promise<void>;
+  loginWithGoogle: (credential: string) => Promise<void>;
   logout: () => Promise<void>;
   hasRole: (roles: RoleType[]) => boolean;
 }
@@ -52,6 +53,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const loginWithGoogle = async (credential: string) => {
+    setIsLoading(true);
+    try {
+      const { data } = await apiClient.post<LoginResponse>('/auth/google', {
+        credential,
+      });
+
+      setToken(data.accessToken);
+      setAuthToken(data.accessToken);
+      setUser(data.user);
+
+      sessionStorage.setItem('app_jwt', data.accessToken);
+      localStorage.setItem('user_profile', JSON.stringify(data.user));
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   const logout = async () => {
     try {
       if (token) {
@@ -83,6 +102,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isAuthenticated: !!token && !!user,
         isLoading,
         login,
+        loginWithGoogle,
         logout,
         hasRole,
       }}

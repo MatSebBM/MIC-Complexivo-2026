@@ -1,9 +1,7 @@
 services:
-
   postgres:
-    image: postgres:18-alpine
+    image: postgres:16-alpine
     container_name: users-postgres
-
     restart: unless-stopped
 
     environment:
@@ -15,7 +13,7 @@ services:
       - "127.0.0.1:${DB_PORT:-5432}:5432"
 
     volumes:
-      - users_postgres_data:/var/lib/postgresql
+      - users_postgres_data:/var/lib/postgresql/data
 
     healthcheck:
       test:
@@ -34,10 +32,8 @@ services:
     networks:
       - users-network
 
-
 volumes:
   users_postgres_data:
-
 
 networks:
   users-network:

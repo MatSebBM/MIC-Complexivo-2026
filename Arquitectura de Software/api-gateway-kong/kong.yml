@@ -5,7 +5,7 @@ services:
   # Microservicio de Usuarios y Autenticación
   # ==========================================
   - name: users-service
-    url: http://host.docker.internal:3001
+    url: http://users-service:3001
     routes:
       - name: auth-route
         paths:
@@ -28,7 +28,7 @@ services:
   # Microservicio de Inmuebles y Vivienda
   # ==========================================
   - name: properties-service
-    url: http://host.docker.internal:8080
+    url: http://properties-service:8080
     routes:
       - name: properties-route
         paths:
@@ -68,4 +68,3 @@ plugins:
         - X-Request-Id
       credentials: true
       max_age: 3600
-

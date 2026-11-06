@@ -1,0 +1,148 @@
+services:
+  # ========================================================
+  # 1. Base de Datos PostgreSQL - Microservicio de Usuarios
+  # ========================================================
+  users-postgres:
+    image: postgres:16-alpine
+    container_name: users-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: user_db
+      POSTGRES_USER: user_app
+      POSTGRES_PASSWORD: User_DB_2026.Change.This.Password
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - users_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user_app -d user_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - condominio-net
+
+  # ========================================================
+  # 2. Microservicio de Usuarios y Autenticación (NestJS)
+  # ========================================================
+  users-service:
+    build:
+      context: ./ms-users-nestjs
+      dockerfile: Dockerfile
+    container_name: ms-users-nestjs
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      CORS_ORIGINS: http://localhost:5173,http://localhost:8000
+      DB_HOST: users-postgres
+      DB_PORT: 5432
+      DB_USERNAME: user_app
+      DB_PASSWORD: User_DB_2026.Change.This.Password
+      DB_DATABASE: user_db
+      DB_SSL: "false"
+      RATE_LIMIT_TTL_MS: 60000
+      RATE_LIMIT_MAX: 100
+      RATE_LIMIT_BLOCK_MS: 60000
+      JWT_SECRET: SUPER_SECURE_SECRET_KEY_COMPLEXIVO_2026_CONDOMINIO_USERS_AUTH
+      JWT_EXPIRES_IN_SECONDS: 3600
+      JWT_ISSUER: users-service
+      JWT_AUDIENCE: condominio-api
+    ports:
+      - "3001:3001"
+    depends_on:
+      users-postgres:
+        condition: service_healthy
+    networks:
+      - condominio-net
+
+  # ========================================================
+  # 3. Base de Datos PostgreSQL - Microservicio de Propiedades
+  # ========================================================
+  properties-postgres:
+    image: postgres:16-alpine
+    container_name: properties-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: properties_db
+      POSTGRES_USER: property_user
+      POSTGRES_PASSWORD: Property_DB_2026.Change.This.Password
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - properties_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U property_user -d properties_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - condominio-net
+
+  # ========================================================
+  # 4. Microservicio de Inmuebles, Lotes y Vehículos (FastAPI)
+  # ========================================================
+  properties-service:
+    build:
+      context: ./ms-properties-fast-api
+      dockerfile: Dockerfile
+    container_name: ms-properties-fast-api
+    restart: unless-stopped
+    environment:
+      APP_NAME: properties-service
+      APP_VERSION: 1.0.0
+      API_V1_STR: /api/v1
+      ENABLE_SEED: "true"
+      DB_HOST: properties-postgres
+      DB_PORT: 5432
+      DB_NAME: properties_db
+      DB_USER: property_user
+      DB_PASSWORD: Property_DB_2026.Change.This.Password
+      USER_SERVICE_URL: http://users-service:3001
+      USER_SERVICE_AUTH_ME_PATH: /api/v1/auth/me
+      USER_SERVICE_TIMEOUT_SECONDS: 4.0
+    ports:
+      - "8080:8080"
+    depends_on:
+      properties-postgres:
+        condition: service_healthy
+      users-service:
+        condition: service_started
+    networks:
+      - condominio-net
+
+  # ========================================================
+  # 5. Kong API Gateway (Proxy Inverso Público)
+  # ========================================================
+  kong-gateway:
+    image: kong:3.6
+    container_name: kong-api-gateway
+    restart: unless-stopped
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: /etc/kong/kong.yml
+      KONG_PROXY_ACCESS_LOG: /dev/stdout
+      KONG_ADMIN_ACCESS_LOG: /dev/stdout
+      KONG_PROXY_ERROR_LOG: /dev/stderr
+      KONG_ADMIN_ERROR_LOG: /dev/stderr
+      KONG_ADMIN_LISTEN: 0.0.0.0:8001
+      KONG_PROXY_LISTEN: 0.0.0.0:8000
+    volumes:
+      - ./api-gateway-kong/kong.yml:/etc/kong/kong.yml:ro
+    ports:
+      - "8000:8000"
+      - "127.0.0.1:8001:8001"
+    depends_on:
+      - users-service
+      - properties-service
+    networks:
+      - condominio-net
+
+volumes:
+  users_postgres_data:
+  properties_postgres_data:
+
+networks:
+  condominio-net:
+    driver: bridge
+

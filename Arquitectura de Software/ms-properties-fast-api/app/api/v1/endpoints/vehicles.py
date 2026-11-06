@@ -77,9 +77,14 @@ def create_vehicle_endpoint(
 
 
 @router.get(
-    "/",
+    "",
     response_model=list[VehicleRead],
     summary="Listar censo de vehículos",
+)
+@router.get(
+    "/",
+    response_model=list[VehicleRead],
+    include_in_schema=False,
 )
 def list_vehicles_endpoint(
     skip: int = Query(0, ge=0),

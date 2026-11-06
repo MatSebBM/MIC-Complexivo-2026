@@ -49,9 +49,14 @@ def create_occupancy_endpoint(
 
 
 @router.get(
-    "/",
+    "",
     response_model=list[OccupancyRead],
     summary="Listar registros de ocupación y contratos",
+)
+@router.get(
+    "/",
+    response_model=list[OccupancyRead],
+    include_in_schema=False,
 )
 def list_occupancies_endpoint(
     skip: int = Query(0, ge=0),

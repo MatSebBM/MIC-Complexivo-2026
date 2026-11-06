@@ -51,9 +51,14 @@ def create_block_endpoint(
 
 
 @router.get(
-    "/",
+    "",
     response_model=list[BlockRead],
     summary="Listar manzanas y torres",
+)
+@router.get(
+    "/",
+    response_model=list[BlockRead],
+    include_in_schema=False,
 )
 def list_blocks_endpoint(
     skip: int = Query(0, ge=0),

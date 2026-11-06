@@ -31,10 +31,16 @@ router = APIRouter(
 
 
 @router.post(
-    "/",
+    "",
     response_model=HousingUnitRead,
     status_code=status.HTTP_201_CREATED,
     summary="Registrar inmueble, vivienda o lote (RF-36)",
+)
+@router.post(
+    "/",
+    response_model=HousingUnitRead,
+    status_code=status.HTTP_201_CREATED,
+    include_in_schema=False,
 )
 def create_unit_endpoint(
     obj_in: HousingUnitCreate,
@@ -67,9 +73,14 @@ def create_unit_endpoint(
 
 
 @router.get(
-    "/",
+    "",
     response_model=list[HousingUnitDetailRead],
     summary="Listar inmuebles y lotes con filtros (RF-36)",
+)
+@router.get(
+    "/",
+    response_model=list[HousingUnitDetailRead],
+    include_in_schema=False,
 )
 def list_units_endpoint(
     skip: int = Query(0, ge=0),

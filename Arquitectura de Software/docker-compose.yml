@@ -114,7 +114,99 @@ services:
       - condominio-net
 
   # ========================================================
-  # 5. Kong API Gateway (Proxy Inverso Público)
+  # 5. Base de Datos PostgreSQL - Microservicio Financiero
+  # ========================================================
+  finances-postgres:
+    image: postgres:16-alpine
+    container_name: finances-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: finances_db
+      POSTGRES_USER: finance_user
+      POSTGRES_PASSWORD: Finance_DB_2026.Change.This.Password
+    ports:
+      - "127.0.0.1:5435:5432"
+    volumes:
+      - finances_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U finance_user -d finances_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - condominio-net
+
+  # ========================================================
+  # 6. Microservicio Financiero (Java 21 Spring Boot 3)
+  # ========================================================
+  finances-service:
+    build:
+      context: ./ms-finances-springboot
+      dockerfile: Dockerfile
+    container_name: ms-finances-springboot
+    restart: unless-stopped
+    environment:
+      PORT: 8082
+      DB_HOST: finances-postgres
+      DB_PORT: 5432
+      DB_NAME: finances_db
+      DB_USER: finance_user
+      DB_PASSWORD: Finance_DB_2026.Change.This.Password
+      ENABLE_SEED: "true"
+    ports:
+      - "8082:8082"
+    depends_on:
+      finances-postgres:
+        condition: service_healthy
+    networks:
+      - condominio-net
+
+  # ========================================================
+  # 7. Base de Datos PostgreSQL - Microservicio de Mantenimiento
+  # ========================================================
+  maintenance-postgres:
+    image: postgres:16-alpine
+    container_name: maintenance-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: maintenance_db
+      POSTGRES_USER: maintenance_user
+      POSTGRES_PASSWORD: Maintenance_DB_2026.Change.This.Password
+    ports:
+      - "127.0.0.1:5436:5432"
+    volumes:
+      - maintenance_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U maintenance_user -d maintenance_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - condominio-net
+
+  # ========================================================
+  # 8. Microservicio de Mantenimiento e Incidencias (.NET 8 C#)
+  # ========================================================
+  maintenance-service:
+    build:
+      context: ./ms-maintenance-dotnet
+      dockerfile: Dockerfile
+    container_name: ms-maintenance-dotnet
+    restart: unless-stopped
+    environment:
+      ConnectionStrings__DefaultConnection: Host=maintenance-postgres;Port=5432;Database=maintenance_db;Username=maintenance_user;Password=Maintenance_DB_2026.Change.This.Password
+      ASPNETCORE_URLS: http://+:5000
+      AppConfig__EnableSeed: "true"
+    ports:
+      - "5000:5000"
+    depends_on:
+      maintenance-postgres:
+        condition: service_healthy
+    networks:
+      - condominio-net
+
+  # ========================================================
+  # 9. Kong API Gateway (Proxy Inverso Público)
   # ========================================================
   kong-gateway:
     image: kong:3.6
@@ -137,14 +229,17 @@ services:
     depends_on:
       - users-service
       - properties-service
+      - finances-service
+      - maintenance-service
     networks:
       - condominio-net
 
 volumes:
   users_postgres_data:
   properties_postgres_data:
+  finances_postgres_data:
+  maintenance_postgres_data:
 
 networks:
   condominio-net:
     driver: bridge
-

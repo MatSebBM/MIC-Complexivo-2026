@@ -19,6 +19,21 @@ export const MainLayout: React.FC = () => {
       allowedRoles: ['ADMIN'],
     },
     {
+      to: '/finances',
+      label: 'Finanzas & Alícuotas',
+      allowedRoles: ['ADMIN'],
+    },
+    {
+      to: '/incidents',
+      label: 'Gestión de Incidencias',
+      allowedRoles: ['ADMIN', 'OPERADOR'],
+    },
+    {
+      to: '/amenities',
+      label: 'Áreas Comunes & Reservas',
+      allowedRoles: ['ADMIN', 'OPERADOR'],
+    },
+    {
       to: '/occupancies',
       label: 'Control de Ocupación',
       allowedRoles: ['ADMIN', 'OPERADOR'],
@@ -60,7 +75,7 @@ export const MainLayout: React.FC = () => {
       >
         <div className="border-bottom pb-3 mb-3">
           <span className="fs-5 fw-bold text-white d-block">Gestión Condominal</span>
-          <small className="text-secondary">Panel de Administración</small>
+          <small className="text-secondary">Panel Multi-Rol & Microservicios</small>
         </div>
 
         {/* Menú de navegación */}
@@ -103,11 +118,11 @@ export const MainLayout: React.FC = () => {
         <header className="navbar navbar-expand navbar-light bg-white border-bottom px-4 py-2.5 shadow-sm">
           <div className="container-fluid p-0">
             <div className="navbar-brand mb-0 h6 text-secondary small fw-semibold text-uppercase">
-              Sistema de Administración Condominal
+              Sistema de Administración Residencial
             </div>
             <div className="d-flex align-items-center">
               <span className="text-muted small">
-                Conectado:{' '}
+                Usuario activo:{' '}
                 <strong className="text-dark">{user?.username}</strong>
               </span>
             </div>

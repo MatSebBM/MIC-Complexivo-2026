@@ -2,7 +2,7 @@ _format_version: "3.0"
 
 services:
   # ==========================================
-  # Microservicio de Usuarios y Autenticación
+  # Microservicio de Usuarios y Autenticación (NestJS)
   # ==========================================
   - name: users-service
     url: http://users-service:3001
@@ -14,7 +14,7 @@ services:
         plugins:
           - name: rate-limiting
             config:
-              minute: 30
+              minute: 60
               policy: local
 
       - name: users-management-route
@@ -25,7 +25,7 @@ services:
         strip_path: false
 
   # ==========================================
-  # Microservicio de Inmuebles y Vivienda
+  # Microservicio de Inmuebles y Vivienda (FastAPI)
   # ==========================================
   - name: properties-service
     url: http://properties-service:8080
@@ -36,6 +36,35 @@ services:
           - /api/v1/units
           - /api/v1/occupancies
           - /api/v1/vehicles
+        strip_path: false
+
+  # ==========================================
+  # Microservicio Financiero (Java Spring Boot)
+  # ==========================================
+  - name: finances-service
+    url: http://finances-service:8082
+    routes:
+      - name: finances-route
+        paths:
+          - /api/v1/finances
+          - /api/v1/alicuotas
+          - /api/v1/payments
+          - /api/v1/expenses
+        strip_path: false
+
+  # ==========================================
+  # Microservicio de Mantenimiento e Incidencias (.NET C#)
+  # ==========================================
+  - name: maintenance-service
+    url: http://maintenance-service:5000
+    routes:
+      - name: maintenance-route
+        paths:
+          - /api/v1/incidents
+          - /api/v1/work-orders
+          - /api/v1/amenities
+          - /api/v1/reservations
+          - /api/v1/daily-logs
         strip_path: false
 
 # ==========================================

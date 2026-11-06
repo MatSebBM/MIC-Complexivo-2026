@@ -25,3 +25,20 @@ Thumbs.db
 .vscode/
 .idea/
 
+# Java & Maven
+target/
+*.class
+*.jar
+*.war
+*.nar
+*.ear
+
+# .NET & C#
+bin/
+obj/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+

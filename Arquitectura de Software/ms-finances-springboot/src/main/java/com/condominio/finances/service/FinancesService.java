@@ -1,0 +1,33 @@
+package com.condominio.finances.service;
+
+import com.condominio.finances.domain.entity.AlicuotaObligation;
+import com.condominio.finances.domain.entity.Expense;
+import com.condominio.finances.domain.entity.PaymentProof;
+import com.condominio.finances.dto.*;
+
+import java.util.List;
+
+public interface FinancesService {
+    // Alicuotas
+    List<AlicuotaObligation> getAllAlicuotas();
+    AlicuotaObligation getAlicuotaById(Long id);
+    List<AlicuotaObligation> getAlicuotasByUnit(Long unitId);
+    List<AlicuotaObligation> getAlicuotasByResident(Long residentId);
+    AlicuotaObligation createAlicuota(CreateAlicuotaDTO dto);
+    int applyLateFees();
+
+    // Pagos y Comprobantes
+    List<PaymentProof> getAllPayments();
+    List<PaymentProof> getPendingPayments();
+    List<PaymentProof> getPaymentsByResident(Long residentId);
+    PaymentProof submitPayment(SubmitPaymentDTO dto);
+    PaymentProof reviewPayment(Long id, ReviewPaymentDTO dto);
+
+    // Egresos
+    List<Expense> getAllExpenses();
+    Expense createExpense(CreateExpenseDTO dto);
+
+    // Resumen General
+    FinancialSummaryDTO getFinancialSummary();
+}
+

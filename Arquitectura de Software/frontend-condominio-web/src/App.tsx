@@ -7,6 +7,9 @@ import { OccupanciesView } from './views/OccupanciesView';
 import { ResidentView } from './views/ResidentView';
 import { UnitsView } from './views/UnitsView';
 import { VehiclesView } from './views/VehiclesView';
+import { FinancesView } from './views/FinancesView';
+import { IncidentsView } from './views/IncidentsView';
+import { AmenitiesView } from './views/AmenitiesView';
 
 // Redirección inteligente al iniciar sesión según el rol del usuario
 const RoleBasedRedirect: React.FC = () => {
@@ -14,7 +17,7 @@ const RoleBasedRedirect: React.FC = () => {
   if (!user) return <Navigate to="/login" replace />;
 
   if (user.roles.includes('OPERADOR')) {
-    return <Navigate to="/vehicles" replace />;
+    return <Navigate to="/incidents" replace />;
   }
 
   if (user.roles.includes('CLIENTE') && !user.roles.includes('ADMIN')) {
@@ -37,13 +40,16 @@ export function App() {
             <Route element={<MainLayout />}>
               <Route path="/" element={<RoleBasedRedirect />} />
 
-              {/* Módulo exclusivo de Administrador */}
+              {/* Módulos exclusivos de Administrador */}
               <Route element={<ProtectedRoute allowedRoles={['ADMIN']} />}>
                 <Route path="/units" element={<UnitsView />} />
+                <Route path="/finances" element={<FinancesView />} />
               </Route>
 
               {/* Módulos de Operador de Garita y Administrador */}
               <Route element={<ProtectedRoute allowedRoles={['ADMIN', 'OPERADOR']} />}>
+                <Route path="/incidents" element={<IncidentsView />} />
+                <Route path="/amenities" element={<AmenitiesView />} />
                 <Route path="/occupancies" element={<OccupanciesView />} />
                 <Route path="/vehicles" element={<VehiclesView />} />
               </Route>

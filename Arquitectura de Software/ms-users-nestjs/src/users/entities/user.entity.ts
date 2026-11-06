@@ -32,6 +32,9 @@ import { UserRole } from '../../user-roles/entities/user-role.entity.js';
 @Index('UQ_users_telefono', ['telefono'], {
   unique: true,
 })
+@Index('UQ_users_google_id', ['googleId'], {
+  unique: true,
+})
 @Check('CHK_users_telefono', `"telefono" ~ '^[0-9]{10}$'`)
 export class User {
   @PrimaryGeneratedColumn('uuid')
@@ -85,8 +88,25 @@ export class User {
     type: 'varchar',
     length: 255,
     select: false,
+    nullable: true,
   })
-  passwordHash!: string;
+  passwordHash!: string | null;
+
+  @Column({
+    name: 'google_id',
+    type: 'varchar',
+    length: 100,
+    nullable: true,
+  })
+  googleId!: string | null;
+
+  @Column({
+    name: 'auth_provider',
+    type: 'varchar',
+    length: 20,
+    default: 'LOCAL',
+  })
+  authProvider!: string;
 
   @Column({
     type: 'boolean',

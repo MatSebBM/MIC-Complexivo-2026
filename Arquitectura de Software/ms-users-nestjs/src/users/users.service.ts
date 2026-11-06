@@ -214,6 +214,35 @@ export class UsersService {
     );
   }
 
+  async findByGoogleIdOrEmail(
+    googleId: string,
+    email: string,
+  ): Promise<User | null> {
+    const normalizedEmail = email.trim().toLowerCase();
+
+    return this.usersRepository
+      .createQueryBuilder('user')
+      .where(
+        '(user.googleId = :googleId OR LOWER(user.email) = :email)',
+        {
+          googleId,
+          email: normalizedEmail,
+        },
+      )
+      .andWhere('user.estado = :estado', {
+        estado: true,
+      })
+      .andWhere('user.fechaEliminacion IS NULL')
+      .getOne();
+  }
+
+  async linkGoogleAccount(userId: string, googleId: string): Promise<void> {
+    await this.usersRepository.update(
+      { id: userId },
+      { googleId, authProvider: 'GOOGLE' },
+    );
+  }
+
   async findActiveWithRoles(id: string): Promise<User | null> {
     return this.usersRepository
       .createQueryBuilder('user')

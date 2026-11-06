@@ -53,6 +53,22 @@ const rolesSeed = [
 const usersSeed = [
 
   {
+    cedula: '1755998822',
+    nombres: 'Jordan',
+    apellidos: 'Guamán',
+    fechaNacimiento: '1995-01-01',
+    username: 'jordanoguaman',
+    email: 'jordanoguaman09@gmail.com',
+    telefono: '0995551234',
+    password: 'ClaveSegura2026!',
+    estado: true,
+
+    roles: [
+      'ADMIN',
+    ],
+  },
+
+  {
     cedula: '1712345675',
     nombres: 'Juan Carlos',
     apellidos: 'Pérez López',

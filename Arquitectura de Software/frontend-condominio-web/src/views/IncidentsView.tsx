@@ -150,87 +150,113 @@ export const IncidentsView: React.FC = () => {
 
   const getPriorityBadge = (p: string) => {
     switch (p) {
-      case 'URGENTE': return 'bg-danger text-white';
-      case 'ALTA': return 'bg-warning text-dark';
-      case 'MEDIA': return 'bg-info text-dark';
-      default: return 'bg-secondary text-white';
+      case 'URGENTE': return 'bg-danger-subtle text-danger border border-danger-subtle';
+      case 'ALTA': return 'bg-warning-subtle text-warning-emphasis border border-warning-subtle';
+      case 'MEDIA': return 'bg-info-subtle text-info-emphasis border border-info-subtle';
+      default: return 'bg-secondary-subtle text-secondary-emphasis border';
     }
   };
 
   const getStatusBadge = (s: string) => {
     switch (s) {
-      case 'REPORTADA': return 'bg-secondary';
-      case 'ASIGNADA': return 'bg-primary';
-      case 'EN_ATENCION': return 'bg-warning text-dark';
-      case 'ATENDIDA': return 'bg-info text-dark';
-      case 'CERRADA': return 'bg-success';
-      default: return 'bg-dark';
+      case 'REPORTADA': return 'bg-secondary-subtle text-secondary border';
+      case 'ASIGNADA': return 'bg-primary-subtle text-primary border border-primary-subtle';
+      case 'EN_ATENCION': return 'bg-warning-subtle text-warning-emphasis border border-warning-subtle';
+      case 'ATENDIDA': return 'bg-info-subtle text-info-emphasis border border-info-subtle';
+      case 'CERRADA': return 'bg-success-subtle text-success border border-success-subtle';
+      default: return 'bg-dark text-white';
     }
   };
 
   return (
     <div className="container-fluid p-0">
       {/* Encabezado */}
-      <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-2 border-bottom pb-3">
+      <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3 bg-white p-3 rounded-3 border shadow-xs">
         <div>
-          <h2 className="h4 fw-bold mb-1 text-dark">Gestión Operativa de Incidencias</h2>
+          <div className="d-flex align-items-center gap-2 mb-1">
+            <span className="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle p-1.5 rounded-2">
+              <i className="bi bi-tools fs-5"></i>
+            </span>
+            <h2 className="h4 fw-bold mb-0 text-dark">Gestión Operativa de Incidencias</h2>
+          </div>
           <p className="text-secondary small mb-0">
-            Flujo compartido en tiempo real: Residente reporta ➔ Admin asigna ➔ Operador atiende ➔ Admin valida y cierra
+            Flujo colaborativo: Residente reporta ➔ Admin asigna ➔ Operador atiende ➔ Admin valida y cierra
           </p>
         </div>
-        <div className="d-flex gap-2">
+        <div>
           <button
             onClick={() => setCreateModalOpen(true)}
-            className="btn btn-primary btn-sm fw-medium"
+            className="btn btn-primary btn-sm fw-medium d-flex align-items-center gap-1.5"
             type="button"
           >
-            + Reportar Incidencia
+            <i className="bi bi-megaphone-fill"></i>
+            <span>Reportar Incidencia</span>
           </button>
         </div>
       </div>
 
       {/* Alertas */}
       {message && (
-        <div className={`alert alert-${message.type} alert-dismissible fade show small py-2 mb-3`} role="alert">
-          {message.text}
+        <div className={`alert alert-${message.type} alert-dismissible fade show small py-2.5 px-3 mb-3 d-flex align-items-center gap-2 border-0 shadow-xs`} role="alert">
+          <i className={`bi ${message.type === 'success' ? 'bi-check-circle-fill text-success' : 'bi-exclamation-triangle-fill text-danger'} fs-5`}></i>
+          <span className="flex-grow-1">{message.text}</span>
           <button type="button" className="btn-close py-2" onClick={() => setMessage(null)}></button>
         </div>
       )}
 
-      {/* Filtros de Estado */}
-      <div className="d-flex gap-1 overflow-auto pb-2 mb-3">
-        {['TODAS', 'REPORTADA', 'ASIGNADA', 'EN_ATENCION', 'ATENDIDA', 'CERRADA'].map((st) => (
+      {/* Filtros de Estado con Iconos */}
+      <div className="d-flex gap-1.5 overflow-auto pb-2 mb-3">
+        {[
+          { key: 'TODAS', label: 'Todas', icon: 'bi-grid' },
+          { key: 'REPORTADA', label: 'Reportadas', icon: 'bi-megaphone' },
+          { key: 'ASIGNADA', label: 'Asignadas', icon: 'bi-person-gear' },
+          { key: 'EN_ATENCION', label: 'En Atención', icon: 'bi-wrench-adjustable' },
+          { key: 'ATENDIDA', label: 'Atendidas', icon: 'bi-check2-all' },
+          { key: 'CERRADA', label: 'Cerradas', icon: 'bi-patch-check-fill' },
+        ].map((st) => (
           <button
-            key={st}
-            onClick={() => setFilterStatus(st)}
-            className={`btn btn-sm ${filterStatus === st ? 'btn-dark' : 'btn-outline-secondary'}`}
+            key={st.key}
+            onClick={() => setFilterStatus(st.key)}
+            className={`btn btn-sm d-flex align-items-center gap-1.5 ${
+              filterStatus === st.key ? 'btn-primary' : 'btn-outline-secondary'
+            }`}
             type="button"
           >
-            {st}
+            <i className={`bi ${st.icon}`}></i>
+            <span>{st.label}</span>
           </button>
         ))}
       </div>
 
       {/* Listado de Incidencias */}
       {loading ? (
-        <div className="text-center py-5">
+        <div className="text-center py-5 bg-white rounded-3 border">
           <div className="spinner-border text-primary" role="status"></div>
           <p className="text-secondary small mt-2">Cargando incidencias...</p>
         </div>
       ) : incidents.length === 0 ? (
-        <div className="card shadow-sm border-0 py-5 text-center text-secondary">
-          No se registran incidencias bajo el filtro seleccionado.
+        <div className="card shadow-xs border-0 py-5 text-center text-secondary bg-white rounded-3">
+          <i className="bi bi-clipboard2-check fs-2 text-muted mb-2"></i>
+          <span>No se registran incidencias bajo el filtro seleccionado.</span>
         </div>
       ) : (
         <div className="row g-3">
           {incidents.map((inc) => (
             <div className="col-12" key={inc.id}>
-              <div className="card shadow-sm border-0">
+              <div className="card shadow-xs border-0 rounded-3">
                 <div className="card-header bg-white py-3 border-bottom d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
-                  <div className="d-flex align-items-center gap-2">
-                    <span className="badge bg-dark fw-bold">{inc.code}</span>
-                    <span className={`badge ${getPriorityBadge(inc.priority)}`}>Prioridad {inc.priority}</span>
-                    <span className={`badge ${getStatusBadge(inc.status)}`}>{inc.status}</span>
+                  <div className="d-flex align-items-center gap-2 flex-wrap">
+                    <span className="badge bg-dark fw-bold font-monospace px-2 py-1">
+                      <i className="bi bi-tag-fill me-1"></i>
+                      {inc.code}
+                    </span>
+                    <span className={`badge ${getPriorityBadge(inc.priority)}`}>
+                      <i className="bi bi-exclamation-triangle me-1"></i>
+                      {inc.priority}
+                    </span>
+                    <span className={`badge ${getStatusBadge(inc.status)}`}>
+                      {inc.status}
+                    </span>
                   </div>
                   <div className="d-flex gap-2">
                     {/* Botón de Asignación (Admin) */}
@@ -240,10 +266,11 @@ export const IncidentsView: React.FC = () => {
                           setSelectedIncident(inc);
                           setAssignModalOpen(true);
                         }}
-                        className="btn btn-outline-primary btn-sm"
+                        className="btn btn-outline-primary btn-sm d-flex align-items-center gap-1"
                         type="button"
                       >
-                        {inc.assignedToName ? 'Reasignar' : 'Asignar a Operador'}
+                        <i className="bi bi-person-plus"></i>
+                        <span>{inc.assignedToName ? 'Reasignar' : 'Asignar'}</span>
                       </button>
                     )}
 
@@ -255,10 +282,11 @@ export const IncidentsView: React.FC = () => {
                           setResolutionNotes('');
                           setAttendModalOpen(true);
                         }}
-                        className="btn btn-outline-warning btn-sm"
+                        className="btn btn-outline-warning btn-sm d-flex align-items-center gap-1"
                         type="button"
                       >
-                        Registrar Atención en Campo
+                        <i className="bi bi-wrench"></i>
+                        <span>Atender en Campo</span>
                       </button>
                     )}
 
@@ -266,10 +294,11 @@ export const IncidentsView: React.FC = () => {
                     {isAdmin && inc.status !== 'CERRADA' && (
                       <button
                         onClick={() => handleClose(inc.id, inc.code)}
-                        className="btn btn-outline-success btn-sm"
+                        className="btn btn-outline-success btn-sm d-flex align-items-center gap-1"
                         type="button"
                       >
-                        Validar & Cerrar
+                        <i className="bi bi-check2-circle"></i>
+                        <span>Validar & Cerrar</span>
                       </button>
                     )}
                   </div>
@@ -280,33 +309,38 @@ export const IncidentsView: React.FC = () => {
                   <p className="card-text text-secondary small mb-3">{inc.description}</p>
 
                   <div className="row g-2 small border-top pt-2 text-secondary">
-                    <div className="col-12 col-md-4">
-                      <strong>Ubicación:</strong> {inc.location}
+                    <div className="col-12 col-md-4 d-flex align-items-center gap-1.5">
+                      <i className="bi bi-geo-alt-fill text-danger"></i>
+                      <span><strong>Ubicación:</strong> {inc.location}</span>
                     </div>
-                    <div className="col-12 col-md-4">
-                      <strong>Reportado por:</strong> {inc.reportedByName} ({inc.reportedByRole})
+                    <div className="col-12 col-md-4 d-flex align-items-center gap-1.5">
+                      <i className="bi bi-person-circle text-primary"></i>
+                      <span><strong>Reportado por:</strong> {inc.reportedByName} ({inc.reportedByRole})</span>
                     </div>
-                    <div className="col-12 col-md-4">
-                      <strong>Asignado a:</strong> {inc.assignedToName || 'Sin asignar'}
+                    <div className="col-12 col-md-4 d-flex align-items-center gap-1.5">
+                      <i className="bi bi-person-badge text-success"></i>
+                      <span><strong>Asignado:</strong> {inc.assignedToName || 'Sin asignar'}</span>
                     </div>
                   </div>
 
                   {inc.resolutionNotes && (
-                    <div className="alert alert-info py-2 px-3 small mt-3 mb-0">
-                      <strong>Notas de Resolución Técnica:</strong> {inc.resolutionNotes}
+                    <div className="alert alert-info py-2 px-3 small mt-3 mb-0 d-flex align-items-center gap-2">
+                      <i className="bi bi-info-circle-fill fs-5"></i>
+                      <span><strong>Notas de Atención Técnica:</strong> {inc.resolutionNotes}</span>
                     </div>
                   )}
 
-                  {/* Sección de Trazabilidad / Comentarios */}
+                  {/* Sección de Trazabilidad */}
                   <div className="mt-3 border-top pt-2">
-                    <span className="small fw-bold text-secondary d-block mb-2">
-                      Trazabilidad y Comentarios ({inc.comments?.length || 0}):
+                    <span className="small fw-bold text-secondary d-flex align-items-center gap-1 mb-2">
+                      <i className="bi bi-chat-left-dots"></i>
+                      <span>Trazabilidad y Comentarios ({inc.comments?.length || 0}):</span>
                     </span>
                     <div className="vstack gap-2 mb-2">
                       {inc.comments?.map((c) => (
-                        <div key={c.id} className="p-2 bg-light rounded small border">
+                        <div key={c.id} className="p-2 bg-light rounded-2 small border">
                           <div className="d-flex justify-content-between">
-                            <strong>{c.authorName} <span className="badge bg-secondary ms-1">{c.authorRole}</span></strong>
+                            <strong>{c.authorName} <span className="badge bg-secondary-subtle text-secondary border ms-1">{c.authorRole}</span></strong>
                             <span className="text-muted" style={{ fontSize: '0.75rem' }}>{new Date(c.createdAt).toLocaleTimeString()}</span>
                           </div>
                           <div className="text-dark mt-1">{c.comment}</div>
@@ -319,7 +353,7 @@ export const IncidentsView: React.FC = () => {
                       <input
                         type="text"
                         className="form-control"
-                        placeholder="Escribir un comentario o nota de seguimiento..."
+                        placeholder="Escribir una nota de seguimiento o comentario..."
                         value={selectedIncident?.id === inc.id ? commentText : ''}
                         onChange={(e) => {
                           setSelectedIncident(inc);
@@ -330,11 +364,12 @@ export const IncidentsView: React.FC = () => {
                         }}
                       />
                       <button
-                        className="btn btn-outline-secondary"
+                        className="btn btn-outline-secondary d-flex align-items-center gap-1"
                         type="button"
                         onClick={() => handleAddComment(inc.id)}
                       >
-                        Enviar
+                        <i className="bi bi-send"></i>
+                        <span>Enviar</span>
                       </button>
                     </div>
                   </div>
@@ -349,9 +384,12 @@ export const IncidentsView: React.FC = () => {
       {assignModalOpen && selectedIncident && (
         <div className="modal show d-block" tabIndex={-1} style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}>
           <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content">
-              <div className="modal-header">
-                <h5 className="modal-title fs-6 fw-bold">Asignar Incidencia {selectedIncident.code}</h5>
+            <div className="modal-content shadow-lg border-0">
+              <div className="modal-header border-bottom">
+                <h5 className="modal-title fs-6 fw-bold d-flex align-items-center gap-2 text-primary">
+                  <i className="bi bi-person-gear"></i>
+                  <span>Asignar Incidencia {selectedIncident.code}</span>
+                </h5>
                 <button type="button" className="btn-close" onClick={() => setAssignModalOpen(false)}></button>
               </div>
               <div className="modal-body">
@@ -378,12 +416,13 @@ export const IncidentsView: React.FC = () => {
                   ></textarea>
                 </div>
               </div>
-              <div className="modal-footer">
+              <div className="modal-footer border-top">
                 <button type="button" className="btn btn-secondary btn-sm" onClick={() => setAssignModalOpen(false)}>
                   Cancelar
                 </button>
-                <button type="button" className="btn btn-primary btn-sm" onClick={handleAssign}>
-                  Confirmar Asignación
+                <button type="button" className="btn btn-primary btn-sm d-flex align-items-center gap-1.5" onClick={handleAssign}>
+                  <i className="bi bi-check-lg"></i>
+                  <span>Confirmar Asignación</span>
                 </button>
               </div>
             </div>
@@ -395,9 +434,12 @@ export const IncidentsView: React.FC = () => {
       {attendModalOpen && selectedIncident && (
         <div className="modal show d-block" tabIndex={-1} style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}>
           <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content">
-              <div className="modal-header">
-                <h5 className="modal-title fs-6 fw-bold">Reportar Atención en Campo - {selectedIncident.code}</h5>
+            <div className="modal-content shadow-lg border-0">
+              <div className="modal-header border-bottom">
+                <h5 className="modal-title fs-6 fw-bold d-flex align-items-center gap-2 text-warning">
+                  <i className="bi bi-wrench-adjustable-circle-fill"></i>
+                  <span>Reportar Atención en Campo - {selectedIncident.code}</span>
+                </h5>
                 <button type="button" className="btn-close" onClick={() => setAttendModalOpen(false)}></button>
               </div>
               <div className="modal-body">
@@ -412,17 +454,18 @@ export const IncidentsView: React.FC = () => {
                   onChange={(e) => setResolutionNotes(e.target.value)}
                 ></textarea>
               </div>
-              <div className="modal-footer">
+              <div className="modal-footer border-top">
                 <button type="button" className="btn btn-secondary btn-sm" onClick={() => setAttendModalOpen(false)}>
                   Cancelar
                 </button>
                 <button
                   type="button"
-                  className="btn btn-warning btn-sm"
+                  className="btn btn-warning btn-sm d-flex align-items-center gap-1.5"
                   disabled={!resolutionNotes.trim()}
                   onClick={handleAttend}
                 >
-                  Registrar Atención
+                  <i className="bi bi-check-lg"></i>
+                  <span>Registrar Atención</span>
                 </button>
               </div>
             </div>
@@ -434,10 +477,13 @@ export const IncidentsView: React.FC = () => {
       {createModalOpen && (
         <div className="modal show d-block" tabIndex={-1} style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}>
           <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content">
+            <div className="modal-content shadow-lg border-0">
               <form onSubmit={handleCreateIncident}>
-                <div className="modal-header">
-                  <h5 className="modal-title fs-6 fw-bold">Reportar Nueva Incidencia</h5>
+                <div className="modal-header border-bottom">
+                  <h5 className="modal-title fs-6 fw-bold d-flex align-items-center gap-2 text-primary">
+                    <i className="bi bi-megaphone-fill"></i>
+                    <span>Reportar Nueva Incidencia</span>
+                  </h5>
                   <button type="button" className="btn-close" onClick={() => setCreateModalOpen(false)}></button>
                 </div>
                 <div className="modal-body">
@@ -488,12 +534,13 @@ export const IncidentsView: React.FC = () => {
                     ></textarea>
                   </div>
                 </div>
-                <div className="modal-footer">
+                <div className="modal-footer border-top">
                   <button type="button" className="btn btn-secondary btn-sm" onClick={() => setCreateModalOpen(false)}>
                     Cancelar
                   </button>
-                  <button type="submit" className="btn btn-primary btn-sm">
-                    Enviar Reporte
+                  <button type="submit" className="btn btn-primary btn-sm d-flex align-items-center gap-1.5">
+                    <i className="bi bi-send-fill"></i>
+                    <span>Enviar Reporte</span>
                   </button>
                 </div>
               </form>

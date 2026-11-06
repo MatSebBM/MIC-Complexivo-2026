@@ -74,41 +74,47 @@ export const OccupanciesView: React.FC = () => {
   const getEstadoBadgeClass = (estado: string) => {
     switch (estado) {
       case 'PROPIETARIO':
-        return 'bg-success';
+        return 'bg-success-subtle text-success border border-success-subtle';
       case 'ARRENDATARIO':
-        return 'bg-primary';
+        return 'bg-primary-subtle text-primary border border-primary-subtle';
       case 'DESOCUPADO':
-        return 'bg-warning text-dark';
+        return 'bg-warning-subtle text-warning-emphasis border border-warning-subtle';
       case 'EN_CONSTRUCCION':
-        return 'bg-info text-dark';
+        return 'bg-info-subtle text-info-emphasis border border-info-subtle';
       default:
-        return 'bg-secondary';
+        return 'bg-secondary-subtle text-secondary border';
     }
   };
 
   return (
     <div className="container-fluid p-0">
       {/* Encabezado */}
-      <div className="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center mb-4 gap-3">
+      <div className="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center mb-4 gap-3 bg-white p-3 rounded-3 border shadow-xs">
         <div>
-          <h4 className="fw-bold text-dark mb-1">Control de Ocupación e Inquilinos</h4>
-          <p className="text-muted small mb-0">
-            Registro de estados de vivienda y contratos de arrendamiento vigentes
+          <div className="d-flex align-items-center gap-2 mb-1">
+            <span className="badge bg-primary-subtle text-primary border border-primary-subtle p-1.5 rounded-2">
+              <i className="bi bi-person-lines-fill fs-5"></i>
+            </span>
+            <h4 className="fw-bold text-dark mb-0">Control de Ocupación e Inquilinos</h4>
+          </div>
+          <p className="text-secondary small mb-0">
+            Registro de estados de vivienda, habitantes autorizados y contratos de arrendamiento vigentes
           </p>
         </div>
         {canWrite && (
           <button
             type="button"
             onClick={() => setShowModal(true)}
-            className="btn btn-primary btn-sm"
+            className="btn btn-primary btn-sm d-flex align-items-center gap-1.5 fw-medium"
           >
-            Registrar Ocupación / Contrato
+            <i className="bi bi-plus-circle"></i>
+            <span>Registrar Ocupación / Contrato</span>
           </button>
         )}
       </div>
 
       {/* Tabla de Ocupación */}
-      <div className="card shadow-sm border-0">
+      <div className="card shadow-xs border-0 rounded-3">
         <div className="card-body p-0">
           {isLoading ? (
             <div className="text-center py-5">
@@ -118,19 +124,20 @@ export const OccupanciesView: React.FC = () => {
             </div>
           ) : occupancies.length === 0 ? (
             <div className="text-center py-5 text-muted">
+              <i className="bi bi-people fs-2 text-muted d-block mb-1"></i>
               <p className="mb-0">No hay registros de ocupación vigentes</p>
             </div>
           ) : (
             <div className="table-responsive">
-              <table className="table table-hover table-striped mb-0 align-middle">
+              <table className="table table-hover mb-0 align-middle">
                 <thead className="table-light small text-uppercase fw-semibold text-secondary">
                   <tr>
-                    <th className="py-3 px-4">Vivienda / Unidad</th>
-                    <th className="py-3 px-4">Estado</th>
-                    <th className="py-3 px-4">Habitante / Inquilino</th>
-                    <th className="py-3 px-4">Contacto</th>
-                    <th className="py-3 px-4">Vigencia Contrato</th>
-                    <th className="py-3 px-4">Valores (Renta / Garantía)</th>
+                    <th className="py-3 px-4"><i className="bi bi-house me-1"></i> Vivienda / Unidad</th>
+                    <th className="py-3 px-4"><i className="bi bi-flag me-1"></i> Estado</th>
+                    <th className="py-3 px-4"><i className="bi bi-person me-1"></i> Habitante / Inquilino</th>
+                    <th className="py-3 px-4"><i className="bi bi-telephone me-1"></i> Contacto</th>
+                    <th className="py-3 px-4"><i className="bi bi-calendar3 me-1"></i> Vigencia Contrato</th>
+                    <th className="py-3 px-4"><i className="bi bi-cash me-1"></i> Valores (Renta / Garantía)</th>
                   </tr>
                 </thead>
                 <tbody className="small">
@@ -151,36 +158,42 @@ export const OccupanciesView: React.FC = () => {
                             </div>
                           </div>
                         ) : (
-                          <span className="text-muted fst-italic">Habitado por Propietario</span>
-                        )}
-                      </td>
-                      <td className="py-3 px-4 text-muted">
-                        {occ.inquilino_telefono || occ.inquilino_email ? (
-                          <>
-                            <div>{occ.inquilino_telefono}</div>
-                            <div className="small text-muted">{occ.inquilino_email}</div>
-                          </>
-                        ) : (
-                          <span>-</span>
-                        )}
-                      </td>
-                      <td className="py-3 px-4 font-monospace text-muted">
-                        {occ.contrato_inicio ? (
-                          <span>
-                            {occ.contrato_inicio} al {occ.contrato_fin || 'Indefinido'}
-                          </span>
-                        ) : (
-                          <span className="fst-italic">No aplica</span>
+                          <span className="text-muted fst-italic">Propietario Residente</span>
                         )}
                       </td>
                       <td className="py-3 px-4">
-                        {occ.monto_alquiler ? (
-                          <span>
-                            <strong className="text-dark">${occ.monto_alquiler}/mes</strong>{' '}
-                            <span className="text-muted small">(Garantía: ${occ.monto_garantia})</span>
-                          </span>
+                        {occ.inquilino_telefono || occ.inquilino_email ? (
+                          <div className="text-secondary">
+                            {occ.inquilino_telefono && (
+                              <div><i className="bi bi-telephone me-1"></i> {occ.inquilino_telefono}</div>
+                            )}
+                            {occ.inquilino_email && (
+                              <div><i className="bi bi-envelope me-1"></i> {occ.inquilino_email}</div>
+                            )}
+                          </div>
                         ) : (
-                          <span className="text-muted">-</span>
+                          <span className="text-muted">N/A</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4">
+                        {occ.contrato_inicio ? (
+                          <div>
+                            <span className="fw-semibold text-dark">{occ.contrato_inicio}</span>
+                            <span className="text-muted"> al </span>
+                            <span className="fw-semibold text-dark">{occ.contrato_fin || 'Indefinido'}</span>
+                          </div>
+                        ) : (
+                          <span className="text-muted">Sin contrato formal</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4">
+                        {occ.estado_vivienda === 'ARRENDATARIO' ? (
+                          <div>
+                            <div className="fw-bold text-primary">${occ.monto_alquiler} / mes</div>
+                            <div className="text-muted small">Garantía: ${occ.monto_garantia}</div>
+                          </div>
+                        ) : (
+                          <span className="text-muted">N/A</span>
                         )}
                       </td>
                     </tr>
@@ -192,94 +205,120 @@ export const OccupanciesView: React.FC = () => {
         </div>
       </div>
 
-      {/* Modal Registrar Ocupación (Bootstrap) */}
+      {/* Modal Registrar Ocupación */}
       {showModal && (
-        <div
-          className="modal d-block"
-          tabIndex={-1}
-          style={{ backgroundColor: 'rgba(0, 0, 0, 0.5)' }}
-        >
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content shadow border-0">
-              <div className="modal-header">
-                <h5 className="modal-title fw-bold">Registrar Ocupación / Contrato</h5>
-                <button
-                  type="button"
-                  className="btn-close"
-                  onClick={() => setShowModal(false)}
-                />
-              </div>
-
+        <div className="modal show d-block" tabIndex={-1} style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}>
+          <div className="modal-dialog modal-dialog-centered modal-lg">
+            <div className="modal-content shadow-lg border-0">
               <form onSubmit={handleCreate}>
+                <div className="modal-header border-bottom">
+                  <h5 className="modal-title fs-6 fw-bold d-flex align-items-center gap-2 text-primary">
+                    <i className="bi bi-person-plus-fill"></i>
+                    <span>Registrar Estado de Ocupación / Contrato</span>
+                  </h5>
+                  <button type="button" className="btn-close" onClick={() => setShowModal(false)}></button>
+                </div>
                 <div className="modal-body">
-                  <div className="mb-3">
-                    <label className="form-label small fw-semibold">Vivienda / Unidad</label>
-                    <select
-                      required
-                      value={formData.unit_id}
-                      onChange={(e) => setFormData({ ...formData, unit_id: e.target.value })}
-                      className="form-select"
-                    >
-                      {units.map((u) => (
-                        <option key={u.id} value={u.id}>
-                          {u.numero_unidad} - Catastro: {u.codigo_catastral}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                  <div className="row g-3">
+                    <div className="col-12 col-md-6">
+                      <label className="form-label small fw-semibold">Vivienda / Unidad</label>
+                      <select
+                        value={formData.unit_id}
+                        onChange={(e) => setFormData({ ...formData, unit_id: e.target.value })}
+                        className="form-select form-select-sm"
+                        required
+                      >
+                        {units.map((u) => (
+                          <option key={u.id} value={u.id}>
+                            {u.numero_unidad} - {u.codigo_catastral}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
 
-                  <div className="mb-3">
-                    <label className="form-label small fw-semibold">Estado de la Vivienda</label>
-                    <select
-                      value={formData.estado_vivienda}
-                      onChange={(e) => setFormData({ ...formData, estado_vivienda: e.target.value })}
-                      className="form-select"
-                    >
-                      <option value="PROPIETARIO">Habitado por Propietario</option>
-                      <option value="ARRENDATARIO">Arrendado a Inquilino</option>
-                      <option value="DESOCUPADO">Desocupado / Disponible</option>
-                      <option value="EN_CONSTRUCCION">En Construcción / Obras</option>
-                    </select>
-                  </div>
+                    <div className="col-12 col-md-6">
+                      <label className="form-label small fw-semibold">Estado de Ocupación</label>
+                      <select
+                        value={formData.estado_vivienda}
+                        onChange={(e) => setFormData({ ...formData, estado_vivienda: e.target.value })}
+                        className="form-select form-select-sm"
+                      >
+                        <option value="PROPIETARIO">Habitada por Propietario</option>
+                        <option value="ARRENDATARIO">Arrendada / En Inquilinato</option>
+                        <option value="DESOCUPADO">Desocupada / En Venta</option>
+                        <option value="EN_CONSTRUCCION">En Construcción / Remodelación</option>
+                      </select>
+                    </div>
 
-                  {formData.estado_vivienda === 'ARRENDATARIO' && (
-                    <div className="p-3 bg-light rounded border mb-3">
-                      <h6 className="fw-bold small text-secondary mb-2">Datos del Inquilino</h6>
-                      <div className="mb-2">
-                        <input
-                          type="text"
-                          required
-                          placeholder="Nombre Completo del Inquilino"
-                          value={formData.inquilino_nombre}
-                          onChange={(e) => setFormData({ ...formData, inquilino_nombre: e.target.value })}
-                          className="form-control form-control-sm"
-                        />
-                      </div>
-                      <div className="row g-2 mb-2">
-                        <div className="col-6">
+                    {formData.estado_vivienda === 'ARRENDATARIO' && (
+                      <>
+                        <div className="col-12 col-md-6">
+                          <label className="form-label small fw-semibold">Nombre Completo del Inquilino</label>
                           <input
                             type="text"
-                            placeholder="Cédula / Identificación"
-                            value={formData.inquilino_identificacion}
-                            onChange={(e) =>
-                              setFormData({ ...formData, inquilino_identificacion: e.target.value })
-                            }
+                            value={formData.inquilino_nombre}
+                            onChange={(e) => setFormData({ ...formData, inquilino_nombre: e.target.value })}
                             className="form-control form-control-sm"
+                            placeholder="Ej. Luis Alberto Castro Molina"
+                            required
                           />
                         </div>
-                        <div className="col-6">
+
+                        <div className="col-12 col-md-6">
+                          <label className="form-label small fw-semibold">Cédula / Identificación</label>
                           <input
                             type="text"
-                            placeholder="Teléfono"
+                            value={formData.inquilino_identificacion}
+                            onChange={(e) => setFormData({ ...formData, inquilino_identificacion: e.target.value })}
+                            className="form-control form-control-sm"
+                            placeholder="10 dígitos"
+                          />
+                        </div>
+
+                        <div className="col-12 col-md-6">
+                          <label className="form-label small fw-semibold">Teléfono de Contacto</label>
+                          <input
+                            type="text"
                             value={formData.inquilino_telefono}
                             onChange={(e) => setFormData({ ...formData, inquilino_telefono: e.target.value })}
                             className="form-control form-control-sm"
+                            placeholder="099..."
                           />
                         </div>
-                      </div>
-                      <div className="row g-2">
-                        <div className="col-6">
-                          <label className="form-label text-muted small mb-0">Renta Mensual ($)</label>
+
+                        <div className="col-12 col-md-6">
+                          <label className="form-label small fw-semibold">Correo Electrónico</label>
+                          <input
+                            type="email"
+                            value={formData.inquilino_email}
+                            onChange={(e) => setFormData({ ...formData, inquilino_email: e.target.value })}
+                            className="form-control form-control-sm"
+                            placeholder="inquilino@example.com"
+                          />
+                        </div>
+
+                        <div className="col-12 col-md-6">
+                          <label className="form-label small fw-semibold">Inicio Contrato</label>
+                          <input
+                            type="date"
+                            value={formData.contrato_inicio}
+                            onChange={(e) => setFormData({ ...formData, contrato_inicio: e.target.value })}
+                            className="form-control form-control-sm"
+                          />
+                        </div>
+
+                        <div className="col-12 col-md-6">
+                          <label className="form-label small fw-semibold">Fin Contrato</label>
+                          <input
+                            type="date"
+                            value={formData.contrato_fin}
+                            onChange={(e) => setFormData({ ...formData, contrato_fin: e.target.value })}
+                            className="form-control form-control-sm"
+                          />
+                        </div>
+
+                        <div className="col-12 col-md-6">
+                          <label className="form-label small fw-semibold">Monto Alquiler Mensual ($ USD)</label>
                           <input
                             type="number"
                             value={formData.monto_alquiler}
@@ -287,8 +326,9 @@ export const OccupanciesView: React.FC = () => {
                             className="form-control form-control-sm"
                           />
                         </div>
-                        <div className="col-6">
-                          <label className="form-label text-muted small mb-0">Garantía ($)</label>
+
+                        <div className="col-12 col-md-6">
+                          <label className="form-label small fw-semibold">Monto Garantía en Custodia ($ USD)</label>
                           <input
                             type="number"
                             value={formData.monto_garantia}
@@ -296,21 +336,17 @@ export const OccupanciesView: React.FC = () => {
                             className="form-control form-control-sm"
                           />
                         </div>
-                      </div>
-                    </div>
-                  )}
+                      </>
+                    )}
+                  </div>
                 </div>
-
-                <div className="modal-footer">
-                  <button
-                    type="button"
-                    className="btn btn-outline-secondary btn-sm"
-                    onClick={() => setShowModal(false)}
-                  >
+                <div className="modal-footer border-top">
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowModal(false)}>
                     Cancelar
                   </button>
-                  <button type="submit" className="btn btn-primary btn-sm">
-                    Guardar Registro
+                  <button type="submit" className="btn btn-primary btn-sm d-flex align-items-center gap-1.5">
+                    <i className="bi bi-check-lg"></i>
+                    <span>Guardar Registro</span>
                   </button>
                 </div>
               </form>

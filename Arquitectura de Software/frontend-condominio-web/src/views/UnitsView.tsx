@@ -54,63 +54,90 @@ export const UnitsView: React.FC = () => {
   return (
     <div className="container-fluid p-0">
       {/* Encabezado */}
-      <div className="mb-4">
-        <h4 className="fw-bold text-dark mb-1">Catálogo de Viviendas e Inmuebles</h4>
-        <p className="text-muted small mb-0">
-          Unidades habitacionales del conjunto, coeficientes de alícuotas, parqueaderos y bodegas
-        </p>
+      <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3 bg-white p-3 rounded-3 border shadow-xs">
+        <div>
+          <div className="d-flex align-items-center gap-2 mb-1">
+            <span className="badge bg-primary-subtle text-primary border border-primary-subtle p-1.5 rounded-2">
+              <i className="bi bi-houses-fill fs-5"></i>
+            </span>
+            <h4 className="fw-bold text-dark mb-0">Catálogo de Viviendas e Inmuebles</h4>
+          </div>
+          <p className="text-secondary small mb-0">
+            Unidades habitacionales del conjunto, coeficientes de alícuotas, parqueaderos y bodegas tituladas
+          </p>
+        </div>
       </div>
 
-      {/* Tarjetas de Resumen KPI */}
+      {/* Tarjetas de Resumen KPI con Iconos Bootstrap */}
       <div className="row g-3 mb-4">
         <div className="col-12 col-md-4">
-          <div className="card shadow-sm border-0 h-100">
-            <div className="card-body">
-              <span className="text-muted small fw-bold text-uppercase d-block mb-1">
-                Total Viviendas
-              </span>
-              <h3 className="fw-bold text-dark mb-0">{units.length} Unidades</h3>
+          <div className="card shadow-xs border-0 border-start border-primary border-4 h-100 rounded-3">
+            <div className="card-body p-3 d-flex align-items-center justify-content-between">
+              <div>
+                <span className="text-secondary small fw-bold text-uppercase d-block mb-1">
+                  Total Viviendas
+                </span>
+                <h3 className="fw-bold text-dark mb-0">{units.length} Unidades</h3>
+              </div>
+              <div className="bg-primary-subtle text-primary p-2.5 rounded-3 d-flex align-items-center justify-content-center">
+                <i className="bi bi-houses fs-3"></i>
+              </div>
             </div>
           </div>
         </div>
 
         <div className="col-12 col-md-4">
-          <div className="card shadow-sm border-0 h-100">
-            <div className="card-body">
-              <span className="text-muted small fw-bold text-uppercase d-block mb-1">
-                Sectores / Torres
-              </span>
-              <h3 className="fw-bold text-dark mb-0">{blocks.length} Bloques</h3>
+          <div className="card shadow-xs border-0 border-start border-info border-4 h-100 rounded-3">
+            <div className="card-body p-3 d-flex align-items-center justify-content-between">
+              <div>
+                <span className="text-secondary small fw-bold text-uppercase d-block mb-1">
+                  Sectores / Torres
+                </span>
+                <h3 className="fw-bold text-dark mb-0">{blocks.length} Bloques</h3>
+              </div>
+              <div className="bg-info-subtle text-info p-2.5 rounded-3 d-flex align-items-center justify-content-center">
+                <i className="bi bi-diagram-3 fs-3"></i>
+              </div>
             </div>
           </div>
         </div>
 
         <div className="col-12 col-md-4">
-          <div className="card shadow-sm border-0 h-100">
-            <div className="card-body">
-              <span className="text-muted small fw-bold text-uppercase d-block mb-1">
-                Suma de Alícuotas
-              </span>
-              <h3 className="fw-bold text-primary mb-0">
-                {(units.reduce((acc, u) => acc + Number(u.alicuota_coeficiente || 0), 0) * 100).toFixed(1)}%
-              </h3>
+          <div className="card shadow-xs border-0 border-start border-success border-4 h-100 rounded-3">
+            <div className="card-body p-3 d-flex align-items-center justify-content-between">
+              <div>
+                <span className="text-secondary small fw-bold text-uppercase d-block mb-1">
+                  Suma de Alícuotas
+                </span>
+                <h3 className="fw-bold text-success mb-0">
+                  {(units.reduce((acc, u) => acc + Number(u.alicuota_coeficiente || 0), 0) * 100).toFixed(1)}%
+                </h3>
+              </div>
+              <div className="bg-success-subtle text-success p-2.5 rounded-3 d-flex align-items-center justify-content-center">
+                <i className="bi bi-pie-chart fs-3"></i>
+              </div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Barra de Búsqueda y Filtros */}
-      <div className="card shadow-sm border-0 mb-4">
+      {/* Barra de Búsqueda y Filtros con Input Group */}
+      <div className="card shadow-xs border-0 mb-4 rounded-3">
         <div className="card-body p-3">
           <div className="row g-2">
             <div className="col-12 col-md-8">
-              <input
-                type="text"
-                value={searchCatastro}
-                onChange={(e) => setSearchCatastro(e.target.value)}
-                placeholder="Buscar por número de vivienda, departamento o catastro..."
-                className="form-control"
-              />
+              <div className="input-group">
+                <span className="input-group-text bg-light text-secondary">
+                  <i className="bi bi-search"></i>
+                </span>
+                <input
+                  type="text"
+                  value={searchCatastro}
+                  onChange={(e) => setSearchCatastro(e.target.value)}
+                  placeholder="Buscar por número de vivienda, departamento o clave catastral..."
+                  className="form-control"
+                />
+              </div>
             </div>
             <div className="col-12 col-md-4">
               <select
@@ -131,7 +158,7 @@ export const UnitsView: React.FC = () => {
       </div>
 
       {/* Tabla de Viviendas */}
-      <div className="card shadow-sm border-0">
+      <div className="card shadow-xs border-0 rounded-3">
         <div className="card-body p-0">
           {isLoading ? (
             <div className="text-center py-5">
@@ -141,20 +168,21 @@ export const UnitsView: React.FC = () => {
             </div>
           ) : filteredUnits.length === 0 ? (
             <div className="text-center py-5 text-muted">
+              <i className="bi bi-search fs-2 d-block mb-1 text-muted"></i>
               <p className="mb-0">No se encontraron viviendas registradas con ese criterio</p>
             </div>
           ) : (
             <div className="table-responsive">
-              <table className="table table-hover table-striped mb-0 align-middle">
+              <table className="table table-hover mb-0 align-middle">
                 <thead className="table-light small text-uppercase fw-semibold text-secondary">
                   <tr>
-                    <th className="py-3 px-4">Vivienda / Unidad</th>
-                    <th className="py-3 px-4">Sector / Torre</th>
-                    <th className="py-3 px-4">Tipo</th>
+                    <th className="py-3 px-4"><i className="bi bi-house me-1"></i> Vivienda</th>
+                    <th className="py-3 px-4"><i className="bi bi-geo me-1"></i> Sector / Torre</th>
+                    <th className="py-3 px-4"><i className="bi bi-tag me-1"></i> Tipo</th>
                     <th className="py-3 px-4">Área (m²)</th>
                     <th className="py-3 px-4">Alícuota</th>
                     <th className="py-3 px-4">Parqueaderos / Bodegas</th>
-                    <th className="py-3 px-4">Código Catastral</th>
+                    <th className="py-3 px-4"><i className="bi bi-qr-code me-1"></i> Clave Catastral</th>
                   </tr>
                 </thead>
                 <tbody className="small">
@@ -165,7 +193,7 @@ export const UnitsView: React.FC = () => {
                         {unit.block?.codigo ? `${unit.block.codigo} (${unit.block.nombre})` : 'Sector Principal'}
                       </td>
                       <td className="py-3 px-4">
-                        <span className="badge bg-secondary">
+                        <span className="badge bg-secondary-subtle text-secondary border">
                           {formatTipo(unit.tipo_lote)}
                         </span>
                       </td>

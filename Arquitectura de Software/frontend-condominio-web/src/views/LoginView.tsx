@@ -80,23 +80,28 @@ export const LoginView: React.FC = () => {
       <div className="container">
         <div className="row justify-content-center">
           <div className="col-12 col-sm-10 col-md-8 col-lg-5 col-xl-4">
-            <div className="card shadow-sm border">
+            <div className="card shadow-lg border-0 rounded-4 overflow-hidden">
               <div className="card-body p-4 p-md-5">
-                {/* Encabezado */}
+                {/* Encabezado con Icono Bootstrap */}
                 <div className="text-center mb-4">
+                  <div className="bg-primary bg-opacity-10 text-primary p-3 rounded-circle d-inline-flex mb-3 shadow-xs">
+                    <i className="bi bi-buildings-fill fs-1 text-primary"></i>
+                  </div>
                   <h4 className="fw-bold text-dark mb-1">Gestión Condominal</h4>
-                  <p className="text-muted small mb-0">Sistema de Administración de Conjuntos</p>
+                  <p className="text-secondary small mb-0">Sistema de Administración de Conjuntos</p>
                 </div>
 
                 {isExpired && (
-                  <div className="alert alert-warning py-2 small mb-3" role="alert">
-                    Tu sesión expiró. Por favor ingresa nuevamente.
+                  <div className="alert alert-warning py-2.5 px-3 small mb-3 d-flex align-items-center gap-2 border-0 shadow-xs" role="alert">
+                    <i className="bi bi-exclamation-triangle-fill text-warning fs-5"></i>
+                    <span>Tu sesión expiró. Por favor ingresa nuevamente.</span>
                   </div>
                 )}
 
                 {errorMsg && (
-                  <div className="alert alert-danger py-2 small mb-3" role="alert">
-                    {errorMsg}
+                  <div className="alert alert-danger py-2.5 px-3 small mb-3 d-flex align-items-center gap-2 border-0 shadow-xs" role="alert">
+                    <i className="bi bi-shield-x text-danger fs-5"></i>
+                    <span>{errorMsg}</span>
                   </div>
                 )}
 
@@ -115,97 +120,130 @@ export const LoginView: React.FC = () => {
 
                 <div className="position-relative text-center my-4">
                   <hr className="text-muted opacity-25" />
-                  <span className="position-absolute top-50 start-50 translate-middle bg-white px-3 text-muted small">
+                  <span className="position-absolute top-50 start-50 translate-middle bg-white px-3 text-muted small fw-medium">
                     o con credenciales
                   </span>
                 </div>
 
-                {/* Formulario Estándar Bootstrap */}
+                {/* Formulario Estándar Bootstrap con Input Groups e Iconos */}
                 <form onSubmit={handleSubmit}>
                   <div className="mb-3">
                     <label className="form-label small fw-semibold text-secondary mb-1">
                       Usuario o Correo
                     </label>
-                    <input
-                      type="text"
-                      required
-                      value={identifier}
-                      onChange={(e) => setIdentifier(e.target.value)}
-                      placeholder="Ej. jperez o jperez@example.com"
-                      className="form-control"
-                      autoComplete="username"
-                    />
+                    <div className="input-group">
+                      <span className="input-group-text bg-light border-end-0 text-secondary">
+                        <i className="bi bi-person"></i>
+                      </span>
+                      <input
+                        type="text"
+                        required
+                        value={identifier}
+                        onChange={(e) => setIdentifier(e.target.value)}
+                        placeholder="Ej. jperez o mirandacreamer@gmail.com"
+                        className="form-control border-start-0"
+                        autoComplete="username"
+                      />
+                    </div>
                   </div>
 
                   <div className="mb-4">
                     <label className="form-label small fw-semibold text-secondary mb-1">
                       Contraseña
                     </label>
-                    <input
-                      type="password"
-                      required
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="••••••••••••"
-                      className="form-control"
-                      autoComplete="current-password"
-                    />
+                    <div className="input-group">
+                      <span className="input-group-text bg-light border-end-0 text-secondary">
+                        <i className="bi bi-lock"></i>
+                      </span>
+                      <input
+                        type="password"
+                        required
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="••••••••••••"
+                        className="form-control border-start-0"
+                        autoComplete="current-password"
+                      />
+                    </div>
                   </div>
 
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="btn btn-primary w-100 py-2 fw-semibold"
+                    className="btn btn-primary w-100 py-2.5 fw-semibold d-flex align-items-center justify-content-center gap-2 shadow-sm"
                   >
-                    {isSubmitting ? 'Iniciando sesión...' : 'Iniciar Sesión'}
+                    {isSubmitting ? (
+                      <>
+                        <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                        <span>Verificando...</span>
+                      </>
+                    ) : (
+                      <>
+                        <i className="bi bi-box-arrow-in-right fs-5"></i>
+                        <span>Iniciar Sesión</span>
+                      </>
+                    )}
                   </button>
                 </form>
               </div>
 
-              {/* Roles de Prueba Rápidos para Evaluación */}
-              <div className="card-footer bg-light p-3 border-top">
-                <p className="text-center text-muted small fw-bold text-uppercase mb-2">
-                  Accesos por Rol
+              {/* Roles de Prueba con Iconos Bootstrap (Sin Emojis) */}
+              <div className="card-footer bg-light p-3.5 border-top">
+                <p className="text-center text-secondary small fw-bold text-uppercase mb-2.5 d-flex align-items-center justify-content-center gap-1.5" style={{ fontSize: '0.72rem' }}>
+                  <i className="bi bi-person-badge"></i>
+                  <span>Acceso Rápido por Perfil</span>
                 </p>
                 <div className="row g-2">
                   <div className="col-6">
                     <button
                       type="button"
                       onClick={() => handleQuickFill('jperez', 'ClaveSegura2026!')}
-                      className="btn btn-outline-dark btn-sm w-100 text-start"
+                      className="btn btn-outline-dark btn-sm w-100 text-start p-2 rounded-2"
                     >
-                      <div className="fw-bold">Administrador</div>
-                      <small className="text-muted d-block">jperez</small>
+                      <div className="fw-bold small d-flex align-items-center gap-1">
+                        <i className="bi bi-shield-lock-fill text-dark"></i>
+                        <span>Administrador</span>
+                      </div>
+                      <small className="text-muted d-block" style={{ fontSize: '0.72rem' }}>jperez</small>
                     </button>
                   </div>
                   <div className="col-6">
                     <button
                       type="button"
                       onClick={() => handleQuickFill('amendoza', 'ClaveSegura2026!')}
-                      className="btn btn-outline-primary btn-sm w-100 text-start"
+                      className="btn btn-outline-primary btn-sm w-100 text-start p-2 rounded-2"
                     >
-                      <div className="fw-bold">Operador</div>
-                      <small className="text-muted d-block">amendoza (Garita)</small>
+                      <div className="fw-bold small d-flex align-items-center gap-1">
+                        <i className="bi bi-headset text-primary"></i>
+                        <span>Operador</span>
+                      </div>
+                      <small className="text-muted d-block" style={{ fontSize: '0.72rem' }}>amendoza</small>
                     </button>
                   </div>
                   <div className="col-6">
                     <button
                       type="button"
                       onClick={() => handleQuickFill('mgomez', 'ClaveSegura2026!')}
-                      className="btn btn-outline-success btn-sm w-100 text-start"
+                      className="btn btn-outline-success btn-sm w-100 text-start p-2 rounded-2"
                     >
-                      <div className="fw-bold">Dueño de Casa</div>
-                      <small className="text-muted d-block">mgomez (Propietario)</small>
+                      <div className="fw-bold small d-flex align-items-center gap-1">
+                        <i className="bi bi-house-check-fill text-success"></i>
+                        <span>Dueño Casa</span>
+                      </div>
+                      <small className="text-muted d-block" style={{ fontSize: '0.72rem' }}>mgomez</small>
                     </button>
                   </div>
                   <div className="col-6">
                     <button
                       type="button"
                       onClick={() => handleQuickFill('lcastro', 'ClaveSegura2026!')}
-                      className="btn btn-outline-secondary btn-sm w-100 text-start"
+                      className="btn btn-outline-secondary btn-sm w-100 text-start p-2 rounded-2"
                     >
-                      <div className="fw-bold">Arrendatario</div>
-                      <small className="text-muted d-block">lcastro (Inquilino)</small>
+                      <div className="fw-bold small d-flex align-items-center gap-1">
+                        <i className="bi bi-key-fill text-secondary"></i>
+                        <span>Arrendatario</span>
+                      </div>
+                      <small className="text-muted d-block" style={{ fontSize: '0.72rem' }}>lcastro</small>
                     </button>
                   </div>
                 </div>

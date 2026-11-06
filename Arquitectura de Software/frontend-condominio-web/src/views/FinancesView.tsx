@@ -55,7 +55,7 @@ interface Expense {
 
 export const FinancesView: React.FC = () => {
   const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState<'obligations' | 'validations' | 'expenses'>('validations');
+  const [activeTab, setActiveTab] = useState<'validations' | 'obligations' | 'expenses'>('validations');
   const [summary, setSummary] = useState<FinancialSummary | null>(null);
   const [alicuotas, setAlicuotas] = useState<Alicuota[]>([]);
   const [payments, setPayments] = useState<PaymentProof[]>([]);
@@ -191,100 +191,133 @@ export const FinancesView: React.FC = () => {
 
   return (
     <div className="container-fluid p-0">
-      {/* Encabezado */}
-      <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-2 border-bottom pb-3">
+      {/* Encabezado con Iconos de Bootstrap */}
+      <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3 bg-white p-3 rounded-3 border shadow-xs">
         <div>
-          <h2 className="h4 fw-bold mb-1 text-dark">Gestión Financiera & Alícuotas</h2>
+          <div className="d-flex align-items-center gap-2 mb-1">
+            <span className="badge bg-primary-subtle text-primary border border-primary-subtle p-1.5 rounded-2">
+              <i className="bi bi-wallet2 fs-5"></i>
+            </span>
+            <h2 className="h4 fw-bold mb-0 text-dark">Gestión Financiera & Alícuotas</h2>
+          </div>
           <p className="text-secondary small mb-0">
-            Control de cobros de expensas, mora del 20%, validación bancaria y egresos
+            Control de cobros de expensas, mora estatutaria del 20%, validación bancaria y egresos
           </p>
         </div>
-        <div className="d-flex gap-2">
+        <div className="d-flex flex-wrap gap-2">
           <button
             onClick={handleApplyLateFees}
-            className="btn btn-outline-warning btn-sm fw-medium"
+            className="btn btn-outline-warning btn-sm fw-medium d-flex align-items-center gap-1.5"
             type="button"
           >
-            Aplicar Mora 20% Estatutaria
+            <i className="bi bi-percent"></i>
+            <span>Aplicar Mora 20%</span>
           </button>
           <button
             onClick={() => setCreateAliModalOpen(true)}
-            className="btn btn-primary btn-sm fw-medium"
+            className="btn btn-primary btn-sm fw-medium d-flex align-items-center gap-1.5"
             type="button"
           >
-            + Nueva Alícuota
+            <i className="bi bi-plus-circle"></i>
+            <span>Nueva Alícuota</span>
           </button>
           <button
             onClick={() => setCreateExpenseModalOpen(true)}
-            className="btn btn-outline-danger btn-sm fw-medium"
+            className="btn btn-outline-danger btn-sm fw-medium d-flex align-items-center gap-1.5"
             type="button"
           >
-            + Registrar Gasto
+            <i className="bi bi-receipt"></i>
+            <span>Registrar Gasto</span>
           </button>
         </div>
       </div>
 
       {/* Alertas */}
       {actionSuccess && (
-        <div className="alert alert-success alert-dismissible fade show small py-2 mb-3" role="alert">
-          {actionSuccess}
+        <div className="alert alert-success alert-dismissible fade show small py-2.5 px-3 mb-3 d-flex align-items-center gap-2 border-0 shadow-xs" role="alert">
+          <i className="bi bi-check-circle-fill text-success fs-5"></i>
+          <span className="flex-grow-1">{actionSuccess}</span>
           <button type="button" className="btn-close py-2" onClick={() => setActionSuccess(null)}></button>
         </div>
       )}
       {actionError && (
-        <div className="alert alert-danger alert-dismissible fade show small py-2 mb-3" role="alert">
-          {actionError}
+        <div className="alert alert-danger alert-dismissible fade show small py-2.5 px-3 mb-3 d-flex align-items-center gap-2 border-0 shadow-xs" role="alert">
+          <i className="bi bi-exclamation-triangle-fill text-danger fs-5"></i>
+          <span className="flex-grow-1">{actionError}</span>
           <button type="button" className="btn-close py-2" onClick={() => setActionError(null)}></button>
         </div>
       )}
 
-      {/* Tarjetas KPI Financieras */}
+      {/* Tarjetas KPI con Iconos Bootstrap */}
       {summary && (
         <div className="row g-3 mb-4">
           <div className="col-12 col-sm-6 col-xl-3">
-            <div className="card shadow-sm border-0 border-start border-success border-4 h-100">
-              <div className="card-body py-3">
-                <span className="text-secondary small text-uppercase fw-semibold d-block">Recaudación Cobrada</span>
-                <span className="fs-4 fw-bold text-success">${summary.totalCollected.toFixed(2)}</span>
+            <div className="card shadow-xs border-0 border-start border-success border-4 h-100">
+              <div className="card-body p-3 d-flex align-items-center justify-content-between">
+                <div>
+                  <span className="text-secondary small text-uppercase fw-semibold d-block">Recaudación Cobrada</span>
+                  <span className="fs-4 fw-bold text-success">${summary.totalCollected.toFixed(2)}</span>
+                </div>
+                <div className="bg-success-subtle text-success p-2.5 rounded-3 d-flex align-items-center justify-content-center">
+                  <i className="bi bi-cash-stack fs-3"></i>
+                </div>
               </div>
             </div>
           </div>
           <div className="col-12 col-sm-6 col-xl-3">
-            <div className="card shadow-sm border-0 border-start border-danger border-4 h-100">
-              <div className="card-body py-3">
-                <span className="text-secondary small text-uppercase fw-semibold d-block">Cartera Vencida (Mora)</span>
-                <span className="fs-4 fw-bold text-danger">${summary.totalOverdue.toFixed(2)}</span>
+            <div className="card shadow-xs border-0 border-start border-danger border-4 h-100">
+              <div className="card-body p-3 d-flex align-items-center justify-content-between">
+                <div>
+                  <span className="text-secondary small text-uppercase fw-semibold d-block">Cartera Vencida (Mora)</span>
+                  <span className="fs-4 fw-bold text-danger">${summary.totalOverdue.toFixed(2)}</span>
+                </div>
+                <div className="bg-danger-subtle text-danger p-2.5 rounded-3 d-flex align-items-center justify-content-center">
+                  <i className="bi bi-exclamation-octagon fs-3"></i>
+                </div>
               </div>
             </div>
           </div>
           <div className="col-12 col-sm-6 col-xl-3">
-            <div className="card shadow-sm border-0 border-start border-warning border-4 h-100">
-              <div className="card-body py-3">
-                <span className="text-secondary small text-uppercase fw-semibold d-block">Por Validar en Banco</span>
-                <span className="fs-4 fw-bold text-warning">{summary.pendingValidationCount} pagos</span>
+            <div className="card shadow-xs border-0 border-start border-warning border-4 h-100">
+              <div className="card-body p-3 d-flex align-items-center justify-content-between">
+                <div>
+                  <span className="text-secondary small text-uppercase fw-semibold d-block">Por Validar en Banco</span>
+                  <span className="fs-4 fw-bold text-warning">{summary.pendingValidationCount} pagos</span>
+                </div>
+                <div className="bg-warning-subtle text-warning p-2.5 rounded-3 d-flex align-items-center justify-content-center">
+                  <i className="bi bi-hourglass-split fs-3"></i>
+                </div>
               </div>
             </div>
           </div>
           <div className="col-12 col-sm-6 col-xl-3">
-            <div className="card shadow-sm border-0 border-start border-primary border-4 h-100">
-              <div className="card-body py-3">
-                <span className="text-secondary small text-uppercase fw-semibold d-block">Fondo de Reserva Neto</span>
-                <span className="fs-4 fw-bold text-primary">${summary.reserveFundBalance.toFixed(2)}</span>
+            <div className="card shadow-xs border-0 border-start border-primary border-4 h-100">
+              <div className="card-body p-3 d-flex align-items-center justify-content-between">
+                <div>
+                  <span className="text-secondary small text-uppercase fw-semibold d-block">Fondo de Reserva Neto</span>
+                  <span className="fs-4 fw-bold text-primary">${summary.reserveFundBalance.toFixed(2)}</span>
+                </div>
+                <div className="bg-primary-subtle text-primary p-2.5 rounded-3 d-flex align-items-center justify-content-center">
+                  <i className="bi bi-safe2 fs-3"></i>
+                </div>
               </div>
             </div>
           </div>
         </div>
       )}
 
-      {/* Pestañas de Navegación Interna */}
-      <ul className="nav nav-tabs mb-4">
+      {/* Pestañas de Navegación con Iconos */}
+      <ul className="nav nav-pills mb-4 bg-white p-1.5 rounded-3 border shadow-xs gap-1">
         <li className="nav-item">
           <button
-            className={`nav-link fw-semibold ${activeTab === 'validations' ? 'active text-primary' : 'text-secondary'}`}
+            className={`nav-link small fw-semibold d-flex align-items-center gap-2 ${
+              activeTab === 'validations' ? 'active bg-primary text-white' : 'text-secondary'
+            }`}
             onClick={() => setActiveTab('validations')}
             type="button"
           >
-            Bandeja de Validación de Pagos{' '}
+            <i className="bi bi-shield-check"></i>
+            <span>Bandeja de Validación de Pagos</span>
             {summary && summary.pendingValidationCount > 0 && (
               <span className="badge bg-danger ms-1">{summary.pendingValidationCount}</span>
             )}
@@ -292,60 +325,72 @@ export const FinancesView: React.FC = () => {
         </li>
         <li className="nav-item">
           <button
-            className={`nav-link fw-semibold ${activeTab === 'obligations' ? 'active text-primary' : 'text-secondary'}`}
+            className={`nav-link small fw-semibold d-flex align-items-center gap-2 ${
+              activeTab === 'obligations' ? 'active bg-primary text-white' : 'text-secondary'
+            }`}
             onClick={() => setActiveTab('obligations')}
             type="button"
           >
-            Registro de Alícuotas ({alicuotas.length})
+            <i className="bi bi-file-earmark-spreadsheet"></i>
+            <span>Padrón de Alícuotas ({alicuotas.length})</span>
           </button>
         </li>
         <li className="nav-item">
           <button
-            className={`nav-link fw-semibold ${activeTab === 'expenses' ? 'active text-primary' : 'text-secondary'}`}
+            className={`nav-link small fw-semibold d-flex align-items-center gap-2 ${
+              activeTab === 'expenses' ? 'active bg-primary text-white' : 'text-secondary'
+            }`}
             onClick={() => setActiveTab('expenses')}
             type="button"
           >
-            Egresos & Proveedores ({expenses.length})
+            <i className="bi bi-receipt-cutoff"></i>
+            <span>Egresos & Proveedores ({expenses.length})</span>
           </button>
         </li>
       </ul>
 
       {/* Contenido según pestaña */}
       {loading ? (
-        <div className="text-center py-5">
+        <div className="text-center py-5 bg-white rounded-3 border">
           <div className="spinner-border text-primary" role="status"></div>
-          <p className="text-secondary small mt-2">Cargando registros contables...</p>
+          <p className="text-secondary small mt-2">Sincronizando con Kong Gateway...</p>
         </div>
       ) : (
         <>
           {/* PESTAÑA 1: VALIDACIÓN DE PAGOS */}
           {activeTab === 'validations' && (
-            <div className="card shadow-sm border-0">
-              <div className="card-header bg-white py-3 border-bottom">
-                <h6 className="card-title mb-0 fw-bold">Comprobantes Bancarios Pendientes de Cotejo</h6>
-                <small className="text-secondary">
-                  Regla de seguridad: Una cuota no se marca pagada hasta que el administrador verifique la recepción real de fondos.
-                </small>
+            <div className="card shadow-xs border-0 rounded-3">
+              <div className="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
+                <div>
+                  <h6 className="card-title mb-0 fw-bold d-flex align-items-center gap-2">
+                    <i className="bi bi-bank text-primary"></i>
+                    <span>Comprobantes Bancarios Pendientes de Cotejo</span>
+                  </h6>
+                  <small className="text-secondary">
+                    Regla de seguridad: Una cuota no se marca pagada hasta que el administrador verifique la recepción real de fondos.
+                  </small>
+                </div>
               </div>
               <div className="card-body p-0">
                 <div className="table-responsive">
                   <table className="table table-hover align-middle mb-0">
                     <thead className="table-light small text-uppercase">
                       <tr>
-                        <th>Fecha</th>
-                        <th>Vivienda</th>
-                        <th>Residente</th>
-                        <th>Banco</th>
-                        <th>N° Comprobante</th>
-                        <th>Monto</th>
-                        <th>Estado</th>
-                        <th className="text-end">Acciones</th>
+                        <th><i className="bi bi-calendar-event me-1"></i> Fecha</th>
+                        <th><i className="bi bi-house me-1"></i> Vivienda</th>
+                        <th><i className="bi bi-person me-1"></i> Residente</th>
+                        <th><i className="bi bi-bank2 me-1"></i> Banco</th>
+                        <th><i className="bi bi-hash me-1"></i> N° Comprobante</th>
+                        <th><i className="bi bi-currency-dollar me-1"></i> Monto</th>
+                        <th><i className="bi bi-flag me-1"></i> Estado</th>
+                        <th className="text-end"><i className="bi bi-gear me-1"></i> Acciones</th>
                       </tr>
                     </thead>
                     <tbody className="small">
                       {payments.length === 0 ? (
                         <tr>
-                          <td colSpan={8} className="text-center py-4 text-secondary">
+                          <td colSpan={8} className="text-center py-5 text-secondary">
+                            <i className="bi bi-inbox fs-3 d-block mb-1 text-muted"></i>
                             No existen comprobantes bancarios registrados.
                           </td>
                         </tr>
@@ -354,25 +399,35 @@ export const FinancesView: React.FC = () => {
                           <tr key={p.id}>
                             <td>{p.paymentDate}</td>
                             <td>
-                              <span className="badge bg-light text-dark border">{p.alicuota?.unitCode}</span>
+                              <span className="badge bg-light text-dark border">
+                                <i className="bi bi-geo-alt me-1 text-primary"></i>
+                                {p.alicuota?.unitCode}
+                              </span>
                             </td>
                             <td className="fw-medium">{p.residentName}</td>
                             <td>{p.bankName}</td>
                             <td>
-                              <code className="text-dark fw-bold">{p.referenceNumber}</code>
+                              <code className="text-dark fw-bold bg-light px-2 py-1 rounded border">
+                                {p.referenceNumber}
+                              </code>
                             </td>
                             <td className="fw-bold">${p.amount.toFixed(2)}</td>
                             <td>
                               {p.status === 'PENDIENTE_VALIDACION' && (
-                                <span className="badge bg-warning text-dark">Pendiente Validación</span>
+                                <span className="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
+                                  <i className="bi bi-clock-history me-1"></i>
+                                  Pendiente Validación
+                                </span>
                               )}
                               {p.status === 'APROBADO' && (
-                                <span className="badge bg-success">
+                                <span className="badge bg-success-subtle text-success border border-success-subtle">
+                                  <i className="bi bi-check-circle me-1"></i>
                                   Aprobado ({p.officialReceiptNumber})
                                 </span>
                               )}
                               {p.status === 'RECHAZADO' && (
-                                <span className="badge bg-danger" title={p.rejectionReason}>
+                                <span className="badge bg-danger-subtle text-danger border border-danger-subtle" title={p.rejectionReason}>
+                                  <i className="bi bi-x-circle me-1"></i>
                                   Rechazado
                                 </span>
                               )}
@@ -382,23 +437,28 @@ export const FinancesView: React.FC = () => {
                                 <div className="btn-group btn-group-sm">
                                   <button
                                     onClick={() => handleApprovePayment(p.id)}
-                                    className="btn btn-outline-success"
+                                    className="btn btn-outline-success d-flex align-items-center gap-1"
                                     type="button"
-                                    title="Aprobar y emitir recibo"
+                                    title="Aprobar y emitir recibo oficial"
                                   >
-                                    Aprobar
+                                    <i className="bi bi-check-lg"></i>
+                                    <span>Aprobar</span>
                                   </button>
                                   <button
                                     onClick={() => handleOpenRejectModal(p.id)}
-                                    className="btn btn-outline-danger"
+                                    className="btn btn-outline-danger d-flex align-items-center gap-1"
                                     type="button"
                                     title="Rechazar con motivo"
                                   >
-                                    Rechazar
+                                    <i className="bi bi-x-lg"></i>
+                                    <span>Rechazar</span>
                                   </button>
                                 </div>
                               ) : (
-                                <span className="text-secondary small">Revisado por {p.reviewedBy}</span>
+                                <span className="text-secondary small">
+                                  <i className="bi bi-person-check me-1"></i>
+                                  {p.reviewedBy}
+                                </span>
                               )}
                             </td>
                           </tr>
@@ -413,9 +473,12 @@ export const FinancesView: React.FC = () => {
 
           {/* PESTAÑA 2: OBLIGACIONES DE ALÍCUOTAS */}
           {activeTab === 'obligations' && (
-            <div className="card shadow-sm border-0">
+            <div className="card shadow-xs border-0 rounded-3">
               <div className="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
-                <h6 className="card-title mb-0 fw-bold">Padrón de Alícuotas Emitidas</h6>
+                <h6 className="card-title mb-0 fw-bold d-flex align-items-center gap-2">
+                  <i className="bi bi-card-checklist text-primary"></i>
+                  <span>Padrón de Alícuotas Emitidas</span>
+                </h6>
                 <small className="text-secondary">Estatuto: El pago vence el 15 de cada mes.</small>
               </div>
               <div className="card-body p-0">
@@ -423,10 +486,10 @@ export const FinancesView: React.FC = () => {
                   <table className="table table-hover align-middle mb-0">
                     <thead className="table-light small text-uppercase">
                       <tr>
-                        <th>Periodo</th>
-                        <th>Vivienda</th>
-                        <th>Residente</th>
-                        <th>Vencimiento</th>
+                        <th><i className="bi bi-calendar3 me-1"></i> Periodo</th>
+                        <th><i className="bi bi-house me-1"></i> Vivienda</th>
+                        <th><i className="bi bi-person me-1"></i> Residente</th>
+                        <th><i className="bi bi-calendar-x me-1"></i> Vencimiento</th>
                         <th>Monto Base</th>
                         <th>Recargo Mora (20%)</th>
                         <th>Total</th>
@@ -448,9 +511,21 @@ export const FinancesView: React.FC = () => {
                           </td>
                           <td className="fw-bold fs-6">${a.totalAmount.toFixed(2)}</td>
                           <td>
-                            {a.status === 'PAGADO' && <span className="badge bg-success">Pagado</span>}
-                            {a.status === 'PENDIENTE' && <span className="badge bg-primary">Pendiente</span>}
-                            {a.status === 'VENCIDO' && <span className="badge bg-danger">Vencido (Mora)</span>}
+                            {a.status === 'PAGADO' && (
+                              <span className="badge bg-success-subtle text-success border border-success-subtle">
+                                <i className="bi bi-check-circle-fill me-1"></i> Pagado
+                              </span>
+                            )}
+                            {a.status === 'PENDIENTE' && (
+                              <span className="badge bg-primary-subtle text-primary border border-primary-subtle">
+                                <i className="bi bi-hourglass me-1"></i> Pendiente
+                              </span>
+                            )}
+                            {a.status === 'VENCIDO' && (
+                              <span className="badge bg-danger-subtle text-danger border border-danger-subtle">
+                                <i className="bi bi-exclamation-octagon-fill me-1"></i> Vencido (+20% Mora)
+                              </span>
+                            )}
                           </td>
                         </tr>
                       ))}
@@ -463,9 +538,12 @@ export const FinancesView: React.FC = () => {
 
           {/* PESTAÑA 3: EGRESOS Y PROVEEDORES */}
           {activeTab === 'expenses' && (
-            <div className="card shadow-sm border-0">
+            <div className="card shadow-xs border-0 rounded-3">
               <div className="card-header bg-white py-3 border-bottom">
-                <h6 className="card-title mb-0 fw-bold">Registro de Egresos y Caja Chica</h6>
+                <h6 className="card-title mb-0 fw-bold d-flex align-items-center gap-2">
+                  <i className="bi bi-journal-text text-danger"></i>
+                  <span>Registro de Egresos y Caja Chica</span>
+                </h6>
               </div>
               <div className="card-body p-0">
                 <div className="table-responsive">
@@ -487,7 +565,9 @@ export const FinancesView: React.FC = () => {
                           <td>{e.expenseDate}</td>
                           <td className="fw-medium">{e.description}</td>
                           <td>
-                            <span className="badge bg-secondary">{e.category}</span>
+                            <span className="badge bg-secondary-subtle text-secondary-emphasis border">
+                              {e.category}
+                            </span>
                           </td>
                           <td>{e.supplier}</td>
                           <td><code>{e.invoiceNumber || 'S/N'}</code></td>
@@ -508,14 +588,17 @@ export const FinancesView: React.FC = () => {
       {rejectModalOpen && (
         <div className="modal show d-block" tabIndex={-1} style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}>
           <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content">
-              <div className="modal-header">
-                <h5 className="modal-title fs-6 fw-bold">Rechazar Comprobante Bancario</h5>
+            <div className="modal-content shadow-lg border-0">
+              <div className="modal-header border-bottom">
+                <h5 className="modal-title fs-6 fw-bold d-flex align-items-center gap-2 text-danger">
+                  <i className="bi bi-x-circle-fill"></i>
+                  <span>Rechazar Comprobante Bancario</span>
+                </h5>
                 <button type="button" className="btn-close" onClick={() => setRejectModalOpen(false)}></button>
               </div>
               <div className="modal-body">
                 <p className="text-secondary small mb-2">
-                  Indique el motivo por el cual no se valida la transacción (ej. monto no acreditado, imagen ilegible, referencia duplicada):
+                  Indique el motivo por el cual no se valida la transacción (ej. monto no acreditado en cuenta corriente, imagen ilegible, referencia duplicada):
                 </p>
                 <textarea
                   className="form-control form-control-sm"
@@ -525,17 +608,18 @@ export const FinancesView: React.FC = () => {
                   placeholder="Escriba el motivo aquí..."
                 ></textarea>
               </div>
-              <div className="modal-footer">
+              <div className="modal-footer border-top">
                 <button type="button" className="btn btn-secondary btn-sm" onClick={() => setRejectModalOpen(false)}>
                   Cancelar
                 </button>
                 <button
                   type="button"
-                  className="btn btn-danger btn-sm"
+                  className="btn btn-danger btn-sm d-flex align-items-center gap-1.5"
                   disabled={!rejectionReason.trim()}
                   onClick={handleConfirmReject}
                 >
-                  Confirmar Rechazo
+                  <i className="bi bi-x-lg"></i>
+                  <span>Confirmar Rechazo</span>
                 </button>
               </div>
             </div>
@@ -547,32 +631,41 @@ export const FinancesView: React.FC = () => {
       {createAliModalOpen && (
         <div className="modal show d-block" tabIndex={-1} style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}>
           <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content">
+            <div className="modal-content shadow-lg border-0">
               <form onSubmit={handleCreateAlicuota}>
-                <div className="modal-header">
-                  <h5 className="modal-title fs-6 fw-bold">Generar Nueva Alícuota</h5>
+                <div className="modal-header border-bottom">
+                  <h5 className="modal-title fs-6 fw-bold d-flex align-items-center gap-2 text-primary">
+                    <i className="bi bi-plus-circle-fill"></i>
+                    <span>Generar Nueva Alícuota</span>
+                  </h5>
                   <button type="button" className="btn-close" onClick={() => setCreateAliModalOpen(false)}></button>
                 </div>
                 <div className="modal-body">
                   <div className="mb-2">
                     <label className="form-label small fw-semibold">Código de Unidad</label>
-                    <input
-                      type="text"
-                      className="form-control form-control-sm"
-                      value={newAli.unitCode}
-                      onChange={(e) => setNewAli({ ...newAli, unitCode: e.target.value })}
-                      required
-                    />
+                    <div className="input-group input-group-sm">
+                      <span className="input-group-text"><i className="bi bi-house"></i></span>
+                      <input
+                        type="text"
+                        className="form-control"
+                        value={newAli.unitCode}
+                        onChange={(e) => setNewAli({ ...newAli, unitCode: e.target.value })}
+                        required
+                      />
+                    </div>
                   </div>
                   <div className="mb-2">
                     <label className="form-label small fw-semibold">Nombre del Residente</label>
-                    <input
-                      type="text"
-                      className="form-control form-control-sm"
-                      value={newAli.residentName}
-                      onChange={(e) => setNewAli({ ...newAli, residentName: e.target.value })}
-                      required
-                    />
+                    <div className="input-group input-group-sm">
+                      <span className="input-group-text"><i className="bi bi-person"></i></span>
+                      <input
+                        type="text"
+                        className="form-control"
+                        value={newAli.residentName}
+                        onChange={(e) => setNewAli({ ...newAli, residentName: e.target.value })}
+                        required
+                      />
+                    </div>
                   </div>
                   <div className="row g-2 mb-2">
                     <div className="col-6">
@@ -598,22 +691,26 @@ export const FinancesView: React.FC = () => {
                   </div>
                   <div className="mb-2">
                     <label className="form-label small fw-semibold">Monto Base ($ USD)</label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      className="form-control form-control-sm"
-                      value={newAli.baseAmount}
-                      onChange={(e) => setNewAli({ ...newAli, baseAmount: parseFloat(e.target.value) || 0 })}
-                      required
-                    />
+                    <div className="input-group input-group-sm">
+                      <span className="input-group-text"><i className="bi bi-currency-dollar"></i></span>
+                      <input
+                        type="number"
+                        step="0.01"
+                        className="form-control"
+                        value={newAli.baseAmount}
+                        onChange={(e) => setNewAli({ ...newAli, baseAmount: parseFloat(e.target.value) || 0 })}
+                        required
+                      />
+                    </div>
                   </div>
                 </div>
-                <div className="modal-footer">
+                <div className="modal-footer border-top">
                   <button type="button" className="btn btn-secondary btn-sm" onClick={() => setCreateAliModalOpen(false)}>
                     Cancelar
                   </button>
-                  <button type="submit" className="btn btn-primary btn-sm">
-                    Generar Alícuota
+                  <button type="submit" className="btn btn-primary btn-sm d-flex align-items-center gap-1.5">
+                    <i className="bi bi-check-lg"></i>
+                    <span>Generar Alícuota</span>
                   </button>
                 </div>
               </form>
@@ -626,21 +723,24 @@ export const FinancesView: React.FC = () => {
       {createExpenseModalOpen && (
         <div className="modal show d-block" tabIndex={-1} style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}>
           <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content">
+            <div className="modal-content shadow-lg border-0">
               <form onSubmit={handleCreateExpense}>
-                <div className="modal-header">
-                  <h5 className="modal-title fs-6 fw-bold">Registrar Gasto de Condominio</h5>
+                <div className="modal-header border-bottom">
+                  <h5 className="modal-title fs-6 fw-bold d-flex align-items-center gap-2 text-danger">
+                    <i className="bi bi-receipt"></i>
+                    <span>Registrar Gasto de Condominio</span>
+                  </h5>
                   <button type="button" className="btn-close" onClick={() => setCreateExpenseModalOpen(false)}></button>
                 </div>
                 <div className="modal-body">
                   <div className="mb-2">
-                    <label className="form-label small fw-semibold">Descripción</label>
+                    <label className="form-label small fw-semibold">Descripción del Gasto</label>
                     <input
                       type="text"
                       className="form-control form-control-sm"
                       value={newExpense.description}
                       onChange={(e) => setNewExpense({ ...newExpense, description: e.target.value })}
-                      placeholder="Ej. Compra de insumos de limpieza para garita"
+                      placeholder="Ej. Insumos de limpieza y garita"
                       required
                     />
                   </div>
@@ -694,12 +794,13 @@ export const FinancesView: React.FC = () => {
                     </div>
                   </div>
                 </div>
-                <div className="modal-footer">
+                <div className="modal-footer border-top">
                   <button type="button" className="btn btn-secondary btn-sm" onClick={() => setCreateExpenseModalOpen(false)}>
                     Cancelar
                   </button>
-                  <button type="submit" className="btn btn-danger btn-sm">
-                    Guardar Gasto
+                  <button type="submit" className="btn btn-danger btn-sm d-flex align-items-center gap-1.5">
+                    <i className="bi bi-check-lg"></i>
+                    <span>Guardar Gasto</span>
                   </button>
                 </div>
               </form>
@@ -710,4 +811,3 @@ export const FinancesView: React.FC = () => {
     </div>
   );
 };
-

@@ -49,3 +49,4 @@ export interface Vehicle {
   es_residente_principal: boolean;
   activo: boolean;
 }
+

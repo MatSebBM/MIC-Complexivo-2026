@@ -30,3 +30,4 @@ Write-Host "`nSiguientes pasos:"
 Write-Host "1. En una terminal: cd 'Arquitectura de Software\ms-users-nestjs'; npm run start:dev"
 Write-Host "2. En otra terminal: cd 'Arquitectura de Software\ms-properties-fast-api'; .\.venv\Scripts\python -m uvicorn app.main:app --port 8080 --reload"
 Write-Host "3. En otra terminal: cd 'Arquitectura de Software\frontend-condominio-web'; npm run dev"
+

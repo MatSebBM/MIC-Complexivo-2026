@@ -321,3 +321,4 @@ export const OccupanciesView: React.FC = () => {
     </div>
   );
 };
+

@@ -13,3 +13,4 @@ export interface LoginResponse {
   expiresIn: number;
   user: UserProfile;
 }
+

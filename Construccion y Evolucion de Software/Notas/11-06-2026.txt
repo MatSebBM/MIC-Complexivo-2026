@@ -26,3 +26,35 @@ pruebas
 produccion
 retrospective review valido si cumpli con todo (si me falta algo pongo lo que me falto en el backlog)
 
+
+Etapa ---
+	|
+	Manzana---
+		 |
+		Bloque---
+			|
+		 	Piso---
+			      |
+			     Departamaneto/Casa
+
+
+
+
+- 3 Historias, 1 Sprint
+
+- PRESIDENTE
+
+- SECRETARIO
+- VOCAL
+
+- TESORERO
+- COPROPIETARIO/RESIDNETE
+
+
+ARTEFACTOS
+- REQUER
+- HU
+- BACKLOG
+PARA SIGUIENTE SEMANA ARQUITECTURA, MER Y DICCIONARIO DE DATOS (INCREMNETAL, POR AHORA 1ER SPRINT) POWER DESIGNER O WORKBENCH Y APLICATIVOS FUNCIONALES PRIMER SPRINT
+PREPARAR PARTE GRÁFICA (MAPA CON DATOS POR CASAS, ALGO ÚTIL)
+

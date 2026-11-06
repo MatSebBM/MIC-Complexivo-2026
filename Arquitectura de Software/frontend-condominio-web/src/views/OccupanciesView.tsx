@@ -93,7 +93,7 @@ export const OccupanciesView: React.FC = () => {
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Control de Ocupación e Inquilinos</h1>
           <p className="text-sm text-slate-500 mt-1">
-            Registro de Estados de Vivienda y Contratos de Arrendamiento Vigentes (RF-37)
+            Registro de estados de vivienda y contratos de arrendamiento vigentes
           </p>
         </div>
         {canWrite && (
@@ -122,7 +122,7 @@ export const OccupanciesView: React.FC = () => {
             <table className="w-full text-left text-sm text-slate-600">
               <thead className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
                 <tr>
-                  <th className="px-6 py-4">Lote / Predio</th>
+                  <th className="px-6 py-4">Vivienda / Unidad</th>
                   <th className="px-6 py-4">Estado de Ocupación</th>
                   <th className="px-6 py-4">Inquilino / Habitante</th>
                   <th className="px-6 py-4">Contacto</th>
@@ -200,7 +200,7 @@ export const OccupanciesView: React.FC = () => {
 
             <form onSubmit={handleCreate} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Predio / Lote</label>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Vivienda / Unidad</label>
                 <select
                   required
                   value={formData.unit_id}

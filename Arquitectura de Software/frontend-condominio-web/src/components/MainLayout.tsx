@@ -17,17 +17,17 @@ export const MainLayout: React.FC = () => {
   const navItems = [
     {
       to: '/units',
-      label: 'Lotes e Inmuebles (RF-36)',
+      label: 'Viviendas e Inmuebles',
       icon: Building,
     },
     {
       to: '/occupancies',
-      label: 'Control Ocupación (RF-37)',
+      label: 'Control de Ocupación',
       icon: FileCheck2,
     },
     {
       to: '/vehicles',
-      label: 'Censo Vehicular & Garita (RF-38)',
+      label: 'Censo Vehicular & Garita',
       icon: Car,
     },
   ];
@@ -49,8 +49,8 @@ export const MainLayout: React.FC = () => {
               <LayoutDashboard className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="font-bold text-base leading-tight">Condominio & Lotes</h2>
-              <span className="text-xs text-slate-400">Portal de Gestión</span>
+              <h2 className="font-bold text-base leading-tight">Gestión Condominal</h2>
+              <span className="text-xs text-slate-400">Panel de Administración</span>
             </div>
           </div>
 
@@ -111,12 +111,13 @@ export const MainLayout: React.FC = () => {
       {/* Main Content Area */}
       <main className="flex-1 flex flex-col min-w-0 overflow-y-auto">
         <header className="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-2 text-sm text-slate-500">
+          <div className="flex items-center gap-2 text-sm font-medium text-slate-700">
             <Shield className="h-4 w-4 text-emerald-600" />
-            <span>Sesión autenticada vía Kong API Gateway</span>
+            <span>Portal de Administración de Conjuntos Residenciales</span>
           </div>
-          <div className="text-xs text-slate-400">
-            Ambiente: <span className="font-semibold text-slate-700">Producción Local (Docker)</span>
+          <div className="flex items-center gap-2 text-xs text-slate-500">
+            <span className="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span>Sistema Conectado</span>
           </div>
         </header>
 

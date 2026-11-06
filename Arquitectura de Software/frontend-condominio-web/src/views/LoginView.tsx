@@ -83,8 +83,8 @@ export const LoginView: React.FC = () => {
           <div className="h-14 w-14 rounded-2xl bg-indigo-600 flex items-center justify-center text-white mb-3 shadow-lg shadow-indigo-200">
             <Building2 className="h-8 w-8" />
           </div>
-          <h1 className="text-2xl font-bold text-slate-800">Condominio & Lotes</h1>
-          <p className="text-sm text-slate-500 mt-1">Portal de Gestión y Residentes</p>
+          <h1 className="text-2xl font-bold text-slate-800">Gestión Condominal</h1>
+          <p className="text-sm text-slate-500 mt-1">Portal de Copropietarios y Residentes</p>
         </div>
 
         {isExpired && (

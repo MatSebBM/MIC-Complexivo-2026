@@ -107,7 +107,7 @@ export const VehiclesView: React.FC = () => {
         <div>
           <h1 className="text-2xl font-bold text-slate-900">Censo de Vehículos & Control de Garita</h1>
           <p className="text-sm text-slate-500 mt-1">
-            Registro vehicular, placas y validación de tags RFID para acceso a garita (RF-38)
+            Control vehicular, placas autorizadas y validación de tags para garita
           </p>
         </div>
         {canWrite && (
@@ -213,7 +213,7 @@ export const VehiclesView: React.FC = () => {
                   <th className="px-6 py-4">Placa</th>
                   <th className="px-6 py-4">Vehículo</th>
                   <th className="px-6 py-4">Color</th>
-                  <th className="px-6 py-4">Lote / Unidad Asignada</th>
+                  <th className="px-6 py-4">Vivienda Asignada</th>
                   <th className="px-6 py-4">Tag de Garita</th>
                   <th className="px-6 py-4">Tipo Residente</th>
                   <th className="px-6 py-4">Estado</th>
@@ -280,7 +280,7 @@ export const VehiclesView: React.FC = () => {
 
             <form onSubmit={handleCreate} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Predio / Lote Asignado</label>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Vivienda Asignada</label>
                 <select
                   required
                   value={formData.unit_id}

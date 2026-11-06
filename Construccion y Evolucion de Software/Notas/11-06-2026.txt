@@ -2,9 +2,6 @@
 
 
 
-
-
-
 RUBROS
 - debe permitirme crear los valores mensuales (los que sean)
 - regla de negocio sobrantes se van a fondo comun (limitacion es que no es ocntable, sino un flujo de caja)
@@ -57,4 +54,11 @@ ARTEFACTOS
 - BACKLOG
 PARA SIGUIENTE SEMANA ARQUITECTURA, MER Y DICCIONARIO DE DATOS (INCREMNETAL, POR AHORA 1ER SPRINT) POWER DESIGNER O WORKBENCH Y APLICATIVOS FUNCIONALES PRIMER SPRINT
 PREPARAR PARTE GRÁFICA (MAPA CON DATOS POR CASAS, ALGO ÚTIL)
+
+ --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+USABILIDAD
+
+MEJORAR EL MOCKUP - EVITAR EL USO EXCESIVO DEL SCROLL
+
 

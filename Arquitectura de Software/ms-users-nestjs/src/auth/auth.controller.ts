@@ -11,6 +11,7 @@ import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service.js';
 import { Public } from './decorators/public/public.decorator.js';
 import { LoginDto } from './dto/login.dto/login.dto.js';
+import { GoogleLoginDto } from './dto/google-login.dto/google-login.dto.js';
 import { CurrentUser } from './decorators/current-user/current-user.decorator.js';
 import type { AuthenticatedUser } from './interfaces/authenticated-user/authenticated-user.interface.js';
 
@@ -35,6 +36,25 @@ export class AuthController {
     dto: LoginDto,
   ) {
     return this.authService.login(dto);
+  }
+
+  /*
+   * Ruta pública para autenticación federada con Google OAuth 2.0
+   */
+  @Public()
+  @Post('google')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({
+    default: {
+      limit: 10,
+      ttl: 60_000,
+    },
+  })
+  loginWithGoogle(
+    @Body()
+    dto: GoogleLoginDto,
+  ) {
+    return this.authService.loginWithGoogle(dto);
   }
 
   /*

@@ -69,6 +69,22 @@ const usersSeed = [
   },
 
   {
+    cedula: '1755998833',
+    nombres: 'Miranda',
+    apellidos: 'Creamer',
+    fechaNacimiento: '1996-03-20',
+    username: 'mcreamer',
+    email: 'mirandacreamer@gmail.com',
+    telefono: '0995559876',
+    password: 'ClaveSegura2026!',
+    estado: true,
+
+    roles: [
+      'ADMIN',
+    ],
+  },
+
+  {
     cedula: '1712345675',
     nombres: 'Juan Carlos',
     apellidos: 'Pérez López',

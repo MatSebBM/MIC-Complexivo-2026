@@ -23,7 +23,8 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ allowedRoles }) 
   }
 
   if (allowedRoles && allowedRoles.length > 0) {
-    const hasPermission = user.roles.some((role) => allowedRoles.includes(role));
+    const currentRoles = user.activeRole ? [user.activeRole, ...user.roles] : user.roles;
+    const hasPermission = currentRoles.some((role) => allowedRoles.includes(role));
     if (!hasPermission) {
       return (
         <div className="flex flex-col items-center justify-center min-h-screen bg-slate-100 p-6 text-center">

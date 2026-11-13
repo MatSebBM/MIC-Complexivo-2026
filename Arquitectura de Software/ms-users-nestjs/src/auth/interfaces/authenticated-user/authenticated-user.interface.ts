@@ -3,6 +3,7 @@ export interface ConjuntoMembership {
   nombre: string;
   codigo: string;
   rol: string;
+  roles: string[];
 }
 
 export interface AuthenticatedUser {

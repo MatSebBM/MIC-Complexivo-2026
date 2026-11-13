@@ -69,13 +69,10 @@ export class AuthService implements OnModuleInit {
     const conjuntos = await this.usersService.findUserConjuntos(user.id);
     const activeConjunto = conjuntos.length > 0 ? conjuntos[0] : null;
 
-    const currentUser = await this.usersService.findActiveWithRoles(user.id);
-    const globalRoles =
-      currentUser?.userRoles
-        ?.filter((userRole) => userRole.estado && userRole.role?.estado)
-        .map((userRole) => userRole.role.rol) ?? [];
-
-    const activeRole = activeConjunto ? activeConjunto.rol : (globalRoles[0] || 'RESIDENTE');
+    if (!activeConjunto) {
+      throw new ForbiddenException('El usuario no tiene una pertenencia activa a un conjunto');
+    }
+    const activeRole = activeConjunto.rol;
 
     const payload: JwtPayload = {
       sub: user.id,
@@ -97,7 +94,7 @@ export class AuthService implements OnModuleInit {
         id: user.id,
         username: user.username,
         email: user.email,
-        roles: activeConjunto ? [activeConjunto.rol] : [...new Set(globalRoles)],
+        roles: activeConjunto.roles,
         activeConjunto,
         conjuntos,
       },
@@ -157,13 +154,10 @@ export class AuthService implements OnModuleInit {
     const conjuntos = await this.usersService.findUserConjuntos(user.id);
     const activeConjunto = conjuntos.length > 0 ? conjuntos[0] : null;
 
-    const currentUser = await this.usersService.findActiveWithRoles(user.id);
-    const globalRoles =
-      currentUser?.userRoles
-        ?.filter((userRole) => userRole.estado && userRole.role?.estado)
-        .map((userRole) => userRole.role.rol) ?? [];
-
-    const activeRole = activeConjunto ? activeConjunto.rol : (globalRoles[0] || 'RESIDENTE');
+    if (!activeConjunto) {
+      throw new ForbiddenException('El usuario no tiene una pertenencia activa a un conjunto');
+    }
+    const activeRole = activeConjunto.rol;
 
     // Emitir JWT interno del condominio
     const jwtPayload: JwtPayload = {
@@ -186,7 +180,7 @@ export class AuthService implements OnModuleInit {
         id: user.id,
         username: user.username,
         email: user.email,
-        roles: activeConjunto ? [activeConjunto.rol] : [...new Set(globalRoles)],
+        roles: activeConjunto.roles,
         activeConjunto,
         conjuntos,
       },
@@ -230,7 +224,7 @@ export class AuthService implements OnModuleInit {
         id: user.id,
         username: user.username,
         email: user.email,
-        roles: [membership.rol],
+        roles: membership.roles,
         activeConjunto: membership,
         conjuntos,
       },

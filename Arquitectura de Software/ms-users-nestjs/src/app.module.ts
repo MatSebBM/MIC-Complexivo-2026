@@ -68,8 +68,6 @@ import { AppController } from './app.controller.js';
       ],
     }),
     UsersModule,
-    RolesModule,
-    UserRolesModule,
     AuthModule,
     BackupsModule,
   ],

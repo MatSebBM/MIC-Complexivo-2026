@@ -1,5 +1,6 @@
 import os
 import unittest
+import httpx
 from uuid import uuid4
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -76,5 +77,31 @@ class CatastroTests(unittest.TestCase):
         self.assertEqual(historico[0]['fecha_fin'],'2026-01-02')
         self.assertEqual(historico[0]['motivo_fin'],'Fin de contrato')
         self.assertEqual(self.client.post('/catastro/vehiculos',json=vehiculo).status_code,422)
+
+    def test_vinculo_exige_cedula_y_pertenencia_activa(self):
+        self.user.activeConjunto.id = 104
+        with self.engine.begin() as c:
+            c.execute(text("INSERT INTO proyecto_habitacional (id,nombre,tipo_proyecto,tipo_desarrollo,regimen_propiedad) VALUES (104,'Cuatro','CONJUNTO','HORIZONTAL','PH')"))
+        casa = self.client.post('/catastro/viviendas',json={'codigo':'C1','tipo':'CASA','ubicacion':'C','area_m2':100,'alicuota_pct':100}).json()
+        persona = self.client.post('/catastro/personas',json={'identificacion':'1711111111','nombres':'Elena','telefono':'0999999999','correo':'e@example.com'}).json()
+        residente_id = str(uuid4())
+        registros = [{'id':residente_id,'cedula':'1711111111','estado':True,'asignacionEstado':False}]
+        def responder(request):
+            self.assertEqual(request.headers.get('authorization'),'Bearer valido')
+            return httpx.Response(200,json=registros)
+        self.app.state.user_service_client = httpx.AsyncClient(transport=httpx.MockTransport(responder),base_url='http://users')
+        path = '/catastro/personas/'+persona['id']+'/vinculo-usuario'
+        self.assertEqual(self.client.post(path,json={'usuario_id':residente_id},headers={'Authorization':'Bearer valido'}).status_code,422)
+        registros[0]['asignacionEstado'] = True
+        registros[0]['cedula'] = '1722222222'
+        self.assertEqual(self.client.post(path,json={'usuario_id':residente_id},headers={'Authorization':'Bearer valido'}).status_code,422)
+        registros[0]['cedula'] = '1711111111'
+        self.assertEqual(self.client.post(path,json={'usuario_id':residente_id},headers={'Authorization':'Bearer valido'}).status_code,200)
+        titulares = {'fecha_inicio':'2026-01-01','titulares':[{'persona_id':persona['id'],'porcentaje':100,'mandatario':False}]}
+        self.assertEqual(self.client.post('/catastro/viviendas/'+casa['id']+'/titularidades',json=titulares).status_code,201)
+        self.user.roles = ['RESIDENTE']; self.user.userId = residente_id
+        self.assertEqual(len(self.client.get('/catastro/viviendas').json()),1)
+        self.user.userId = uuid4()
+        self.assertEqual(self.client.get('/catastro/viviendas').json(),[])
 
 if __name__ == '__main__': unittest.main()

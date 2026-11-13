@@ -42,6 +42,28 @@ export class AuthService implements OnModuleInit {
     });
   }
 
+  async getProfilePhoto(userId: string) {
+    return { photo: await this.usersService.getProfilePhoto(userId) };
+  }
+
+  async deleteProfilePhoto(userId: string) {
+    await this.usersService.deleteProfilePhoto(userId);
+  }
+
+  async updateProfilePhoto(userId: string, photo: unknown) {
+    if (typeof photo !== 'string' || photo.length > 85000 || !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(photo)) {
+      throw new BadRequestException('Seleccione una imagen JPEG, PNG o WebP válida de hasta 64 KB.');
+    }
+    const [header, encoded] = photo.split(',');
+    const bytes = Buffer.from(encoded, 'base64');
+    const valid = header.includes('jpeg') ? bytes.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))
+      : header.includes('png') ? bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
+      : bytes.subarray(0, 4).toString() === 'RIFF' && bytes.subarray(8, 12).toString() === 'WEBP';
+    if (!valid || bytes.length > 64000) throw new BadRequestException('La imagen no es válida o es demasiado grande.');
+    await this.usersService.setProfilePhoto(userId, photo);
+    return { photo };
+  }
+
   async login(dto: LoginDto) {
     const user = await this.usersService.findForAuthentication(dto.identifier);
 
@@ -94,6 +116,7 @@ export class AuthService implements OnModuleInit {
         id: user.id,
         username: user.username,
         email: user.email,
+        photoUrl: '/auth/photo',
         roles: activeConjunto.roles,
         activeConjunto,
         conjuntos,
@@ -180,6 +203,7 @@ export class AuthService implements OnModuleInit {
         id: user.id,
         username: user.username,
         email: user.email,
+        photoUrl: '/auth/photo',
         roles: activeConjunto.roles,
         activeConjunto,
         conjuntos,
@@ -224,6 +248,7 @@ export class AuthService implements OnModuleInit {
         id: user.id,
         username: user.username,
         email: user.email,
+        photoUrl: '/auth/photo',
         roles: membership.roles,
         activeConjunto: membership,
         conjuntos,

@@ -1,10 +1,12 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
   Post,
+  Put,
 } from '@nestjs/common';
 
 import { Throttle } from '@nestjs/throttler';
@@ -98,6 +100,22 @@ export class AuthController {
     user: AuthenticatedUser,
   ) {
     return user;
+  }
+
+  @Get('photo')
+  photo(@CurrentUser() user: AuthenticatedUser) {
+    return this.authService.getProfilePhoto(user.userId);
+  }
+
+  @Delete('photo')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  deletePhoto(@CurrentUser() user: AuthenticatedUser) {
+    return this.authService.deleteProfilePhoto(user.userId);
+  }
+
+  @Put('photo')
+  updatePhoto(@CurrentUser() user: AuthenticatedUser, @Body() body: { photo: unknown }) {
+    return this.authService.updateProfilePhoto(user.userId, body.photo);
   }
 
   @Post('logout')

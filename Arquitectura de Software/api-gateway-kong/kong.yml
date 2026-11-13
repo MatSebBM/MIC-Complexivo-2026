@@ -40,6 +40,7 @@ services:
           - /api/v1/vehicles
           - /api/v1/properties
           - /api/v1/configuracion
+          - /api/v1/catastro
         strip_path: false
 
   # ==========================================

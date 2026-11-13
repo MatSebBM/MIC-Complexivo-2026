@@ -1,6 +1,15 @@
+export interface ConjuntoMembership {
+  id: number;
+  nombre: string;
+  codigo: string;
+  rol: string;
+}
+
 export interface AuthenticatedUser {
   userId: string;
   username: string;
   email: string;
   roles: string[];
+  activeConjunto?: ConjuntoMembership | null;
+  conjuntos?: ConjuntoMembership[];
 }

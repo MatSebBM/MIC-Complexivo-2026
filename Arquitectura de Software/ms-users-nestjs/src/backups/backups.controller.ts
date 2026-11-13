@@ -7,6 +7,7 @@ import {
   Param,
   ParseIntPipe,
   Post,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { BackupsService } from './backups.service.js';
@@ -37,9 +38,8 @@ export class BackupsController {
     @CurrentUser()
     currentUser: AuthenticatedUser,
   ) {
-    return this.backupsService.generateCoherentBackup(
-      conjuntoId,
-      currentUser.username,
+    throw new ServiceUnavailableException(
+      'La generación de respaldos está deshabilitada hasta garantizar una copia completa y coherente',
     );
   }
 

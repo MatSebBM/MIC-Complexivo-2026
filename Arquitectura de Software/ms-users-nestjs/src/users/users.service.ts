@@ -327,7 +327,7 @@ export class UsersService {
     const users = await this.usersRepository.query(
       `SELECT u.id, u.cedula, u.nombres, u.apellidos, u.username, u.email, u.telefono, u.estado,
               ucr.id as asignacion_id, r.rol, ucr.estado as asignacion_estado,
-              ucr.fecha_asignacion, ucr.fecha_baja, ucr.motivo_baja
+              ucr.fecha_asignacion, ucr.asignado_por, ucr.fecha_baja, ucr.motivo_baja
        FROM user_conjunto_roles ucr
        JOIN users u ON u.id = ucr.user_id AND u.fecha_eliminacion IS NULL
        JOIN roles r ON r.id = ucr.role_id
@@ -348,6 +348,7 @@ export class UsersService {
       rol: u.rol,
       asignacionEstado: u.asignacion_estado,
       fechaAsignacion: u.fecha_asignacion,
+      asignadoPor: u.asignado_por,
       fechaBaja: u.fecha_baja,
       motivoBaja: u.motivo_baja,
     }));

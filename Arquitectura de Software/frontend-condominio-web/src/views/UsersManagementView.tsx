@@ -4,24 +4,21 @@ import { useAuth } from '../context/AuthContext';
 import type { RoleType } from '../types/auth';
 
 interface ConjuntoUserRole {
-  id: number;
-  userId: string;
+  id: string;
+  asignacionId: string;
   username: string;
   email: string;
-  firstName: string;
-  lastName: string;
-  documentNumber: string;
-  phoneNumber?: string;
-  isActive: boolean;
-  roleId: number;
-  roleName: RoleType;
-  roleDescription: string;
-  assignedAt: string;
-  assignedBy?: string;
-  observaciones?: string;
-  revokedAt?: string;
+  nombres: string;
+  apellidos: string;
+  cedula: string;
+  telefono?: string;
+  estado: boolean;
+  rol: RoleType;
+  asignacionEstado: boolean;
+  fechaAsignacion: string;
+  asignadoPor?: string;
+  fechaBaja?: string;
   motivoBaja?: string;
-  bajaPor?: string;
 }
 
 export const UsersManagementView: React.FC = () => {
@@ -43,14 +40,14 @@ export const UsersManagementView: React.FC = () => {
   // Estados de formulario
   const [selectedUser, setSelectedUser] = useState<ConjuntoUserRole | null>(null);
   const [assignRoleName, setAssignRoleName] = useState<RoleType>('RESIDENTE');
-  const [assignObservaciones, setAssignObservaciones] = useState<string>('');
   const [actionMotivo, setActionMotivo] = useState<string>('');
   const [submitting, setSubmitting] = useState<boolean>(false);
 
-  const activeConjuntoId = user?.activeConjunto?.id || 1;
+  const activeConjuntoId = user?.activeConjunto?.id;
 
   const fetchUsers = async () => {
     try {
+      if (!activeConjuntoId) throw new Error('No hay conjunto activo');
       setLoading(true);
       setFeedbackMessage(null);
       const { data } = await apiClient.get<ConjuntoUserRole[]>(
@@ -76,11 +73,11 @@ export const UsersManagementView: React.FC = () => {
     const matchesSearch =
       u.username.toLowerCase().includes(searchTerm.toLowerCase()) ||
       u.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      `${u.firstName} ${u.lastName}`.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (u.documentNumber && u.documentNumber.includes(searchTerm));
+      `${u.nombres} ${u.apellidos}`.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (u.cedula && u.cedula.includes(searchTerm));
 
     const matchesRole =
-      roleFilter === 'TODOS' || u.roleName === roleFilter;
+      roleFilter === 'TODOS' || u.rol === roleFilter;
 
     return matchesSearch && matchesRole;
   });
@@ -91,10 +88,9 @@ export const UsersManagementView: React.FC = () => {
     if (!selectedUser) return;
     try {
       setSubmitting(true);
-      await apiClient.post(`/users/${selectedUser.userId}/roles/assign`, {
+      await apiClient.post(`/users/${selectedUser.id}/roles/assign`, {
         roleName: assignRoleName,
         conjuntoId: activeConjuntoId,
-        observaciones: assignObservaciones.trim() || undefined,
       });
       setFeedbackMessage({
         type: 'success',
@@ -122,14 +118,14 @@ export const UsersManagementView: React.FC = () => {
     }
     try {
       setSubmitting(true);
-      await apiClient.post(`/users/${selectedUser.userId}/roles/revoke`, {
-        roleName: selectedUser.roleName,
+      await apiClient.post(`/users/${selectedUser.id}/roles/revoke`, {
+        roleName: selectedUser.rol,
         conjuntoId: activeConjuntoId,
         motivo: actionMotivo.trim(),
       });
       setFeedbackMessage({
         type: 'success',
-        text: `Rol ${selectedUser.roleName} revocado con registro histórico (RN-17).`,
+        text: `Rol ${selectedUser.rol} revocado con registro histórico (RN-17).`,
       });
       setRevokeModalOpen(false);
       setActionMotivo('');
@@ -154,7 +150,7 @@ export const UsersManagementView: React.FC = () => {
     }
     try {
       setSubmitting(true);
-      await apiClient.post(`/users/${selectedUser.userId}/deactivate`, {
+      await apiClient.post(`/users/${selectedUser.id}/deactivate`, {
         motivo: actionMotivo.trim(),
       });
       setFeedbackMessage({
@@ -318,7 +314,7 @@ export const UsersManagementView: React.FC = () => {
                 </tr>
               ) : (
                 filteredUsers.map((u) => (
-                  <tr key={`${u.userId}-${u.roleName}`}>
+                  <tr key={u.asignacionId}>
                     <td className="ps-3">
                       <div className="d-flex align-items-center gap-2">
                         <div
@@ -330,26 +326,26 @@ export const UsersManagementView: React.FC = () => {
                         <div>
                           <span className="fw-semibold text-dark d-block">{u.username}</span>
                           <span className="text-muted" style={{ fontSize: '0.75rem' }}>
-                            {u.firstName} {u.lastName}
+                            {u.nombres} {u.apellidos}
                           </span>
                         </div>
                       </div>
                     </td>
                     <td>
                       <span className="d-block">{u.email}</span>
-                      {u.phoneNumber && (
+                      {u.telefono && (
                         <small className="text-muted">
                           <i className="bi bi-telephone me-1"></i>
-                          {u.phoneNumber}
+                          {u.telefono}
                         </small>
                       )}
                     </td>
                     <td>
-                      <code>{u.documentNumber || 'N/A'}</code>
+                      <code>{u.cedula || 'N/A'}</code>
                     </td>
-                    <td>{getRoleBadge(u.roleName)}</td>
+                    <td>{getRoleBadge(u.rol)}</td>
                     <td>
-                      {u.isActive ? (
+                      {u.asignacionEstado ? (
                         <span className="badge bg-success-subtle text-success border border-success-subtle">
                           <i className="bi bi-check-circle me-1"></i>
                           Activo
@@ -363,11 +359,11 @@ export const UsersManagementView: React.FC = () => {
                     </td>
                     <td>
                       <span className="d-block text-muted" style={{ fontSize: '0.75rem' }}>
-                        {u.assignedAt ? new Date(u.assignedAt).toLocaleDateString() : 'N/A'}
+                        {u.fechaAsignacion ? new Date(u.fechaAsignacion).toLocaleDateString() : 'N/A'}
                       </span>
-                      {u.assignedBy && (
+                      {u.asignadoPor && (
                         <span className="text-muted" style={{ fontSize: '0.70rem' }}>
-                          Por: {u.assignedBy}
+                          Por: {u.asignadoPor}
                         </span>
                       )}
                     </td>
@@ -380,7 +376,6 @@ export const UsersManagementView: React.FC = () => {
                           onClick={() => {
                             setSelectedUser(u);
                             setAssignRoleName('RESIDENTE');
-                            setAssignObservaciones('');
                             setAssignModalOpen(true);
                           }}
                         >
@@ -398,7 +393,7 @@ export const UsersManagementView: React.FC = () => {
                         >
                           <i className="bi bi-person-dash"></i>
                         </button>
-                        {u.isActive && (
+                        {u.asignacionEstado && (
                           <button
                             type="button"
                             className="btn btn-outline-danger"
@@ -457,16 +452,6 @@ export const UsersManagementView: React.FC = () => {
                       <option value="RESIDENTE">Residente / Copropietario</option>
                     </select>
                   </div>
-                  <div className="mb-3">
-                    <label className="form-label small fw-semibold">Observaciones (Opcional):</label>
-                    <textarea
-                      className="form-control form-control-sm"
-                      rows={2}
-                      placeholder="Motivo de la asignación o resolución de asamblea..."
-                      value={assignObservaciones}
-                      onChange={(e) => setAssignObservaciones(e.target.value)}
-                    ></textarea>
-                  </div>
                 </div>
                 <div className="modal-footer bg-light">
                   <button
@@ -510,7 +495,7 @@ export const UsersManagementView: React.FC = () => {
                 </div>
                 <div className="modal-body">
                   <p className="small text-secondary mb-3">
-                    ¿Está seguro de revocar el rol <strong>{selectedUser.roleName}</strong> al usuario{' '}
+                    ¿Está seguro de revocar el rol <strong>{selectedUser.rol}</strong> al usuario{' '}
                     <strong>{selectedUser.username}</strong>? Las sesiones asociadas serán invalidadas inmediatamente.
                   </p>
                   <div className="mb-3">

@@ -1,218 +1,122 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import axios from 'axios';
 import { apiClient } from '../api/client';
-import type { BlockSector, HousingUnit } from '../types/property';
+import { useAuth } from '../context/AuthContext';
 
-export const UnitsView: React.FC = () => {
-  const [units, setUnits] = useState<HousingUnit[]>([]);
-  const [blocks, setBlocks] = useState<BlockSector[]>([]);
-  const [searchCatastro, setSearchCatastro] = useState('');
-  const [selectedBlock, setSelectedBlock] = useState<string>('');
-  const [isLoading, setIsLoading] = useState(true);
+type Vivienda = { id: string; codigo: string; tipo: string; ubicacion: string; area_m2: string; alicuota_pct: string; activa: boolean };
+type Persona = { id: string; identificacion: string; nombres: string; telefono: string; correo: string; activa: boolean; usuario_id: string | null };
+type Titular = { persona_id: string; porcentaje: string; mandatario: boolean };
+type Historial = { vivienda: Vivienda; titularidades: Array<Record<string, string>>; ocupaciones: Array<Record<string, string>>; vehiculos: Array<Record<string, string>>; anexos: Array<Record<string, string>>; visitas: Array<Record<string, string>> };
+const hoy = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+const detalleError = (err: unknown) => axios.isAxiosError(err) && typeof err.response?.data?.detail === 'string' ? err.response.data.detail : 'No se pudo completar la operación. Verifique los datos.';
+const viviendaVacia = { codigo:'', tipo:'CASA', ubicacion:'', area_m2:'', alicuota_pct:'' };
+const personaVacia = { identificacion:'', nombres:'', telefono:'', correo:'' };
 
-  const fetchData = async () => {
-    setIsLoading(true);
+export function UnitsView() {
+  const { user } = useAuth();
+  const admin = user?.roles.includes('ADMIN') ?? false;
+  const editaPersonas = admin || !!user?.roles.includes('SECRETARIO');
+  const [viviendas, setViviendas] = useState<Vivienda[]>([]);
+  const [personas, setPersonas] = useState<Persona[]>([]);
+  const [vivienda, setVivienda] = useState(viviendaVacia);
+  const [persona, setPersona] = useState(personaVacia);
+  const [titulares, setTitulares] = useState<Titular[]>([{ persona_id:'', porcentaje:'100', mandatario:false }]);
+  const [seleccion, setSeleccion] = useState('');
+  const [fecha, setFecha] = useState(hoy);
+  const [historial, setHistorial] = useState<Historial | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [mensaje, setMensaje] = useState('');
+  const [busqueda, setBusqueda] = useState('');
+
+  const cargar = useCallback(async () => {
+    setLoading(true); setError(''); setHistorial(null); setSeleccion('');
     try {
-      const [resUnits, resBlocks] = await Promise.all([
-        apiClient.get<HousingUnit[]>('/units', {
-          params: {
-            block_id: selectedBlock || undefined,
-          },
-        }),
-        apiClient.get<BlockSector[]>('/blocks'),
+      const [resViviendas, resPersonas] = await Promise.all([
+        apiClient.get<Vivienda[]>('/catastro/viviendas'), apiClient.get<Persona[]>('/catastro/personas'),
       ]);
-      setUnits(resUnits.data);
-      setBlocks(resBlocks.data);
-    } catch (err) {
-      console.error('Error fetching units:', err);
-    } finally {
-      setIsLoading(false);
-    }
+      setViviendas(resViviendas.data); setPersonas(resPersonas.data);
+    } catch (err) { setError(detalleError(err)); }
+    finally { setLoading(false); }
+  }, [user?.activeConjunto?.id]);
+  useEffect(() => { void cargar(); }, [cargar]);
+
+  const ejecutar = async (fn: () => Promise<unknown>, texto: string) => {
+    setBusy(true); setError(''); setMensaje('');
+    try { await fn(); await cargar(); setMensaje(texto); }
+    catch (err) { setError(detalleError(err)); }
+    finally { setBusy(false); }
   };
-
-  useEffect(() => {
-    fetchData();
-  }, [selectedBlock]);
-
-  const filteredUnits = units.filter((u) =>
-    u.codigo_catastral.toLowerCase().includes(searchCatastro.toLowerCase()) ||
-    u.numero_unidad.toLowerCase().includes(searchCatastro.toLowerCase())
-  );
-
-  const formatTipo = (tipo: string) => {
-    switch (tipo) {
-      case 'DEPARTAMENTO':
-        return 'Departamento';
-      case 'CASA_CONSTRUIDA':
-        return 'Casa / Villa';
-      case 'COMERCIAL':
-        return 'Local Comercial';
-      default:
-        return tipo.replace('_', ' ');
-    }
+  const guardarVivienda = (event: React.FormEvent) => {
+    event.preventDefault(); void ejecutar(async () => {
+      await apiClient.post('/catastro/viviendas', vivienda); setVivienda(viviendaVacia);
+    }, 'Vivienda registrada.');
   };
-
-  return (
-    <div className="container-fluid p-0">
-      {/* Encabezado */}
-      <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3 bg-white p-3 rounded-3 border shadow-xs">
-        <div>
-          <div className="d-flex align-items-center gap-2 mb-1">
-            <span className="badge bg-primary-subtle text-primary border border-primary-subtle p-1.5 rounded-2">
-              <i className="bi bi-houses-fill fs-5"></i>
-            </span>
-            <h4 className="fw-bold text-dark mb-0">Catálogo de Viviendas e Inmuebles</h4>
-          </div>
-          <p className="text-secondary small mb-0">
-            Unidades habitacionales del conjunto, coeficientes de alícuotas, parqueaderos y bodegas tituladas
-          </p>
-        </div>
-      </div>
-
-      {/* Tarjetas de Resumen KPI con Iconos Bootstrap */}
-      <div className="row g-3 mb-4">
-        <div className="col-12 col-md-4">
-          <div className="card shadow-xs border-0 border-start border-primary border-4 h-100 rounded-3">
-            <div className="card-body p-3 d-flex align-items-center justify-content-between">
-              <div>
-                <span className="text-secondary small fw-bold text-uppercase d-block mb-1">
-                  Total Viviendas
-                </span>
-                <h3 className="fw-bold text-dark mb-0">{units.length} Unidades</h3>
-              </div>
-              <div className="bg-primary-subtle text-primary p-2.5 rounded-3 d-flex align-items-center justify-content-center">
-                <i className="bi bi-houses fs-3"></i>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="col-12 col-md-4">
-          <div className="card shadow-xs border-0 border-start border-info border-4 h-100 rounded-3">
-            <div className="card-body p-3 d-flex align-items-center justify-content-between">
-              <div>
-                <span className="text-secondary small fw-bold text-uppercase d-block mb-1">
-                  Sectores / Torres
-                </span>
-                <h3 className="fw-bold text-dark mb-0">{blocks.length} Bloques</h3>
-              </div>
-              <div className="bg-info-subtle text-info p-2.5 rounded-3 d-flex align-items-center justify-content-center">
-                <i className="bi bi-diagram-3 fs-3"></i>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="col-12 col-md-4">
-          <div className="card shadow-xs border-0 border-start border-success border-4 h-100 rounded-3">
-            <div className="card-body p-3 d-flex align-items-center justify-content-between">
-              <div>
-                <span className="text-secondary small fw-bold text-uppercase d-block mb-1">
-                  Suma de Alícuotas
-                </span>
-                <h3 className="fw-bold text-success mb-0">
-                  {(units.reduce((acc, u) => acc + Number(u.alicuota_coeficiente || 0), 0) * 100).toFixed(1)}%
-                </h3>
-              </div>
-              <div className="bg-success-subtle text-success p-2.5 rounded-3 d-flex align-items-center justify-content-center">
-                <i className="bi bi-pie-chart fs-3"></i>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Barra de Búsqueda y Filtros con Input Group */}
-      <div className="card shadow-xs border-0 mb-4 rounded-3">
-        <div className="card-body p-3">
-          <div className="row g-2">
-            <div className="col-12 col-md-8">
-              <div className="input-group">
-                <span className="input-group-text bg-light text-secondary">
-                  <i className="bi bi-search"></i>
-                </span>
-                <input
-                  type="text"
-                  value={searchCatastro}
-                  onChange={(e) => setSearchCatastro(e.target.value)}
-                  placeholder="Buscar por número de vivienda, departamento o clave catastral..."
-                  className="form-control"
-                />
-              </div>
-            </div>
-            <div className="col-12 col-md-4">
-              <select
-                value={selectedBlock}
-                onChange={(e) => setSelectedBlock(e.target.value)}
-                className="form-select"
-              >
-                <option value="">Todos los Sectores / Torres</option>
-                {blocks.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.codigo} - {b.nombre}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Tabla de Viviendas */}
-      <div className="card shadow-xs border-0 rounded-3">
-        <div className="card-body p-0">
-          {isLoading ? (
-            <div className="text-center py-5">
-              <div className="spinner-border text-primary" role="status">
-                <span className="visually-hidden">Cargando...</span>
-              </div>
-            </div>
-          ) : filteredUnits.length === 0 ? (
-            <div className="text-center py-5 text-muted">
-              <i className="bi bi-search fs-2 d-block mb-1 text-muted"></i>
-              <p className="mb-0">No se encontraron viviendas registradas con ese criterio</p>
-            </div>
-          ) : (
-            <div className="table-responsive">
-              <table className="table table-hover mb-0 align-middle">
-                <thead className="table-light small text-uppercase fw-semibold text-secondary">
-                  <tr>
-                    <th className="py-3 px-4"><i className="bi bi-house me-1"></i> Vivienda</th>
-                    <th className="py-3 px-4"><i className="bi bi-geo me-1"></i> Sector / Torre</th>
-                    <th className="py-3 px-4"><i className="bi bi-tag me-1"></i> Tipo</th>
-                    <th className="py-3 px-4">Área (m²)</th>
-                    <th className="py-3 px-4">Alícuota</th>
-                    <th className="py-3 px-4">Parqueaderos / Bodegas</th>
-                    <th className="py-3 px-4"><i className="bi bi-qr-code me-1"></i> Clave Catastral</th>
-                  </tr>
-                </thead>
-                <tbody className="small">
-                  {filteredUnits.map((unit) => (
-                    <tr key={unit.id}>
-                      <td className="py-3 px-4 fw-bold text-dark">{unit.numero_unidad}</td>
-                      <td className="py-3 px-4 text-secondary">
-                        {unit.block?.codigo ? `${unit.block.codigo} (${unit.block.nombre})` : 'Sector Principal'}
-                      </td>
-                      <td className="py-3 px-4">
-                        <span className="badge bg-secondary-subtle text-secondary border">
-                          {formatTipo(unit.tipo_lote)}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4 fw-semibold">{unit.area_m2} m²</td>
-                      <td className="py-3 px-4 font-monospace text-primary fw-bold">
-                        {(Number(unit.alicuota_coeficiente) * 100).toFixed(2)}%
-                      </td>
-                      <td className="py-3 px-4 text-muted">
-                        {unit.parqueaderos} Parq. / {unit.bodegas} Bod.
-                      </td>
-                      <td className="py-3 px-4 font-monospace text-muted small">{unit.codigo_catastral}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-};
+  const guardarPersona = (event: React.FormEvent) => {
+    event.preventDefault(); void ejecutar(async () => {
+      await apiClient.post('/catastro/personas', persona); setPersona(personaVacia);
+    }, 'Persona registrada.');
+  };
+  const guardarTitulares = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!seleccion) { setError('Seleccione una vivienda.'); return; }
+    const suma = titulares.reduce((total, titular) => total + Number(titular.porcentaje), 0);
+    if (Math.abs(suma - 100) > 0.001) { setError('Los porcentajes de propiedad deben sumar 100 %.'); return; }
+    void ejecutar(() => apiClient.post(`/catastro/viviendas/${seleccion}/titularidades`, { fecha_inicio: fecha, titulares }), 'Titularidad registrada.');
+  };
+  const verHistorial = async (id: string) => {
+    setError('');
+    try { const { data } = await apiClient.get<Historial>(`/catastro/viviendas/${id}/historial`); setHistorial(data); }
+    catch (err) { setError(detalleError(err)); }
+  };
+  const vincular = async (p: Persona) => {
+    const id = window.prompt(`Identificador de usuario para ${p.nombres}:`);
+    if (!id) return;
+    await ejecutar(() => apiClient.post(`/catastro/personas/${p.id}/vinculo-usuario`, { usuario_id:id }), 'Cuenta vinculada.');
+  };
+  const editarPersona = async (p: Persona) => {
+    const nombres = window.prompt('Nombres:', p.nombres); if (!nombres) return;
+    const telefono = window.prompt('Teléfono:', p.telefono); if (!telefono) return;
+    const correo = window.prompt('Correo:', p.correo); if (!correo) return;
+    await ejecutar(() => apiClient.patch(`/catastro/personas/${p.id}`, { nombres, telefono, correo }), 'Persona actualizada.');
+  };
+  const filtradas = viviendas.filter(v => `${v.codigo} ${v.ubicacion}`.toLowerCase().includes(busqueda.toLowerCase()));
+  const total = viviendas.filter(v => v.activa).reduce((acc, v) => acc + Number(v.alicuota_pct), 0);
+  return <div className="container-fluid p-0">
+    <h1 className="h3">Viviendas y copropietarios</h1>
+    <p className="text-secondary">Conjunto: {user?.activeConjunto?.nombre}. Alícuotas registradas: {total.toFixed(4)} %.</p>
+    {error && <div className="alert alert-danger" role="alert">{error}</div>}
+    {mensaje && <div className="alert alert-success" role="status">{mensaje}</div>}
+    {loading ? <p>Cargando…</p> : <>
+      <label className="form-label w-100">Buscar vivienda<input className="form-control" value={busqueda} onChange={e => setBusqueda(e.target.value)} /></label>
+      <div className="table-responsive mb-4"><table className="table table-striped"><thead><tr><th>Código</th><th>Tipo</th><th>Ubicación</th><th>Área</th><th>Alícuota</th><th>Historial</th></tr></thead><tbody>
+        {filtradas.map(v => <tr key={v.id}><td>{v.codigo}</td><td>{v.tipo}</td><td>{v.ubicacion}</td><td>{v.area_m2} m²</td><td>{v.alicuota_pct} %</td><td><button type="button" className="btn btn-sm btn-outline-primary" onClick={() => void verHistorial(v.id)}>Consultar</button></td></tr>)}
+        {!filtradas.length && <tr><td colSpan={6}>No hay viviendas registradas.</td></tr>}
+      </tbody></table></div>
+      {historial && <section className="card mb-4"><div className="card-body"><div className="d-flex justify-content-between"><h2 className="h5">Historial: {historial.vivienda.codigo}</h2><button type="button" className="btn-close" aria-label="Cerrar historial" onClick={() => setHistorial(null)} /></div>
+        {(['titularidades','ocupaciones','vehiculos','anexos','visitas'] as const).map(key => <div key={key} className="mt-3"><h3 className="h6 text-capitalize">{key}</h3>{historial[key].length ? <ul>{historial[key].map((row, i) => <li key={row.id || i}>{[row.nombres || row.codigo || row.placa, row.fecha_inicio || row.inicio, row.fecha_fin || row.fin, row.motivo_fin || row.motivo_cancelacion].filter(Boolean).join(' · ')}</li>)}</ul> : <p className="text-secondary small">Sin registros.</p>}</div>)}
+      </div></section>}
+      {admin && <form className="card mb-4" onSubmit={guardarVivienda}><div className="card-body"><h2 className="h5">Registrar vivienda</h2><div className="row g-3">
+        <label className="col-md-4">Código<input required maxLength={50} className="form-control" value={vivienda.codigo} onChange={e => setVivienda({...vivienda,codigo:e.target.value})} /></label>
+        <label className="col-md-4">Tipo<select className="form-select" value={vivienda.tipo} onChange={e => setVivienda({...vivienda,tipo:e.target.value})}><option value="CASA">Casa</option><option value="DEPARTAMENTO">Departamento</option></select></label>
+        <label className="col-md-4">Ubicación<input required maxLength={200} className="form-control" value={vivienda.ubicacion} onChange={e => setVivienda({...vivienda,ubicacion:e.target.value})} /></label>
+        <label className="col-md-4">Área m²<input required type="number" min="0.01" step="0.01" className="form-control" value={vivienda.area_m2} onChange={e => setVivienda({...vivienda,area_m2:e.target.value})} /></label>
+        <label className="col-md-4">Alícuota %<input required type="number" min="0" max="100" step="0.0001" className="form-control" value={vivienda.alicuota_pct} onChange={e => setVivienda({...vivienda,alicuota_pct:e.target.value})} /></label>
+      </div><button className="btn btn-primary mt-3" disabled={busy}>Registrar vivienda</button></div></form>}
+      <section className="card mb-4"><div className="card-body"><h2 className="h5">Personas</h2><div className="table-responsive"><table className="table"><thead><tr><th>Identificación</th><th>Nombre</th><th>Contacto</th><th>Cuenta</th><th>Acciones</th></tr></thead><tbody>{personas.map(p => <tr key={p.id}><td>{p.identificacion}</td><td>{p.nombres}</td><td>{p.telefono}<br />{p.correo}</td><td>{p.usuario_id ? 'Vinculada' : 'Sin vincular'}</td><td>{editaPersonas && <button type="button" className="btn btn-sm btn-outline-secondary me-2" onClick={() => void editarPersona(p)}>Editar</button>}{admin && !p.usuario_id && <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => void vincular(p)}>Vincular cuenta</button>}</td></tr>)}</tbody></table></div>
+      {editaPersonas && <form onSubmit={guardarPersona}><h3 className="h6">Registrar persona</h3><div className="row g-2">{(['identificacion','nombres','telefono','correo'] as const).map(k => <label key={k} className="col-md-3 text-capitalize">{k}<input required type={k === 'correo' ? 'email' : 'text'} className="form-control" value={persona[k]} onChange={e => setPersona({...persona,[k]:e.target.value})} /></label>)}</div><button className="btn btn-primary mt-3" disabled={busy}>Registrar persona</button></form>}</div></section>
+      {admin && <form className="card mb-4" onSubmit={guardarTitulares}><div className="card-body"><h2 className="h5">Registrar titularidad inicial</h2>
+        <label className="form-label">Vivienda<select required className="form-select" value={seleccion} onChange={e => setSeleccion(e.target.value)}><option value="">Seleccione</option>{viviendas.filter(v => v.activa).map(v => <option key={v.id} value={v.id}>{v.codigo}</option>)}</select></label>
+        <label className="form-label ms-3">Fecha de inicio<input type="date" required className="form-control" value={fecha} onChange={e => setFecha(e.target.value)} /></label>
+        {titulares.map((t,i) => <div className="row g-2 align-items-end mb-2" key={i}>
+          <label className="col-md-4">Persona<select required className="form-select" value={t.persona_id} onChange={e => setTitulares(titulares.map((x,n) => n===i ? {...x,persona_id:e.target.value} : x))}><option value="">Seleccione</option>{personas.filter(p => p.activa).map(p => <option key={p.id} value={p.id}>{p.nombres} — {p.identificacion}</option>)}</select></label>
+          <label className="col-md-3">Propiedad %<input required type="number" min="0.01" max="100" step="0.01" className="form-control" value={t.porcentaje} onChange={e => setTitulares(titulares.map((x,n) => n===i ? {...x,porcentaje:e.target.value} : x))} /></label>
+          <label className="col-md-2"><input type="radio" name="mandatario" checked={t.mandatario} onChange={() => setTitulares(titulares.map((x,n) => ({...x,mandatario:n===i})))} /> Mandatario</label>
+          {titulares.length > 1 && <div className="col-md-2"><button type="button" className="btn btn-outline-danger" onClick={() => setTitulares(titulares.filter((_,n) => n!==i))}>Quitar</button></div>}
+        </div>)}
+        <button type="button" className="btn btn-outline-primary me-2" onClick={() => setTitulares([...titulares,{persona_id:'',porcentaje:'',mandatario:false}])}>Agregar propietario</button><button className="btn btn-primary" disabled={busy}>Registrar titularidad</button>
+      </div></form>}
+    </>}
+  </div>;
+}

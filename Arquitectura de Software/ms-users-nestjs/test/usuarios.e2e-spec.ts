@@ -1,0 +1,60 @@
+import { Test } from '@nestjs/testing';
+import { INestApplication, ValidationPipe, VersioningType } from '@nestjs/common';
+import { DataSource } from 'typeorm';
+import request from 'supertest';
+import * as argon2 from 'argon2';
+import { AppModule } from '../src/app.module.js';
+
+const enabled = process.env.SPRINT1_E2E === 'true' && process.env.DB_DATABASE?.startsWith('test_');
+(enabled ? describe : describe.skip)('Usuarios por conjunto con PostgreSQL (e2e)', () => {
+  let app: INestApplication;
+  let db: DataSource;
+  let token: string;
+  let adminId: string;
+  let otherId: string;
+  beforeAll(async () => {
+    const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = module.createNestApplication();
+    app.setGlobalPrefix('api');
+    app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
+    app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
+    await app.init();
+    db = app.get(DataSource);
+    const hash = await argon2.hash('clave-segura-e2e-123');
+    const admins = await db.query(`INSERT INTO users (cedula,nombres,apellidos,fecha_nacimiento,username,email,telefono,password)
+      VALUES ('1234567890','Admin','Prueba','2000-01-01','admin_e2e','admin@example.com','0999999999',$1) RETURNING id`, [hash]);
+    adminId = admins[0].id;
+    const otros = await db.query(`INSERT INTO users (cedula,nombres,apellidos,fecha_nacimiento,username,email,telefono,password)
+      VALUES ('1234567891','Otro','Usuario','2000-01-01','otro_e2e','otro@example.com','0999999998',$1) RETURNING id`, [hash]);
+    otherId = otros[0].id;
+    await db.query("INSERT INTO conjuntos (id,nombre,codigo) VALUES (101,'Uno','UNO'),(102,'Dos','DOS')");
+    await db.query(`INSERT INTO user_conjunto_roles (user_id,conjunto_id,role_id)
+      SELECT $1,101,id FROM roles WHERE rol='ADMIN'`, [adminId]);
+    await db.query(`INSERT INTO user_conjunto_roles (user_id,conjunto_id,role_id)
+      SELECT $1,102,id FROM roles WHERE rol='RESIDENTE'`, [otherId]);
+    const login = await request(app.getHttpServer()).post('/api/v1/auth/login').send({ identifier: 'admin_e2e', password: 'clave-segura-e2e-123' }).expect(200);
+    token = login.body.accessToken;
+  }, 30000);
+  afterAll(async () => { if (app) await app.close(); });
+
+  it('restringe consultas y asignaciones de otros conjuntos', async () => {
+    await request(app.getHttpServer()).get('/api/v1/users/conjunto/102').set('Authorization', `Bearer ${token}`).expect(403);
+    await request(app.getHttpServer()).post(`/api/v1/users/${otherId}/roles/assign`).set('Authorization', `Bearer ${token}`).send({ conjuntoId: 102, roleName: 'ADMIN' }).expect(403);
+    await request(app.getHttpServer()).post(`/api/v1/users/${otherId}/roles/assign`).set('Authorization', `Bearer ${token}`).send({ conjuntoId: 101, roleName: 'ADMIN' }).expect(403);
+  });
+  it('crea usuario, conserva historial y revoca su sesión', async () => {
+    const created = await request(app.getHttpServer()).post('/api/v1/users').set('Authorization', `Bearer ${token}`).send({
+      cedula:'1234567892', nombres:'Residente', apellidos:'Prueba', fechaNacimiento:'2000-01-01', username:'nuevo_e2e', email:'nuevo@example.com', telefono:'0999999997', password:'clave-segura-e2e-123', roleName:'RESIDENTE',
+    }).expect(201);
+    const userId = created.body.id;
+    const login = await request(app.getHttpServer()).post('/api/v1/auth/login').send({ identifier:'nuevo_e2e', password:'clave-segura-e2e-123' }).expect(200);
+    const residentToken = login.body.accessToken;
+    await request(app.getHttpServer()).post(`/api/v1/users/${userId}/roles/revoke`).set('Authorization', `Bearer ${token}`).send({ conjuntoId:101, roleName:'RESIDENTE', motivo:'Fin de contrato' }).expect(201);
+    await request(app.getHttpServer()).get('/api/v1/auth/me').set('Authorization', `Bearer ${residentToken}`).expect(401);
+    await request(app.getHttpServer()).post(`/api/v1/users/${userId}/roles/assign`).set('Authorization', `Bearer ${token}`).send({ conjuntoId:101, roleName:'RESIDENTE' }).expect(201);
+    const rows = await db.query('SELECT estado,motivo_baja FROM user_conjunto_roles WHERE user_id=$1 ORDER BY fecha_asignacion', [userId]);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({ estado:false, motivo_baja:'Fin de contrato' });
+    expect(rows[1].estado).toBe(true);
+  }, 30000);
+});

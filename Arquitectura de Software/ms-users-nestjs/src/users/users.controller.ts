@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   HttpCode,
   HttpStatus,
@@ -30,6 +31,18 @@ import type { AuthenticatedUser } from '../auth/interfaces/authenticated-user/au
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
+  private requireScope(user: AuthenticatedUser, conjuntoId: number): void {
+    if (!user.activeConjunto || user.activeConjunto.id !== conjuntoId) {
+      throw new ForbiddenException('El conjunto solicitado no corresponde a la sesión');
+    }
+  }
+
+  private async requireTarget(user: AuthenticatedUser, id: string): Promise<void> {
+    if (!user.activeConjunto || !(await this.usersService.findUserMembershipInConjunto(id, user.activeConjunto.id))) {
+      throw new ForbiddenException('El usuario no pertenece al conjunto activo');
+    }
+  }
+
   @Post()
   @Roles('ADMIN')
   @Throttle({
@@ -42,7 +55,7 @@ export class UsersController {
     @Body()
     dto: CreateUserDto,
   ) {
-    return this.usersService.create(dto);
+    throw new ForbiddenException('Creación de usuarios temporalmente deshabilitada hasta aplicar aislamiento por conjunto');
   }
 
   @Get()
@@ -51,7 +64,7 @@ export class UsersController {
     @Query()
     pagination: PaginationQueryDto,
   ) {
-    return this.usersService.findAll(pagination);
+    throw new ForbiddenException('Use el listado del conjunto activo');
   }
 
   @Get('conjunto/:conjuntoId')
@@ -59,13 +72,15 @@ export class UsersController {
   findByConjunto(
     @Param('conjuntoId', ParseIntPipe)
     conjuntoId: number,
+    @CurrentUser() currentUser: AuthenticatedUser,
   ) {
+    this.requireScope(currentUser, conjuntoId);
     return this.usersService.findUsersByConjunto(conjuntoId);
   }
 
   @Post(':id/roles/assign')
   @Roles('ADMIN', 'PRESIDENTE')
-  assignRole(
+  async assignRole(
     @Param('id', new ParseUUIDPipe({ version: '4' }))
     id: string,
     @Body()
@@ -73,6 +88,8 @@ export class UsersController {
     @CurrentUser()
     currentUser: AuthenticatedUser,
   ) {
+    this.requireScope(currentUser, dto.conjuntoId);
+    await this.requireTarget(currentUser, id);
     return this.usersService.assignConjuntoRole(
       id,
       dto.conjuntoId,
@@ -83,7 +100,7 @@ export class UsersController {
 
   @Post(':id/roles/revoke')
   @Roles('ADMIN', 'PRESIDENTE')
-  revokeRole(
+  async revokeRole(
     @Param('id', new ParseUUIDPipe({ version: '4' }))
     id: string,
     @Body()
@@ -91,6 +108,8 @@ export class UsersController {
     @CurrentUser()
     currentUser: AuthenticatedUser,
   ) {
+    this.requireScope(currentUser, dto.conjuntoId);
+    await this.requireTarget(currentUser, id);
     return this.usersService.revokeConjuntoRole(
       id,
       dto.conjuntoId,
@@ -110,11 +129,7 @@ export class UsersController {
     @CurrentUser()
     currentUser: AuthenticatedUser,
   ) {
-    return this.usersService.deactivateUserWithReason(
-      id,
-      dto.motivo,
-      currentUser.userId,
-    );
+    throw new ForbiddenException('Desactivación global temporalmente deshabilitada');
   }
 
   @Get('cedula/:cedula')
@@ -123,7 +138,7 @@ export class UsersController {
     @Param('cedula', CedulaPipe)
     cedula: string,
   ) {
-    return this.usersService.findByCedula(cedula);
+    throw new ForbiddenException('Consulta global temporalmente deshabilitada');
   }
 
   @Get(':id')
@@ -137,7 +152,7 @@ export class UsersController {
     )
     id: string,
   ) {
-    return this.usersService.findOne(id);
+    throw new ForbiddenException('Consulta global temporalmente deshabilitada');
   }
 
   @Patch(':id')
@@ -154,7 +169,7 @@ export class UsersController {
     @Body()
     dto: UpdateUserDto,
   ) {
-    return this.usersService.update(id, dto);
+    throw new ForbiddenException('Edición global temporalmente deshabilitada');
   }
 
   @Delete(':id')
@@ -169,6 +184,6 @@ export class UsersController {
     )
     id: string,
   ): Promise<void> {
-    await this.usersService.remove(id);
+    throw new ForbiddenException('Eliminación global deshabilitada');
   }
 }

@@ -3,6 +3,7 @@ import axios from 'axios';
 import { SectionTabs } from '../components/SectionTabs';
 import { apiClient } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { moduleAccess } from '../config/moduleAccess';
 
 type Proyecto = { nombre: string; direccion: string; representante_legal: string; reglamento: string; tipo_proyecto: 'CONJUNTO' | 'CONDOMINIO'; tipo_desarrollo: 'HORIZONTAL' | 'VERTICAL'; regimen_propiedad: string };
 type Cargo = { nombre: string; asignacion: 'ELECCION' | 'TURNO'; limite_gasto: number; unidad_limite: 'ALICUOTAS' | 'SALARIOS_BASICOS' };
@@ -79,7 +80,7 @@ export function ConfiguracionView() {
     <h1 className="h3 mb-2">Configuración del conjunto</h1>
     {mensaje && <div role="alert" className={`alert alert-${mensaje.tipo}`}>{mensaje.texto}</div>}
     {!guardadoProyecto && !mensaje && <div className="alert alert-info">Este conjunto aún no tiene datos de configuración.</div>}
-    <SectionTabs sections={[{ id: 'general', label: 'Datos generales', content: <form className="card mb-4" onSubmit={guardarProyecto}>
+    <SectionTabs sections={[{ id: 'general', label: 'Datos generales', allowedRoles: moduleAccess.configuracion.tabs.general, content: <form className="card mb-4" onSubmit={guardarProyecto}>
       <div className="card-body"><h2 className="h5">Datos generales</h2><fieldset disabled={!esAdmin || guardando} className="row g-3">
         {input('Nombre', proyecto.nombre, v => setProyecto({ ...proyecto, nombre: v }))}
         {input('Dirección', proyecto.direccion, v => setProyecto({ ...proyecto, direccion: v }))}
@@ -91,7 +92,7 @@ export function ConfiguracionView() {
         {esAdmin && <div><button className="btn btn-primary" disabled={guardando}>Guardar datos</button></div>}
       </fieldset></div>
     </form>
-    }, ...(guardadoProyecto ? [{ id: 'parameters', label: 'Parámetros', content: <form className="card mb-4" onSubmit={guardarParametros}><div className="card-body"><h2 className="h5">Parámetros</h2>
+    }, ...(guardadoProyecto ? [{ id: 'parameters', label: 'Parámetros', allowedRoles: moduleAccess.configuracion.tabs.parameters, content: <form className="card mb-4" onSubmit={guardarParametros}><div className="card-body"><h2 className="h5">Parámetros</h2>
       <p className="text-secondary small">Los cambios posteriores a la primera versión rigen desde el primer día de un mes futuro.</p>
       <fieldset disabled={!esAdmin || guardando} className="row g-3">
         {input('Vigente desde', vigencia, setVigencia, 'date')}

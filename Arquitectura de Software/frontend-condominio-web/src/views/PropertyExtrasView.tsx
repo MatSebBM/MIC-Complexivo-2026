@@ -3,6 +3,7 @@ import axios from 'axios';
 import { SectionTabs } from '../components/SectionTabs';
 import { apiClient } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { moduleAccess } from '../config/moduleAccess';
 
 type Vivienda = { id: string; codigo: string; activa: boolean };
 type Anexo = { id: number; codigo: string; tipo: 'PARQUEADERO' | 'BODEGA'; asignacion_id: string | null; vivienda_id: string | null; fecha_inicio: string | null };
@@ -49,7 +50,7 @@ export function PropertyExtrasView() {
     <p className="text-secondary">Conjunto: {user?.activeConjunto?.nombre}. Las asignaciones y cancelaciones conservan su historial.</p>
     {error && <div className="alert alert-danger" role="alert">{error}</div>}
     {mensaje && <div className="alert alert-success" role="status">{mensaje}</div>}
-    <SectionTabs sections={[{ id: 'extras', label: 'Anexos', content: <section className="card mb-4"><div className="card-body"><h2 className="h5">Anexos</h2>
+    <SectionTabs sections={[{ id: 'extras', label: 'Anexos', allowedRoles: moduleAccess.propertyExtras.tabs.extras, content: <section className="card mb-4"><div className="card-body"><h2 className="h5">Anexos</h2>
       <div className="table-responsive"><table className="table table-sm"><thead><tr><th>Código</th><th>Tipo</th><th>Vivienda activa</th><th>Acción</th></tr></thead><tbody>{anexos.map(item => <tr key={item.id}><td>{item.codigo}</td><td>{item.tipo}</td><td>{item.vivienda_id ? viviendas.find(v => v.id === item.vivienda_id)?.codigo || item.vivienda_id : 'Sin asignar'}</td><td>{item.asignacion_id && <button className="btn btn-sm btn-outline-danger" type="button" disabled={busy} onClick={() => { const motivo = window.prompt('Motivo de finalización (mínimo 5 caracteres):'); if (motivo) void ejecutar(() => apiClient.post(`/catastro/asignaciones-anexo/${item.asignacion_id}/finalizar`, { fecha_fin: hoy(), motivo }), 'Asignación finalizada.'); }}>Finalizar</button>}</td></tr>)}</tbody></table></div>
       <form className="row g-2 mb-3" onSubmit={event => { event.preventDefault(); void ejecutar(async () => { await apiClient.post('/catastro/anexos', anexo); setAnexo({ codigo: '', tipo: 'PARQUEADERO' }); }, 'Anexo registrado.'); }}>
         <label className="col-md-4">Código<input required className="form-control" value={anexo.codigo} onChange={e => setAnexo({ ...anexo, codigo: e.target.value })} /></label>
@@ -62,7 +63,7 @@ export function PropertyExtrasView() {
         <label className="col-md-2">Inicio<input required type="date" max={hoy()} className="form-control" value={asignacion.fecha_inicio} onChange={e => setAsignacion({ ...asignacion, fecha_inicio: e.target.value })} /></label>
         <div className="col-md-2 d-flex align-items-end"><button className="btn btn-outline-primary" disabled={busy}>Asignar</button></div>
       </form>
-    </div></section> }, { id: 'visits', label: 'Visitas', content: <section className="card"><div className="card-body"><h2 className="h5">Autorizaciones de visita</h2>
+    </div></section> }, { id: 'visits', label: 'Visitas', allowedRoles: moduleAccess.propertyExtras.tabs.visits, content: <section className="card"><div className="card-body"><h2 className="h5">Autorizaciones de visita</h2>
       <div className="table-responsive"><table className="table table-sm"><thead><tr><th>Vivienda</th><th>Placa</th><th>Desde</th><th>Hasta</th><th>Estado</th><th>Acción</th></tr></thead><tbody>{visitas.map(item => <tr key={item.id}><td>{viviendas.find(v => v.id === item.vivienda_id)?.codigo || item.vivienda_id}</td><td>{item.placa}</td><td>{item.inicio}</td><td>{item.fin}</td><td>{item.cancelada_en ? `Cancelada: ${item.motivo_cancelacion}` : 'Vigente'}</td><td>{!item.cancelada_en && <button className="btn btn-sm btn-outline-danger" type="button" disabled={busy} onClick={() => { const motivo = window.prompt('Motivo de cancelación (mínimo 5 caracteres):'); if (motivo) void ejecutar(() => apiClient.post(`/catastro/visitas/${item.id}/cancelar`, { motivo }), 'Visita cancelada.'); }}>Cancelar</button>}</td></tr>)}</tbody></table></div>
       <form className="row g-2" onSubmit={event => { event.preventDefault(); void ejecutar(async () => { await apiClient.post('/catastro/visitas', { ...visita, inicio: new Date(visita.inicio).toISOString(), fin: new Date(visita.fin).toISOString() }); setVisita({ ...visita, vivienda_id: '', placa: '' }); }, 'Visita autorizada.'); }}>
         <label className="col-md-4">Vivienda<select required className="form-select" value={visita.vivienda_id} onChange={e => setVisita({ ...visita, vivienda_id: e.target.value })}><option value="">Seleccione</option>{viviendas.filter(item => item.activa).map(item => <option key={item.id} value={item.id}>{item.codigo}</option>)}</select></label>

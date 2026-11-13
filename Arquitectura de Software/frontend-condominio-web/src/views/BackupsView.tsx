@@ -2,6 +2,7 @@ import { SectionTabs } from '../components/SectionTabs';
 import React, { useCallback, useEffect, useState } from 'react';
 import { apiClient } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { moduleAccess } from '../config/moduleAccess';
 
 interface BackupManifest {
   version: number;
@@ -168,7 +169,7 @@ export const BackupsView: React.FC = () => {
       {error && <div className="alert alert-danger">{error}</div>}
       {success && <div className="alert alert-success">{success}</div>}
 
-      <SectionTabs sections={[{ id: 'generate', label: 'Generar respaldo', content: <div>
+      <SectionTabs sections={[{ id: 'generate', label: 'Generar respaldo', allowedRoles: moduleAccess.backups.tabs.generate, content: <div>
           <div className="card shadow-sm border-0 mb-4">
             <div className="card-header bg-white d-flex justify-content-between align-items-center">
               <strong>Generar copia por conjunto</strong>
@@ -215,7 +216,7 @@ export const BackupsView: React.FC = () => {
               </div>
             </div>
           )}
-        </div> }, { id: 'verify', label: 'Verificar respaldo', content: <div>
+        </div> }, { id: 'verify', label: 'Verificar respaldo', allowedRoles: moduleAccess.backups.tabs.verify, content: <div>
           <div className="card shadow-sm border-0 mb-4">
             <div className="card-header bg-white"><strong>Verificar paquete aislado</strong></div>
             <div className="card-body">

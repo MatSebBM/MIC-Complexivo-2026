@@ -320,6 +320,122 @@ export class UsersService {
     };
   }
 
+  async findUsersByConjunto(conjuntoId: number) {
+    const users = await this.usersRepository.query(
+      `SELECT u.id, u.cedula, u.nombres, u.apellidos, u.username, u.email, u.telefono, u.estado,
+              ucr.id as asignacion_id, r.rol, ucr.estado as asignacion_estado,
+              ucr.fecha_asignacion, ucr.fecha_baja, ucr.motivo_baja
+       FROM user_conjunto_roles ucr
+       JOIN users u ON u.id = ucr.user_id AND u.fecha_eliminacion IS NULL
+       JOIN roles r ON r.id = ucr.role_id
+       WHERE ucr.conjunto_id = $1
+       ORDER BY u.apellidos ASC, u.nombres ASC`,
+      [conjuntoId],
+    );
+    return users.map((u: any) => ({
+      id: u.id,
+      cedula: u.cedula,
+      nombres: u.nombres,
+      apellidos: u.apellidos,
+      username: u.username,
+      email: u.email,
+      telefono: u.telefono,
+      estado: u.estado,
+      asignacionId: u.asignacion_id,
+      rol: u.rol,
+      asignacionEstado: u.asignacion_estado,
+      fechaAsignacion: u.fecha_asignacion,
+      fechaBaja: u.fecha_baja,
+      motivoBaja: u.motivo_baja,
+    }));
+  }
+
+  async assignConjuntoRole(
+    userId: string,
+    conjuntoId: number,
+    roleName: string,
+    assignedBy: string,
+  ) {
+    const roleRows = await this.usersRepository.query(
+      `SELECT id FROM roles WHERE rol = $1 LIMIT 1`,
+      [roleName.toUpperCase().trim()],
+    );
+    if (!roleRows || roleRows.length === 0) {
+      throw new NotFoundException(`Rol '${roleName}' no existe`);
+    }
+    const roleId = roleRows[0].id;
+
+    await this.usersRepository.query(
+      `INSERT INTO user_conjunto_roles (user_id, conjunto_id, role_id, estado, fecha_asignacion, asignado_por, fecha_baja, motivo_baja, baja_por)
+       VALUES ($1, $2, $3, TRUE, NOW(), $4, NULL, NULL, NULL)
+       ON CONFLICT (user_id, conjunto_id, role_id)
+       DO UPDATE SET estado = TRUE, fecha_asignacion = NOW(), asignado_por = $4, fecha_baja = NULL, motivo_baja = NULL, baja_por = NULL`,
+      [userId, conjuntoId, roleId, assignedBy],
+    );
+
+    return { success: true, message: `Rol ${roleName} asignado correctamente en el conjunto ${conjuntoId}` };
+  }
+
+  async revokeConjuntoRole(
+    userId: string,
+    conjuntoId: number,
+    roleName: string,
+    motivo: string,
+    revokedBy: string,
+  ) {
+    const roleRows = await this.usersRepository.query(
+      `SELECT id FROM roles WHERE rol = $1 LIMIT 1`,
+      [roleName.toUpperCase().trim()],
+    );
+    if (!roleRows || roleRows.length === 0) {
+      throw new NotFoundException(`Rol '${roleName}' no existe`);
+    }
+    const roleId = roleRows[0].id;
+
+    const res = await this.usersRepository.query(
+      `UPDATE user_conjunto_roles
+       SET estado = FALSE, fecha_baja = NOW(), motivo_baja = $4, baja_por = $5
+       WHERE user_id = $1 AND conjunto_id = $2 AND role_id = $3 AND estado = TRUE`,
+      [userId, conjuntoId, roleId, motivo, revokedBy],
+    );
+
+    // Invalida inmediatamente sesiones activas del usuario (RN-17 / revocación segura)
+    await this.incrementTokenVersion(userId);
+
+    return { success: true, message: `Rol ${roleName} revocado correctamente en el conjunto ${conjuntoId}` };
+  }
+
+  async deactivateUserWithReason(
+    userId: string,
+    motivo: string,
+    deactivatedBy: string,
+  ) {
+    const user = await this.findOne(userId);
+    if (!user) {
+      throw new NotFoundException('Usuario no encontrado');
+    }
+
+    await this.usersRepository.query(
+      `UPDATE users
+       SET estado = FALSE, fecha_eliminacion = NOW(), fecha_actualizacion = NOW()
+       WHERE id = $1`,
+      [userId],
+    );
+
+    // Dar de baja todas las asignaciones activas en conjuntos
+    await this.usersRepository.query(
+      `UPDATE user_conjunto_roles
+       SET estado = FALSE, fecha_baja = NOW(), motivo_baja = $2, baja_por = $3
+       WHERE user_id = $1 AND estado = TRUE`,
+      [userId, motivo, deactivatedBy],
+    );
+
+    // Invalidar sesiones activas
+    await this.incrementTokenVersion(userId);
+
+    return { success: true, message: `Usuario ${user.username} desactivado correctamente` };
+  }
+
   async incrementTokenVersion(userId: string): Promise<void> {
     const result = await this.usersRepository.increment(
       {

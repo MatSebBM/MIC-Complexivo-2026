@@ -14,16 +14,6 @@ CREATE TABLE IF NOT EXISTS conjuntos (
     fecha_actualizacion TIMESTAMP NOT NULL DEFAULT NOW()
 );
 
--- 2. Insertar Conjunto Inicial por defecto (Los Pinos)
-INSERT INTO conjuntos (id, nombre, codigo, direccion)
-VALUES (1, 'Conjunto Residencial Los Pinos', 'LOS-PINOS', 'Av. Ilaló y Río Amazonas, Valle de los Chillos')
-ON CONFLICT (id) DO NOTHING;
-
--- Conjunto secundario para pruebas de aislamiento multitenancy
-INSERT INTO conjuntos (id, nombre, codigo, direccion)
-VALUES (2, 'Condominio Altamira Suites', 'ALTAMIRA', 'Av. Interoceánica Km 12')
-ON CONFLICT (id) DO NOTHING;
-
 -- 3. Incorporar los 5 perfiles obligatorios del Sprint 1 (RF-82)
 INSERT INTO roles (id, rol, estado, version)
 VALUES
@@ -51,43 +41,4 @@ CREATE TABLE IF NOT EXISTS user_conjunto_roles (
 
 CREATE INDEX IF NOT EXISTS "IDX_ucr_user_conjunto" ON user_conjunto_roles (user_id, conjunto_id, estado);
 
--- 5. Sembrar asignaciones iniciales al Conjunto 1 (Los Pinos)
--- Administradores:
-INSERT INTO user_conjunto_roles (user_id, conjunto_id, role_id, estado)
-SELECT u.id, 1, r.id, TRUE
-FROM users u, roles r
-WHERE u.username IN ('jordanoguaman', 'msbm919', 'mcreamer', 'jperez')
-  AND r.rol = 'ADMIN'
-ON CONFLICT DO NOTHING;
-
--- Presidente:
-INSERT INTO user_conjunto_roles (user_id, conjunto_id, role_id, estado)
-SELECT u.id, 1, r.id, TRUE
-FROM users u, roles r
-WHERE u.username = 'mgomez'
-  AND r.rol = 'PRESIDENTE'
-ON CONFLICT DO NOTHING;
-
--- Secretario:
-INSERT INTO user_conjunto_roles (user_id, conjunto_id, role_id, estado)
-SELECT u.id, 1, r.id, TRUE
-FROM users u, roles r
-WHERE u.username = 'cvega'
-  AND r.rol = 'SECRETARIO'
-ON CONFLICT DO NOTHING;
-
--- Tesorero:
-INSERT INTO user_conjunto_roles (user_id, conjunto_id, role_id, estado)
-SELECT u.id, 1, r.id, TRUE
-FROM users u, roles r
-WHERE u.username = 'amendoza'
-  AND r.rol = 'TESORERO'
-ON CONFLICT DO NOTHING;
-
--- Residente:
-INSERT INTO user_conjunto_roles (user_id, conjunto_id, role_id, estado)
-SELECT u.id, 1, r.id, TRUE
-FROM users u, roles r
-WHERE u.username = 'lcastro'
-  AND r.rol = 'RESIDENTE'
-ON CONFLICT DO NOTHING;
+-- Las pertenencias se crean solo a partir de un mapeo revisado.

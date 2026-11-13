@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { apiClient } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 
@@ -55,7 +56,14 @@ interface Expense {
 
 export const FinancesView: React.FC = () => {
   const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState<'validations' | 'obligations' | 'expenses'>('validations');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get('tab');
+  const activeTab: 'validations' | 'obligations' | 'expenses' = requestedTab === 'obligations' || requestedTab === 'expenses' ? requestedTab : 'validations';
+  const setActiveTab = (tab: 'validations' | 'obligations' | 'expenses') => {
+    const next = new URLSearchParams(searchParams);
+    next.set('tab', tab);
+    setSearchParams(next);
+  };
   const [summary, setSummary] = useState<FinancialSummary | null>(null);
   const [alicuotas, setAlicuotas] = useState<Alicuota[]>([]);
   const [payments, setPayments] = useState<PaymentProof[]>([]);
@@ -90,6 +98,13 @@ export const FinancesView: React.FC = () => {
     invoiceNumber: ''
   });
 
+  useEffect(() => {
+    if (requestedTab === activeTab) return;
+    const next = new URLSearchParams(searchParams);
+    next.set('tab', activeTab);
+    setSearchParams(next, { replace: true });
+  }, [activeTab, requestedTab, searchParams, setSearchParams]);
+
   const fetchData = async () => {
     setLoading(true);
     try {
@@ -104,7 +119,7 @@ export const FinancesView: React.FC = () => {
       setPayments(payRes.data);
       setExpenses(expRes.data);
     } catch {
-      setActionError('Error al sincronizar datos financieros con Kong Gateway');
+      setActionError('Error al sincronizar datos financieros');
     } finally {
       setLoading(false);
     }
@@ -201,7 +216,7 @@ export const FinancesView: React.FC = () => {
             <h2 className="h4 fw-bold mb-0 text-dark">Gestión Financiera & Alícuotas</h2>
           </div>
           <p className="text-secondary small mb-0">
-            Control de cobros de expensas, mora estatutaria del 20%, validación bancaria y egresos
+            Consulta las cuotas, pagos y gastos del conjunto.
           </p>
         </div>
         <div className="d-flex flex-wrap gap-2">
@@ -353,7 +368,7 @@ export const FinancesView: React.FC = () => {
       {loading ? (
         <div className="text-center py-5 bg-white rounded-3 border">
           <div className="spinner-border text-primary" role="status"></div>
-          <p className="text-secondary small mt-2">Sincronizando con Kong Gateway...</p>
+          <p className="text-secondary small mt-2">Sincronizando...</p>
         </div>
       ) : (
         <>
@@ -367,7 +382,7 @@ export const FinancesView: React.FC = () => {
                     <span>Comprobantes Bancarios Pendientes de Cotejo</span>
                   </h6>
                   <small className="text-secondary">
-                    Regla de seguridad: Una cuota no se marca pagada hasta que el administrador verifique la recepción real de fondos.
+                    Confirma cada pago después de verificar su recepción.
                   </small>
                 </div>
               </div>

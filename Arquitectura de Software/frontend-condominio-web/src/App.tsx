@@ -11,8 +11,9 @@ import { UsersManagementView } from './views/UsersManagementView';
 import { ConfiguracionView } from './views/ConfiguracionView';
 import { BackupsView } from './views/BackupsView';
 import { PropertyExtrasView } from './views/PropertyExtrasView';
+import { moduleAccess } from './config/moduleAccess';
 
-// Redirección inteligente al iniciar sesión según el rol activo del usuario (RF-82)
+// Redirección inteligente al iniciar sesión según el rol activo del usuario
 const RoleBasedRedirect: React.FC = () => {
   const { user } = useAuth();
   if (!user) return <Navigate to="/login" replace />;
@@ -43,27 +44,27 @@ export function App() {
             <Route element={<MainLayout />}>
               <Route path="/" element={<RoleBasedRedirect />} />
 
-              <Route element={<ProtectedRoute allowedRoles={['ADMIN', 'PRESIDENTE', 'SECRETARIO', 'TESORERO']} />}>
+              <Route element={<ProtectedRoute allowedRoles={moduleAccess.configuracion.roles} />}>
                 <Route path="/configuracion" element={<ConfiguracionView />} />
               </Route>
               {/* Módulos de Administración y Junta Directiva */}
-              <Route element={<ProtectedRoute allowedRoles={['ADMIN', 'PRESIDENTE', 'SECRETARIO']} />}>
+              <Route element={<ProtectedRoute allowedRoles={moduleAccess.units.roles} />}>
                 <Route path="/units" element={<UnitsView />} />
                 <Route path="/users" element={<UsersManagementView />} />
               </Route>
 
-              <Route element={<ProtectedRoute allowedRoles={['ADMIN']} />}>
+              <Route element={<ProtectedRoute allowedRoles={moduleAccess.backups.roles} />}>
                 <Route path="/backups" element={<BackupsView />} />
                 <Route path="/property-extras" element={<PropertyExtrasView />} />
               </Route>
 
-              <Route element={<ProtectedRoute allowedRoles={['ADMIN', 'PRESIDENTE', 'SECRETARIO']} />}>
+              <Route element={<ProtectedRoute allowedRoles={moduleAccess.occupancies.roles} />}>
                 <Route path="/occupancies" element={<OccupanciesView />} />
                 <Route path="/vehicles" element={<VehiclesView />} />
               </Route>
 
               {/* Portal de Copropietarios y Residentes */}
-              <Route element={<ProtectedRoute allowedRoles={['RESIDENTE', 'CLIENTE', 'ADMIN']} />}>
+              <Route element={<ProtectedRoute allowedRoles={moduleAccess.resident.roles} />}>
                 <Route path="/resident" element={<ResidentView />} />
               </Route>
             </Route>

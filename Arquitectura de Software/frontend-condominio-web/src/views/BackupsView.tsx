@@ -1,3 +1,4 @@
+import { SectionTabs } from '../components/SectionTabs';
 import React, { useCallback, useEffect, useState } from 'react';
 import { apiClient } from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -152,10 +153,10 @@ export const BackupsView: React.FC = () => {
       <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center pb-3 mb-4 border-bottom gap-3">
         <div>
           <h1 className="h3 fw-bold text-dark mb-1">
-            <i className="bi bi-database-fill-down text-primary me-2" />Respaldo del conjunto (RF-84)
+            <i className="bi bi-database-fill-down text-primary me-2" />Respaldo del conjunto
           </h1>
           <p className="text-secondary small mb-0">
-            Exportación coherente de usuarios, roles, propiedades e históricos durante una pausa de escrituras.
+            Crea y verifica copias de seguridad del conjunto.
           </p>
         </div>
         <span className={`badge ${writingPaused ? 'bg-danger-subtle text-danger' : 'bg-success-subtle text-success'} border px-3 py-2`}>
@@ -167,8 +168,7 @@ export const BackupsView: React.FC = () => {
       {error && <div className="alert alert-danger">{error}</div>}
       {success && <div className="alert alert-success">{success}</div>}
 
-      <div className="row g-4">
-        <div className="col-12 col-lg-7">
+      <SectionTabs sections={[{ id: 'generate', label: 'Generar respaldo', content: <div>
           <div className="card shadow-sm border-0 mb-4">
             <div className="card-header bg-white d-flex justify-content-between align-items-center">
               <strong>Generar copia por conjunto</strong>
@@ -178,7 +178,7 @@ export const BackupsView: React.FC = () => {
             </div>
             <div className="card-body">
               <p className="small text-secondary">
-                La API bloquea nuevas escrituras, espera las operaciones en curso y valida que ambas bases respondan antes de entregar el paquete.
+                Se pausarán brevemente los cambios mientras se prepara la copia.
               </p>
               <div className="d-flex gap-2 flex-wrap">
                 <button className="btn btn-primary" type="button" onClick={() => void handleGenerateBackup()} disabled={generating}>
@@ -215,14 +215,12 @@ export const BackupsView: React.FC = () => {
               </div>
             </div>
           )}
-        </div>
-
-        <div className="col-12 col-lg-5">
+        </div> }, { id: 'verify', label: 'Verificar respaldo', content: <div>
           <div className="card shadow-sm border-0 mb-4">
             <div className="card-header bg-white"><strong>Verificar paquete aislado</strong></div>
             <div className="card-body">
               <p className="small text-secondary">
-                Comprueba el checksum, las tablas y los conteos del paquete sin escribir en producción. Esta acción <strong>no restaura</strong> datos.
+                Comprueba la integridad del archivo. Esta acción <strong>no restaura</strong> datos.
               </p>
               <input type="file" accept=".json,application/json" className="form-control form-control-sm" onChange={handleFileUpload} disabled={verifying} />
               {verifying && <div className="text-primary small mt-3"><span className="spinner-border spinner-border-sm me-2" />Verificando integridad…</div>}
@@ -236,10 +234,9 @@ export const BackupsView: React.FC = () => {
             </div>
           </div>
           <div className="alert alert-warning small">
-            <i className="bi bi-shield-exclamation me-1" />El JSON contiene hashes de credenciales y registros históricos. Guárdelo en almacenamiento protegido; la restauración real se ejecuta únicamente mediante el procedimiento CLI en una base aislada.
+            <i className="bi bi-shield-exclamation me-1" />El respaldo contiene información sensible. Guárdalo en un lugar seguro.
           </div>
-        </div>
-      </div>
+        </div> }]} />
     </div>
   );
 };

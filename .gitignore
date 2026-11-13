@@ -41,4 +41,7 @@ obj/
 *.userosscache
 *.sln.docstates
 
+# Local visual QA artifacts
+/Arquitectura de Software/frontend-condominio-web/output/
+
 

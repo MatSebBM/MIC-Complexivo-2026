@@ -32,6 +32,19 @@ export class UsersService {
     private readonly usersRepository: Repository<User>,
   ) {}
 
+  async getProfilePhoto(userId: string): Promise<string | null> {
+    const rows: Array<{ image_data: string }> = await this.usersRepository.query('SELECT image_data FROM user_profile_photos WHERE user_id = $1', [userId]);
+    return rows[0]?.image_data ?? null;
+  }
+
+  async deleteProfilePhoto(userId: string): Promise<void> {
+    await this.usersRepository.query('DELETE FROM user_profile_photos WHERE user_id = $1', [userId]);
+  }
+
+  async setProfilePhoto(userId: string, image: string): Promise<void> {
+    await this.usersRepository.query('INSERT INTO user_profile_photos (user_id, image_data) VALUES ($1, $2) ON CONFLICT (user_id) DO UPDATE SET image_data = EXCLUDED.image_data', [userId, image]);
+  }
+
   async create(dto: CreateUserDto): Promise<User> {
     //0603977224
     const { password, ...data } = dto;

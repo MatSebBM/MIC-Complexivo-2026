@@ -10,6 +10,7 @@ export interface AuthenticatedUser {
   userId: string;
   username: string;
   email: string;
+  photoUrl?: string;
   roles: string[];
   activeConjunto?: ConjuntoMembership | null;
   conjuntos?: ConjuntoMembership[];

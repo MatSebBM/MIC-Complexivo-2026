@@ -93,6 +93,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
       userId: user.id,
       username: user.username,
       email: user.email,
+      photoUrl: '/auth/photo',
       roles: [...new Set(roles)],
       activeConjunto,
       conjuntos,

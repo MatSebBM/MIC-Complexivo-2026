@@ -1,11 +1,11 @@
-import { IsInt, IsString, Min } from 'class-validator';
+import { IsIn, IsInt, Min } from 'class-validator';
 
 export class AssignRoleDto {
   @IsInt()
   @Min(1)
   conjuntoId!: number;
 
-  @IsString()
+  @IsIn(['ADMIN', 'PRESIDENTE', 'SECRETARIO', 'TESORERO', 'RESIDENTE'])
   roleName!: string;
 }
 

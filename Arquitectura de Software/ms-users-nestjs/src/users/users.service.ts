@@ -8,6 +8,7 @@ import { IsNull, QueryFailedError, Repository } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as argon2 from 'argon2';
 import { CreateUserDto } from './dto/create-user.dto.js';
+import { CreateConjuntoUserDto } from './dto/create-conjunto-user.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import { User } from './entities/user.entity.js';
 import { PaginationQueryDto } from '../common/dto/pagination-query.dto/pagination-query.dto.js';
@@ -55,6 +56,35 @@ export class UsersService {
       }
       throw error;
     }
+  }
+
+  async createInConjunto(dto: CreateConjuntoUserDto, conjuntoId: number, actorId: string): Promise<User> {
+    const { password, roleName, estado, ...data } = dto;
+    const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
+    try {
+      const id = await this.usersRepository.manager.transaction(async (manager) => {
+        const role = await manager.query('SELECT id FROM roles WHERE rol = $1 AND estado = TRUE AND fecha_eliminacion IS NULL', [roleName]);
+        if (!role.length) throw new NotFoundException('Rol no disponible');
+        const user = await manager.save(User, manager.create(User, { ...data, estado: true, passwordHash }));
+        await manager.query(
+          `INSERT INTO user_conjunto_roles (user_id, conjunto_id, role_id, asignado_por) VALUES ($1, $2, $3, $4)`,
+          [user.id, conjuntoId, role[0].id, actorId],
+        );
+        return user.id;
+      });
+      return this.findOne(id);
+    } catch (error) {
+      if (isUniqueViolation(error)) throw new ConflictException('Los datos del usuario ya están registrados');
+      throw error;
+    }
+  }
+
+  async assertOnlyConjunto(userId: string, conjuntoId: number): Promise<void> {
+    const rows = await this.usersRepository.query(
+      'SELECT 1 FROM user_conjunto_roles WHERE user_id = $1 AND conjunto_id <> $2 AND estado = TRUE LIMIT 1',
+      [userId, conjuntoId],
+    );
+    if (rows.length) throw new ConflictException('El usuario también pertenece a otro conjunto; no se pueden modificar sus datos globales');
   }
 
   async findAll(pagination: PaginationQueryDto) {
@@ -145,15 +175,7 @@ export class UsersService {
       throw new NotFoundException('Usuario no encontrado');
     }
 
-    const { password, ...data } = dto;
-
-    Object.assign(user, data);
-
-    if (password) {
-      user.passwordHash = await argon2.hash(password, {
-        type: argon2.argon2id,
-      });
-    }
+    Object.assign(user, dto);
 
     try {
       await this.usersRepository.save(user);
@@ -369,13 +391,16 @@ export class UsersService {
     }
     const roleId = roleRows[0].id;
 
-    await this.usersRepository.query(
-      `INSERT INTO user_conjunto_roles (user_id, conjunto_id, role_id, estado, fecha_asignacion, asignado_por, fecha_baja, motivo_baja, baja_por)
-       VALUES ($1, $2, $3, TRUE, NOW(), $4, NULL, NULL, NULL)
-       ON CONFLICT (user_id, conjunto_id, role_id)
-       DO UPDATE SET estado = TRUE, fecha_asignacion = NOW(), asignado_por = $4, fecha_baja = NULL, motivo_baja = NULL, baja_por = NULL`,
-      [userId, conjuntoId, roleId, assignedBy],
-    );
+    try {
+      await this.usersRepository.query(
+        `INSERT INTO user_conjunto_roles (user_id, conjunto_id, role_id, estado, fecha_asignacion, asignado_por)
+         VALUES ($1, $2, $3, TRUE, NOW(), $4)`,
+        [userId, conjuntoId, roleId, assignedBy],
+      );
+    } catch (error) {
+      if (isUniqueViolation(error)) throw new ConflictException('El rol ya está asignado');
+      throw error;
+    }
 
     return { success: true, message: `Rol ${roleName} asignado correctamente en el conjunto ${conjuntoId}` };
   }
@@ -396,48 +421,32 @@ export class UsersService {
     }
     const roleId = roleRows[0].id;
 
-    const res = await this.usersRepository.query(
-      `UPDATE user_conjunto_roles
-       SET estado = FALSE, fecha_baja = NOW(), motivo_baja = $4, baja_por = $5
-       WHERE user_id = $1 AND conjunto_id = $2 AND role_id = $3 AND estado = TRUE`,
-      [userId, conjuntoId, roleId, motivo, revokedBy],
-    );
-
-    // Invalida inmediatamente sesiones activas del usuario (RN-17 / revocación segura)
-    await this.incrementTokenVersion(userId);
+    await this.usersRepository.manager.transaction(async (manager) => {
+      const updated = await manager.query(
+        `UPDATE user_conjunto_roles SET estado = FALSE, fecha_baja = NOW(), motivo_baja = $4, baja_por = $5
+         WHERE user_id = $1 AND conjunto_id = $2 AND role_id = $3 AND estado = TRUE RETURNING id`,
+        [userId, conjuntoId, roleId, motivo, revokedBy],
+      );
+      // PostgreSQL/TypeORM retorna [filas, cantidad] para UPDATE ... RETURNING.
+      const rows = Array.isArray(updated[0]) ? updated[0] : updated;
+      if (!rows.length) throw new NotFoundException('No hay una asignación activa para revocar');
+      await manager.query('UPDATE users SET token_version = token_version + 1 WHERE id = $1', [userId]);
+    });
 
     return { success: true, message: `Rol ${roleName} revocado correctamente en el conjunto ${conjuntoId}` };
   }
 
-  async deactivateUserWithReason(
-    userId: string,
-    motivo: string,
-    deactivatedBy: string,
-  ) {
-    const user = await this.findOne(userId);
-    if (!user) {
-      throw new NotFoundException('Usuario no encontrado');
-    }
-
-    await this.usersRepository.query(
-      `UPDATE users
-       SET estado = FALSE, fecha_eliminacion = NOW(), fecha_actualizacion = NOW()
-       WHERE id = $1`,
-      [userId],
-    );
-
-    // Dar de baja todas las asignaciones activas en conjuntos
-    await this.usersRepository.query(
-      `UPDATE user_conjunto_roles
-       SET estado = FALSE, fecha_baja = NOW(), motivo_baja = $2, baja_por = $3
-       WHERE user_id = $1 AND estado = TRUE`,
-      [userId, motivo, deactivatedBy],
-    );
-
-    // Invalidar sesiones activas
-    await this.incrementTokenVersion(userId);
-
-    return { success: true, message: `Usuario ${user.username} desactivado correctamente` };
+  async deactivateMembership(userId: string, conjuntoId: number, motivo: string, actorId: string): Promise<void> {
+    await this.usersRepository.manager.transaction(async (manager) => {
+      const updated = await manager.query(
+        `UPDATE user_conjunto_roles SET estado = FALSE, fecha_baja = NOW(), motivo_baja = $3, baja_por = $4
+         WHERE user_id = $1 AND conjunto_id = $2 AND estado = TRUE RETURNING id`,
+        [userId, conjuntoId, motivo, actorId],
+      );
+      const rows = Array.isArray(updated[0]) ? updated[0] : updated;
+      if (!rows.length) throw new NotFoundException('No existe una pertenencia activa');
+      await manager.query('UPDATE users SET token_version = token_version + 1 WHERE id = $1', [userId]);
+    });
   }
 
   async incrementTokenVersion(userId: string): Promise<void> {

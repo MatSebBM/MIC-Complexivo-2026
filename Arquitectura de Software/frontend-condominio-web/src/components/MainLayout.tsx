@@ -35,6 +35,13 @@ export const MainLayout: React.FC = () => {
       category: 'ADMINISTRACIÓN',
     },
     {
+      to: '/backups',
+      label: 'Respaldos',
+      icon: 'bi-database-fill-down',
+      allowedRoles: ['ADMIN'],
+      category: 'ADMINISTRACIÓN',
+    },
+    {
       to: '/occupancies',
       label: 'Control de Ocupación',
       icon: 'bi-person-badge',

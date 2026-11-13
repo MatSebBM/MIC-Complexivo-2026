@@ -1,13 +1,15 @@
 import {
   Body,
   Controller,
+  ForbiddenException,
   Get,
+  Header,
+  Headers,
   HttpCode,
   HttpStatus,
   Param,
   ParseIntPipe,
   Post,
-  ServiceUnavailableException,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { BackupsService } from './backups.service.js';
@@ -24,7 +26,8 @@ export class BackupsController {
    * Restringido exclusivamente a Administrador y Presidente
    */
   @Post('export')
-  @Roles('ADMIN', 'PRESIDENTE')
+  @Roles('ADMIN')
+  @Header('Cache-Control', 'no-store')
   @HttpCode(HttpStatus.OK)
   @Throttle({
     default: {
@@ -35,23 +38,25 @@ export class BackupsController {
   async exportBackup(
     @Body('conjuntoId', ParseIntPipe)
     conjuntoId: number,
-    @CurrentUser()
-    currentUser: AuthenticatedUser,
+    @CurrentUser() currentUser: AuthenticatedUser,
+    @Headers('authorization') authorization?: string,
   ) {
-    throw new ServiceUnavailableException(
-      'La generación de respaldos está deshabilitada hasta garantizar una copia completa y coherente',
-    );
+    this.requireScope(currentUser, conjuntoId);
+    if (!authorization) throw new ForbiddenException('Se requiere el token de sesión para coordinar el respaldo');
+    return this.backupsService.generateCoherentBackup(conjuntoId, currentUser.userId, authorization);
   }
 
   /*
    * Consultar estado del semáforo de pausa de escrituras
    */
   @Get('status/:conjuntoId')
-  @Roles('ADMIN', 'PRESIDENTE', 'SECRETARIO', 'TESORERO')
+  @Roles('ADMIN')
   getStatus(
     @Param('conjuntoId', ParseIntPipe)
     conjuntoId: number,
+    @CurrentUser() currentUser: AuthenticatedUser,
   ) {
+    this.requireScope(currentUser, conjuntoId);
     const isPaused = this.backupsService.isWritingPaused(conjuntoId);
     return {
       conjuntoId,
@@ -67,9 +72,21 @@ export class BackupsController {
    * Restringido a Administrador y Presidente
    */
   @Post('verify-restore')
-  @Roles('ADMIN', 'PRESIDENTE')
+  @Roles('ADMIN')
+  @Header('Cache-Control', 'no-store')
   @HttpCode(HttpStatus.OK)
-  async verifyRestore(@Body() backupPackage: any) {
+  async verifyRestore(
+    @Body() backupPackage: any,
+    @CurrentUser() currentUser: AuthenticatedUser,
+  ) {
+    const conjuntoId = Number(backupPackage?.manifest?.conjunto_id);
+    this.requireScope(currentUser, conjuntoId);
     return this.backupsService.verifyRestorePackage(backupPackage);
+  }
+
+  private requireScope(user: AuthenticatedUser, conjuntoId: number): void {
+    if (!user.activeConjunto || user.activeConjunto.id !== conjuntoId) {
+      throw new ForbiddenException('El conjunto solicitado no corresponde a la sesión activa');
+    }
   }
 }

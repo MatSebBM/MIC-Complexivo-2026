@@ -23,7 +23,6 @@ services:
           - /api/v1/roles
           - /api/v1/user-roles
           - /api/v1/conjuntos
-          - /api/v1/backups
         strip_path: false
 
   # ==========================================
@@ -34,42 +33,8 @@ services:
     routes:
       - name: properties-route
         paths:
-          - /api/v1/blocks
-          - /api/v1/units
-          - /api/v1/occupancies
-          - /api/v1/vehicles
-          - /api/v1/properties
           - /api/v1/configuracion
           - /api/v1/catastro
-        strip_path: false
-
-  # ==========================================
-  # Microservicio Financiero (Java Spring Boot)
-  # ==========================================
-  - name: finances-service
-    url: http://finances-service:8082
-    routes:
-      - name: finances-route
-        paths:
-          - /api/v1/finances
-          - /api/v1/alicuotas
-          - /api/v1/payments
-          - /api/v1/expenses
-        strip_path: false
-
-  # ==========================================
-  # Microservicio de Mantenimiento e Incidencias (.NET C#)
-  # ==========================================
-  - name: maintenance-service
-    url: http://maintenance-service:5000
-    routes:
-      - name: maintenance-route
-        paths:
-          - /api/v1/incidents
-          - /api/v1/work-orders
-          - /api/v1/amenities
-          - /api/v1/reservations
-          - /api/v1/daily-logs
         strip_path: false
 
 # ==========================================

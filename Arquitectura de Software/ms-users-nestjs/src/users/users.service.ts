@@ -283,6 +283,43 @@ export class UsersService {
       .getOne();
   }
 
+  async findUserConjuntos(userId: string) {
+    const records = await this.usersRepository.query(
+      `SELECT c.id as conjunto_id, c.nombre as conjunto_nombre, c.codigo as conjunto_codigo, r.rol as rol
+       FROM user_conjunto_roles ucr
+       JOIN conjuntos c ON c.id = ucr.conjunto_id AND c.estado = TRUE
+       JOIN roles r ON r.id = ucr.role_id AND r.estado = TRUE
+       WHERE ucr.user_id = $1 AND ucr.estado = TRUE`,
+      [userId],
+    );
+    return records.map((rec: any) => ({
+      id: Number(rec.conjunto_id),
+      nombre: rec.conjunto_nombre,
+      codigo: rec.conjunto_codigo,
+      rol: rec.rol,
+    }));
+  }
+
+  async findUserMembershipInConjunto(userId: string, conjuntoId: number) {
+    const records = await this.usersRepository.query(
+      `SELECT c.id as conjunto_id, c.nombre as conjunto_nombre, c.codigo as conjunto_codigo, r.rol as rol
+       FROM user_conjunto_roles ucr
+       JOIN conjuntos c ON c.id = ucr.conjunto_id AND c.estado = TRUE
+       JOIN roles r ON r.id = ucr.role_id AND r.estado = TRUE
+       WHERE ucr.user_id = $1 AND ucr.conjunto_id = $2 AND ucr.estado = TRUE
+       LIMIT 1`,
+      [userId, conjuntoId],
+    );
+    if (!records || records.length === 0) return null;
+    const rec = records[0];
+    return {
+      id: Number(rec.conjunto_id),
+      nombre: rec.conjunto_nombre,
+      codigo: rec.conjunto_codigo,
+      rol: rec.rol,
+    };
+  }
+
   async incrementTokenVersion(userId: string): Promise<void> {
     const result = await this.usersRepository.increment(
       {

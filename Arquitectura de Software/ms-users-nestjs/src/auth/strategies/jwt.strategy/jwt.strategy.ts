@@ -75,34 +75,47 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     }
 
     /*
-     * Los roles NO salen del JWT.
-     *
-     * Salen de:
-     *
-     * user_roles
-     *     ↓
-     * roles
+     * Roles y Pertenencia por Conjunto (RF-82 Multitenancy)
      */
-    const roles =
-      user.userRoles
-        ?.filter(
-          (userRole) =>
-            userRole.estado &&
-            userRole.role !== undefined &&
-            userRole.role !== null &&
-            userRole.role.estado,
-        )
+    let activeConjunto = null;
+    let roles: string[] = [];
 
-        .map((userRole) => userRole.role.rol) ?? [];
+    if (payload.conjuntoId) {
+      const membership = await this.usersService.findUserMembershipInConjunto(
+        user.id,
+        payload.conjuntoId,
+      );
+      if (membership) {
+        activeConjunto = membership;
+        roles = [membership.rol];
+      }
+    }
+
+    const conjuntos = await this.usersService.findUserConjuntos(user.id);
+
+    if (!activeConjunto && conjuntos.length > 0) {
+      activeConjunto = conjuntos[0];
+      roles = [activeConjunto.rol];
+    } else if (!activeConjunto) {
+      roles =
+        user.userRoles
+          ?.filter(
+            (userRole) =>
+              userRole.estado &&
+              userRole.role !== undefined &&
+              userRole.role !== null &&
+              userRole.role.estado,
+          )
+          .map((userRole) => userRole.role.rol) ?? [];
+    }
 
     return {
       userId: user.id,
-
       username: user.username,
-
       email: user.email,
-
       roles: [...new Set(roles)],
+      activeConjunto,
+      conjuntos,
     };
   }
 }

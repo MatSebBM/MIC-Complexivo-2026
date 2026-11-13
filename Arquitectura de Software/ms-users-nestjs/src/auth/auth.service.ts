@@ -64,44 +64,40 @@ export class AuthService implements OnModuleInit {
      *
      * NO almacena roles.
      */
+    const conjuntos = await this.usersService.findUserConjuntos(user.id);
+    const activeConjunto = conjuntos.length > 0 ? conjuntos[0] : null;
+
+    const currentUser = await this.usersService.findActiveWithRoles(user.id);
+    const globalRoles =
+      currentUser?.userRoles
+        ?.filter((userRole) => userRole.estado && userRole.role?.estado)
+        .map((userRole) => userRole.role.rol) ?? [];
+
+    const activeRole = activeConjunto ? activeConjunto.rol : (globalRoles[0] || 'RESIDENTE');
+
     const payload: JwtPayload = {
       sub: user.id,
       username: user.username,
       tokenVersion: user.tokenVersion,
       typ: 'access',
+      conjuntoId: activeConjunto ? activeConjunto.id : undefined,
+      activeRole,
     };
 
     const accessToken = await this.jwtService.signAsync(payload);
 
-    /*
-     * Los roles que retornamos al cliente
-     * también salen de PostgreSQL.
-     */
-    const currentUser = await this.usersService.findActiveWithRoles(user.id);
-
-    const roles =
-      currentUser?.userRoles
-
-        ?.filter((userRole) => userRole.estado && userRole.role?.estado)
-
-        .map((userRole) => userRole.role.rol) ?? [];
-
     return {
       accessToken,
-
       tokenType: 'Bearer',
-
       expiresIn:
-        this.configService.get<number>('JWT_EXPIRES_IN_SECONDS') ?? 900,
-
+        this.configService.get<number>('JWT_EXPIRES_IN_SECONDS') ?? 3600,
       user: {
         id: user.id,
-
         username: user.username,
-
         email: user.email,
-
-        roles: [...new Set(roles)],
+        roles: activeConjunto ? [activeConjunto.rol] : [...new Set(globalRoles)],
+        activeConjunto,
+        conjuntos,
       },
     };
   }
@@ -156,33 +152,85 @@ export class AuthService implements OnModuleInit {
       await this.usersService.linkGoogleAccount(user.id, googleId);
     }
 
+    const conjuntos = await this.usersService.findUserConjuntos(user.id);
+    const activeConjunto = conjuntos.length > 0 ? conjuntos[0] : null;
+
+    const currentUser = await this.usersService.findActiveWithRoles(user.id);
+    const globalRoles =
+      currentUser?.userRoles
+        ?.filter((userRole) => userRole.estado && userRole.role?.estado)
+        .map((userRole) => userRole.role.rol) ?? [];
+
+    const activeRole = activeConjunto ? activeConjunto.rol : (globalRoles[0] || 'RESIDENTE');
+
     // Emitir JWT interno del condominio
     const jwtPayload: JwtPayload = {
       sub: user.id,
       username: user.username,
       tokenVersion: user.tokenVersion,
       typ: 'access',
+      conjuntoId: activeConjunto ? activeConjunto.id : undefined,
+      activeRole,
     };
 
     const accessToken = await this.jwtService.signAsync(jwtPayload);
-
-    const currentUser = await this.usersService.findActiveWithRoles(user.id);
-
-    const roles =
-      currentUser?.userRoles
-        ?.filter((userRole) => userRole.estado && userRole.role?.estado)
-        .map((userRole) => userRole.role.rol) ?? [];
 
     return {
       accessToken,
       tokenType: 'Bearer',
       expiresIn:
-        this.configService.get<number>('JWT_EXPIRES_IN_SECONDS') ?? 900,
+        this.configService.get<number>('JWT_EXPIRES_IN_SECONDS') ?? 3600,
       user: {
         id: user.id,
         username: user.username,
         email: user.email,
-        roles: [...new Set(roles)],
+        roles: activeConjunto ? [activeConjunto.rol] : [...new Set(globalRoles)],
+        activeConjunto,
+        conjuntos,
+      },
+    };
+  }
+
+  async selectConjunto(userId: string, conjuntoId: number) {
+    const membership = await this.usersService.findUserMembershipInConjunto(
+      userId,
+      conjuntoId,
+    );
+    if (!membership) {
+      throw new ForbiddenException(
+        `No cuenta con pertenencia activa en el conjunto seleccionado (ID ${conjuntoId}).`,
+      );
+    }
+
+    const user = await this.usersService.findOne(userId);
+    if (!user) {
+      throw new UnauthorizedException('Usuario no encontrado');
+    }
+
+    const payload: JwtPayload = {
+      sub: user.id,
+      username: user.username,
+      tokenVersion: user.tokenVersion,
+      typ: 'access',
+      conjuntoId: membership.id,
+      activeRole: membership.rol,
+    };
+
+    const accessToken = await this.jwtService.signAsync(payload);
+    const conjuntos = await this.usersService.findUserConjuntos(user.id);
+
+    return {
+      accessToken,
+      tokenType: 'Bearer',
+      expiresIn:
+        this.configService.get<number>('JWT_EXPIRES_IN_SECONDS') ?? 3600,
+      user: {
+        id: user.id,
+        username: user.username,
+        email: user.email,
+        roles: [membership.rol],
+        activeConjunto: membership,
+        conjuntos,
       },
     };
   }

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from typing import List, Any
 from app.db.session import get_db
@@ -16,16 +16,23 @@ from app.models.mer_sprint1 import (
 )
 from app.security.dependencies import get_current_user
 from app.schemas.auth import AuthenticatedUser
+from app.security.roles import READ_ROLES, ROLE_RESIDENTE, ROLE_CLIENT
 
 router = APIRouter(prefix="/properties", tags=["Propiedades - MER Sprint 1"])
+
+def get_conjunto_id_scope(current_user: AuthenticatedUser) -> int:
+    if current_user.activeConjunto:
+        return current_user.activeConjunto.id
+    return 1
 
 @router.get("/proyectos", response_model=List[Any])
 def list_proyectos(
     db: Session = Depends(get_db),
     current_user: AuthenticatedUser = Depends(get_current_user),
 ):
-    """Consulta proyectos habitacionales (conjuntos) del MER."""
-    return db.query(ProyectoHabitacional).all()
+    """Consulta proyectos habitacionales (conjuntos) según alcance del usuario."""
+    conjunto_id = get_conjunto_id_scope(current_user)
+    return db.query(ProyectoHabitacional).filter(ProyectoHabitacional.id == conjunto_id).all()
 
 
 @router.get("/unidades-inmobiliarias", response_model=List[Any])
@@ -33,8 +40,31 @@ def list_unidades_inmobiliarias(
     db: Session = Depends(get_db),
     current_user: AuthenticatedUser = Depends(get_current_user),
 ):
-    """Consulta unidades inmobiliarias registradas según el MER de 10 tablas."""
-    unidades = db.query(UnidadInmobiliaria).all()
+    """Consulta unidades inmobiliarias respetando el alcance del conjunto y rol.
+    Si el rol es RESIDENTE, se limita a las unidades donde figure como titular.
+    """
+    conjunto_id = get_conjunto_id_scope(current_user)
+    is_residente = any(r in [ROLE_RESIDENTE, ROLE_CLIENT] for r in current_user.roles) and not any(
+        r in ["ADMIN", "PRESIDENTE", "SECRETARIO", "TESORERO"] for r in current_user.roles
+    )
+
+    query = db.query(UnidadInmobiliaria).filter(
+        UnidadInmobiliaria.manzana_etapa_proyecto_habitacional_id == conjunto_id
+    )
+
+    if is_residente:
+        # Filtrar únicamente unidades vinculadas por titularidad
+        persona = db.query(Persona).filter(Persona.correo == current_user.email.lower()).first()
+        if not persona:
+            return []
+        
+        owned_unit_ids = [
+            t.unidad_inmobiliaria_id
+            for t in db.query(Titularidad).filter(Titularidad.persona_id == persona.id).all()
+        ]
+        query = query.filter(UnidadInmobiliaria.id.in_(owned_unit_ids))
+
+    unidades = query.all()
     results = []
     for u in unidades:
         results.append({
@@ -45,6 +75,7 @@ def list_unidades_inmobiliarias(
             "alicuota_pct": float(u.alicuota_pct),
             "manzana_id": u.manzana_id,
             "piso_nivel_id": u.piso_nivel_id,
+            "proyecto_id": u.manzana_etapa_proyecto_habitacional_id,
         })
     return results
 
@@ -55,7 +86,22 @@ def list_titularidades(
     current_user: AuthenticatedUser = Depends(get_current_user),
 ):
     """Consulta propietarios y porcentaje de titularidad según el MER."""
-    titulares = db.query(Titularidad).all()
+    conjunto_id = get_conjunto_id_scope(current_user)
+    is_residente = any(r in [ROLE_RESIDENTE, ROLE_CLIENT] for r in current_user.roles) and not any(
+        r in ["ADMIN", "PRESIDENTE", "SECRETARIO", "TESORERO"] for r in current_user.roles
+    )
+
+    query = db.query(Titularidad).filter(
+        Titularidad.unidad_inmobiliaria_manzana_etapa_proyecto_habitacional_id == conjunto_id
+    )
+
+    if is_residente:
+        persona = db.query(Persona).filter(Persona.correo == current_user.email.lower()).first()
+        if not persona:
+            return []
+        query = query.filter(Titularidad.persona_id == persona.id)
+
+    titulares = query.all()
     results = []
     for t in titulares:
         results.append({
@@ -67,6 +113,7 @@ def list_titularidades(
             "persona_id": t.persona_id,
             "persona_nombres": t.persona.nombres if t.persona else None,
             "persona_identificacion": t.persona.identificacion if t.persona else None,
+            "brecha_inquilino": "Ausencia de ocupacion en el MER de 10 tablas",
         })
     return results
 
@@ -76,8 +123,9 @@ def list_anexos(
     db: Session = Depends(get_db),
     current_user: AuthenticatedUser = Depends(get_current_user),
 ):
-    """Consulta parqueaderos y bodegas del conjunto."""
-    return db.query(Anexo).all()
+    """Consulta parqueaderos y bodegas del conjunto activo."""
+    conjunto_id = get_conjunto_id_scope(current_user)
+    return db.query(Anexo).filter(Anexo.proyecto_habitacional_id == conjunto_id).all()
 
 
 @router.get("/areas-comunes", response_model=List[Any])
@@ -85,5 +133,6 @@ def list_areas_comunes(
     db: Session = Depends(get_db),
     current_user: AuthenticatedUser = Depends(get_current_user),
 ):
-    """Consulta instalaciones y áreas comunes del conjunto."""
-    return db.query(AreaComun).all()
+    """Consulta instalaciones y áreas comunes del conjunto activo."""
+    conjunto_id = get_conjunto_id_scope(current_user)
+    return db.query(AreaComun).filter(AreaComun.proyecto_habitacional_id == conjunto_id).all()

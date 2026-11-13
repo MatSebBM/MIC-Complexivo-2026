@@ -1,32 +1,52 @@
+# Roles actualizados del Sprint 1 (SGC-HU-13 / RF-82)
 ROLE_ADMIN = "ADMIN"
+ROLE_PRESIDENTE = "PRESIDENTE"
+ROLE_SECRETARIO = "SECRETARIO"
+ROLE_TESORERO = "TESORERO"
+ROLE_RESIDENTE = "RESIDENTE"
+
+# Roles de legado compatibles
 ROLE_OPERATOR = "OPERADOR"
 ROLE_CLIENT = "CLIENTE"
 
-# Lectura permitida para todos los usuarios autenticados (Residentes y Administradores)
+# Perfiles de Directorio / Directiva Administrativa
+ADMIN_ROLES = (
+    ROLE_ADMIN,
+    ROLE_PRESIDENTE,
+)
+
+MANAGEMENT_ROLES = (
+    ROLE_ADMIN,
+    ROLE_PRESIDENTE,
+    ROLE_SECRETARIO,
+    ROLE_TESORERO,
+)
+
 READ_ROLES = (
     ROLE_ADMIN,
+    ROLE_PRESIDENTE,
+    ROLE_SECRETARIO,
+    ROLE_TESORERO,
+    ROLE_RESIDENTE,
     ROLE_OPERATOR,
     ROLE_CLIENT,
 )
 
-# Escritura de catálogo de inmuebles, lotes y manzanas (Admin y Operadores/Conserjería)
 PROPERTY_WRITE_ROLES = (
     ROLE_ADMIN,
-    ROLE_OPERATOR,
+    ROLE_PRESIDENTE,
 )
 
-# Gestión de control de ocupación e inquilinos
 OCCUPANCY_WRITE_ROLES = (
     ROLE_ADMIN,
-    ROLE_OPERATOR,
+    ROLE_SECRETARIO,
 )
 
-# Registro y gestión de censo de vehículos
 VEHICLE_WRITE_ROLES = (
     ROLE_ADMIN,
+    ROLE_RESIDENTE,
     ROLE_OPERATOR,
     ROLE_CLIENT,
 )
 
-# Operaciones exclusivamente administrativas (bajas lógicas, configuración)
 ADMIN_ONLY = (ROLE_ADMIN,)

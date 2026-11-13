@@ -28,6 +28,10 @@ class CatastroTests(unittest.TestCase):
         cls.app.dependency_overrides[get_current_user] = lambda: cls.user
         cls.client = TestClient(cls.app)
 
+    def setUp(self):
+        self.user.roles = ['ADMIN']
+        self.user.activeConjunto.id = 101
+
     def test_unidades_personas_y_copropiedad(self):
         casa = {'codigo':'A1','tipo':'CASA','ubicacion':'Manzana A','area_m2':'100','alicuota_pct':'60'}
         response = self.client.post('/catastro/viviendas',json=casa); self.assertEqual(response.status_code,201, response.text)
@@ -50,5 +54,27 @@ class CatastroTests(unittest.TestCase):
         self.user.roles = ['RESIDENTE']
         self.assertEqual(self.client.get('/catastro/viviendas').json(),[])
         self.assertEqual(self.client.get('/catastro/personas').status_code,403)
+
+    def test_ocupaciones_y_vehiculos_con_historial(self):
+        self.user.roles = ['ADMIN']; self.user.activeConjunto.id = 103
+        with self.engine.begin() as c:
+            c.execute(text("INSERT INTO proyecto_habitacional (id,nombre,tipo_proyecto,tipo_desarrollo,regimen_propiedad) VALUES (103,'Tres','CONJUNTO','HORIZONTAL','PH')"))
+        casa = self.client.post('/catastro/viviendas', json={'codigo':'B1','tipo':'CASA','ubicacion':'B','area_m2':100,'alicuota_pct':100}).json()
+        persona = self.client.post('/catastro/personas', json={'identificacion':'1777777777','nombres':'Luis','telefono':'0999999998','correo':'l@example.com'}).json()
+        arriendo = {'vivienda_id':casa['id'],'persona_id':persona['id'],'tipo':'ARRENDATARIO','contrato':'Contrato','responsable_expensas':'ARRENDATARIO','fecha_inicio':'2026-01-01'}
+        first = self.client.post('/catastro/ocupaciones', json=arriendo); self.assertEqual(first.status_code,201,first.text)
+        self.assertEqual(self.client.post('/catastro/ocupaciones',json=arriendo).status_code,409)
+        vehiculo = {'vivienda_id':casa['id'],'persona_id':persona['id'],'placa':'ABC1234','marca':'Marca','color':'Azul','tipo':'Auto','fecha_inicio':'2026-01-01'}
+        self.assertEqual(self.client.post('/catastro/vehiculos',json=vehiculo).status_code,201)
+        self.assertEqual(self.client.post('/catastro/vehiculos',json=vehiculo).status_code,409)
+        self.user.activeConjunto.id = 101
+        self.assertEqual(self.client.post('/catastro/ocupaciones/'+first.json()['id']+'/finalizar',json={'fecha_fin':'2026-01-02','motivo':'Fin de contrato'}).status_code,404)
+        self.user.activeConjunto.id = 103
+        response = self.client.post('/catastro/ocupaciones/'+first.json()['id']+'/finalizar',json={'fecha_fin':'2026-01-02','motivo':'Fin de contrato'})
+        self.assertEqual(response.status_code,200,response.text)
+        historico = self.client.get('/catastro/vehiculos').json()
+        self.assertEqual(historico[0]['fecha_fin'],'2026-01-02')
+        self.assertEqual(historico[0]['motivo_fin'],'Fin de contrato')
+        self.assertEqual(self.client.post('/catastro/vehiculos',json=vehiculo).status_code,422)
 
 if __name__ == '__main__': unittest.main()

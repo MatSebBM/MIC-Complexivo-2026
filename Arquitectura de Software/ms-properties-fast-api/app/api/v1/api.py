@@ -6,6 +6,7 @@ from app.api.v1.endpoints.units import router as units_router
 from app.api.v1.endpoints.vehicles import router as vehicles_router
 from app.api.v1.endpoints.properties import router as properties_router
 from app.api.v1.endpoints.configuracion import router as configuracion_router
+from app.api.v1.endpoints.catastro import router as catastro_router
 
 api_router = APIRouter()
 # Las rutas heredadas carecen de aislamiento por conjunto y no se publican.
@@ -17,3 +18,5 @@ api_router = APIRouter()
 api_router.include_router(properties_router)
 
 api_router.include_router(configuracion_router)
+
+api_router.include_router(catastro_router)

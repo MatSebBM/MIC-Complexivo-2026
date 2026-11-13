@@ -20,9 +20,9 @@ def _conflicto(db: Session):
 
 
 @router.get('/viviendas')
-def viviendas(db: Session = Depends(get_db), user: AuthenticatedUser = Depends(require_roles(*LECTURA))):
+def viviendas(solo_mios: bool = False, db: Session = Depends(get_db), user: AuthenticatedUser = Depends(require_roles(*LECTURA))):
     proyecto = get_conjunto_id_scope(user)
-    restringido = not bool(set(user.roles) & {'ADMIN', 'PRESIDENTE', 'SECRETARIO', 'TESORERO'})
+    restringido = solo_mios or not bool(set(user.roles) & {'ADMIN', 'PRESIDENTE', 'SECRETARIO', 'TESORERO'})
     rows = db.execute(text('''SELECT v.* FROM vivienda_sprint1 v
       WHERE v.proyecto_id=:proyecto AND (:restringido = false OR EXISTS (
         SELECT 1 FROM persona_conjunto p
@@ -94,9 +94,9 @@ def crear_titularidades(vivienda_id: UUID, payload: TitularidadesIniciales, db: 
 
 
 @router.get('/ocupaciones')
-def listar_ocupaciones(db: Session = Depends(get_db), user: AuthenticatedUser = Depends(require_roles(*LECTURA))):
+def listar_ocupaciones(solo_mios: bool = False, db: Session = Depends(get_db), user: AuthenticatedUser = Depends(require_roles(*LECTURA))):
     proyecto = get_conjunto_id_scope(user)
-    restringido = not bool(set(user.roles) & {'ADMIN', 'PRESIDENTE', 'SECRETARIO', 'TESORERO'})
+    restringido = solo_mios or not bool(set(user.roles) & {'ADMIN', 'PRESIDENTE', 'SECRETARIO', 'TESORERO'})
     rows = db.execute(text('''SELECT o.*, p.nombres, v.codigo AS vivienda_codigo
       FROM ocupacion_sprint1 o JOIN persona_conjunto p ON p.id=o.persona_id AND p.proyecto_id=o.proyecto_id
       JOIN vivienda_sprint1 v ON v.id=o.vivienda_id AND v.proyecto_id=o.proyecto_id
@@ -142,9 +142,9 @@ def finalizar_ocupacion(ocupacion_id: UUID, payload: Finalizacion, db: Session =
 
 
 @router.get('/vehiculos')
-def listar_vehiculos(db: Session = Depends(get_db), user: AuthenticatedUser = Depends(require_roles(*LECTURA))):
+def listar_vehiculos(solo_mios: bool = False, db: Session = Depends(get_db), user: AuthenticatedUser = Depends(require_roles(*LECTURA))):
     proyecto = get_conjunto_id_scope(user)
-    restringido = not bool(set(user.roles) & {'ADMIN','PRESIDENTE','SECRETARIO','TESORERO'})
+    restringido = solo_mios or not bool(set(user.roles) & {'ADMIN','PRESIDENTE','SECRETARIO','TESORERO'})
     rows = db.execute(text('''SELECT v.*, p.nombres, h.codigo AS vivienda_codigo FROM vehiculo_sprint1 v
       JOIN persona_conjunto p ON p.id=v.persona_id AND p.proyecto_id=v.proyecto_id
       JOIN vivienda_sprint1 h ON h.id=v.vivienda_id AND h.proyecto_id=v.proyecto_id

@@ -37,6 +37,7 @@ class CatastroTests(unittest.TestCase):
         casa = {'codigo':'A1','tipo':'CASA','ubicacion':'Manzana A','area_m2':'100','alicuota_pct':'60'}
         response = self.client.post('/catastro/viviendas',json=casa); self.assertEqual(response.status_code,201, response.text)
         casa_id = response.json()['id']
+        self.assertEqual(self.client.get('/catastro/viviendas?solo_mios=true').json(), [])
         self.assertEqual(self.client.post('/catastro/viviendas',json=casa).status_code,422)
         self.assertEqual(self.client.get('/catastro/alicuotas').json()['completa'],False)
         persona = {'identificacion':'1712345678','nombres':'Ana','telefono':'0999999999','correo':'ana@example.com'}

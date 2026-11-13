@@ -1,3 +1,4 @@
+import { SectionTabs } from '../components/SectionTabs';
 import React, { useEffect, useState } from 'react';
 import { apiClient } from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -115,9 +116,7 @@ export const AmenitiesView: React.FC = () => {
             </span>
             <h2 className="h4 fw-bold mb-0 text-dark">Áreas Comunes, Reservas & Amenidades</h2>
           </div>
-          <p className="text-secondary small mb-0">
-            Control de instalaciones, depósitos de garantía en custodia e inspección física de recepción/entrega
-          </p>
+
         </div>
       </div>
 
@@ -130,8 +129,7 @@ export const AmenitiesView: React.FC = () => {
         </div>
       )}
 
-      {/* Tarjetas de Áreas Comunes Disponibles con Iconos */}
-      <div className="row g-3 mb-4">
+      <SectionTabs sections={[{ id: 'amenities', label: `Áreas comunes (${amenities.length})`, content: <div className="row g-3 mb-4">
         {amenities.map((am) => (
           <div className="col-12 col-md-4" key={am.id}>
             <div className="card shadow-xs border-0 h-100 rounded-3">
@@ -165,8 +163,7 @@ export const AmenitiesView: React.FC = () => {
         ))}
       </div>
 
-      {/* Tabla de Reservas */}
-      <div className="card shadow-xs border-0 rounded-3">
+      }, { id: 'reservations', label: `Reservas (${reservations.length})`, content: <div className="card shadow-xs border-0 rounded-3">
         <div className="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
           <div>
             <h6 className="card-title mb-0 fw-bold d-flex align-items-center gap-2">
@@ -174,7 +171,7 @@ export const AmenitiesView: React.FC = () => {
               <span>Registro de Solicitudes de Reserva</span>
             </h6>
             <small className="text-secondary">
-              Regla estatutaria: Obligatorio registrar inspección de garita antes y después de la utilización.
+              Registra la inspección al entregar y recibir el espacio.
             </small>
           </div>
         </div>
@@ -281,7 +278,7 @@ export const AmenitiesView: React.FC = () => {
             </table>
           </div>
         </div>
-      </div>
+      </div> }]} />
 
       {/* Modal Inspección Garita */}
       {inspectModalOpen && selectedRes && (

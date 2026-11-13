@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { apiClient } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 
@@ -33,7 +34,15 @@ export const IncidentsView: React.FC = () => {
   const isOperator = user?.roles.includes('OPERADOR');
 
   const [incidents, setIncidents] = useState<Incident[]>([]);
-  const [filterStatus, setFilterStatus] = useState<string>('TODAS');
+  const incidentStatuses = ['TODAS', 'REPORTADA', 'ASIGNADA', 'EN_ATENCION', 'ATENDIDA', 'CERRADA'];
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedStatus = searchParams.get('tab');
+  const filterStatus = incidentStatuses.includes(requestedStatus || '') ? requestedStatus as string : 'TODAS';
+  const setFilterStatus = (status: string) => {
+    const next = new URLSearchParams(searchParams);
+    next.set('tab', status);
+    setSearchParams(next);
+  };
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState<{ text: string; type: 'success' | 'danger' } | null>(null);
 
@@ -63,7 +72,7 @@ export const IncidentsView: React.FC = () => {
       const res = await apiClient.get(url);
       setIncidents(res.data);
     } catch {
-      setMessage({ text: 'Error al consultar incidencias en el gateway', type: 'danger' });
+      setMessage({ text: 'Error al consultar incidencias', type: 'danger' });
     } finally {
       setLoading(false);
     }
@@ -72,6 +81,13 @@ export const IncidentsView: React.FC = () => {
   useEffect(() => {
     fetchIncidents();
   }, [filterStatus]);
+
+  useEffect(() => {
+    if (requestedStatus === filterStatus) return;
+    const next = new URLSearchParams(searchParams);
+    next.set('tab', filterStatus);
+    setSearchParams(next, { replace: true });
+  }, [filterStatus, requestedStatus, searchParams, setSearchParams]);
 
   const handleAssign = async () => {
     if (!selectedIncident) return;
@@ -180,7 +196,7 @@ export const IncidentsView: React.FC = () => {
             <h2 className="h4 fw-bold mb-0 text-dark">Gestión Operativa de Incidencias</h2>
           </div>
           <p className="text-secondary small mb-0">
-            Flujo colaborativo: Residente reporta ➔ Admin asigna ➔ Operador atiende ➔ Admin valida y cierra
+            Reporta, asigna, atiende y cierra solicitudes del conjunto.
           </p>
         </div>
         <div>
@@ -205,7 +221,15 @@ export const IncidentsView: React.FC = () => {
       )}
 
       {/* Filtros de Estado con Iconos */}
-      <div className="d-flex gap-1.5 overflow-auto pb-2 mb-3">
+      <div className="section-tabs incident-tabs" role="tablist" aria-label="Filtrar incidencias" onKeyDown={event => {
+        if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
+        event.preventDefault();
+        const keys = ['TODAS', 'REPORTADA', 'ASIGNADA', 'EN_ATENCION', 'ATENDIDA', 'CERRADA'];
+        const index = keys.indexOf(filterStatus);
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? keys.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : -1) + keys.length) % keys.length;
+        setFilterStatus(keys[next]);
+        (event.currentTarget.querySelectorAll<HTMLButtonElement>('[role=tab]')[next])?.focus();
+      }}>
         {[
           { key: 'TODAS', label: 'Todas', icon: 'bi-grid' },
           { key: 'REPORTADA', label: 'Reportadas', icon: 'bi-megaphone' },
@@ -221,6 +245,10 @@ export const IncidentsView: React.FC = () => {
               filterStatus === st.key ? 'btn-primary' : 'btn-outline-secondary'
             }`}
             type="button"
+            role="tab"
+            aria-selected={filterStatus === st.key}
+            tabIndex={filterStatus === st.key ? 0 : -1}
+            aria-controls="incident-list"
           >
             <i className={`bi ${st.icon}`}></i>
             <span>{st.label}</span>
@@ -229,6 +257,7 @@ export const IncidentsView: React.FC = () => {
       </div>
 
       {/* Listado de Incidencias */}
+      <div id="incident-list" role="tabpanel" tabIndex={0}>
       {loading ? (
         <div className="text-center py-5 bg-white rounded-3 border">
           <div className="spinner-border text-primary" role="status"></div>
@@ -326,7 +355,7 @@ export const IncidentsView: React.FC = () => {
                   {inc.resolutionNotes && (
                     <div className="alert alert-info py-2 px-3 small mt-3 mb-0 d-flex align-items-center gap-2">
                       <i className="bi bi-info-circle-fill fs-5"></i>
-                      <span><strong>Notas de Atención Técnica:</strong> {inc.resolutionNotes}</span>
+                      <span><strong>Notas de atención:</strong> {inc.resolutionNotes}</span>
                     </div>
                   )}
 
@@ -379,6 +408,7 @@ export const IncidentsView: React.FC = () => {
           ))}
         </div>
       )}
+      </div>
 
       {/* Modal Asignar */}
       {assignModalOpen && selectedIncident && (
@@ -394,14 +424,14 @@ export const IncidentsView: React.FC = () => {
               </div>
               <div className="modal-body">
                 <div className="mb-3">
-                  <label className="form-label small fw-semibold">Operador / Técnico Responsable</label>
+                  <label className="form-label small fw-semibold">Responsable de atención</label>
                   <select
                     className="form-select form-select-sm"
                     value={operatorAssignName}
                     onChange={(e) => setOperatorAssignName(e.target.value)}
                   >
                     <option value="Juan Pérez (Operador Conserje)">Juan Pérez (Operador Conserje)</option>
-                    <option value="Marco Andrade (Técnico Mantenimiento)">Marco Andrade (Técnico Mantenimiento)</option>
+                    <option value="Marco Andrade (Mantenimiento)">Marco Andrade (Mantenimiento)</option>
                     <option value="Seguridad Garita Sector Norte">Seguridad Garita Sector Norte</option>
                   </select>
                 </div>
@@ -444,7 +474,7 @@ export const IncidentsView: React.FC = () => {
               </div>
               <div className="modal-body">
                 <p className="text-secondary small mb-2">
-                  Describa las acciones técnicas efectuadas para corregir la novedad detectada:
+                  Describe las acciones realizadas para atender el reporte:
                 </p>
                 <textarea
                   className="form-control form-control-sm"

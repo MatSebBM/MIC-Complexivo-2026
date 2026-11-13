@@ -61,7 +61,7 @@ export const UsersManagementView: React.FC = () => {
     } catch {
       setFeedbackMessage({
         type: 'danger',
-        text: 'Error al cargar el listado de usuarios del conjunto activo desde Kong Gateway.',
+        text: 'Error al cargar el listado de usuarios del conjunto activo.',
       });
     } finally {
       setLoading(false);
@@ -112,12 +112,12 @@ export const UsersManagementView: React.FC = () => {
     }
   };
 
-  // 2. Revocar rol (RN-17)
+  // 2. Revocar rol
   const handleRevokeRole = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedUser) return;
     if (!actionMotivo.trim()) {
-      alert('De acuerdo a la regla RN-17, el motivo de baja es obligatorio.');
+      alert('El motivo de baja es obligatorio.');
       return;
     }
     try {
@@ -129,7 +129,7 @@ export const UsersManagementView: React.FC = () => {
       });
       setFeedbackMessage({
         type: 'success',
-        text: `Rol ${selectedUser.rol} revocado con registro histórico (RN-17).`,
+        text: `Rol ${selectedUser.rol} revocado con registro histórico.`,
       });
       setRevokeModalOpen(false);
       setActionMotivo('');
@@ -144,12 +144,12 @@ export const UsersManagementView: React.FC = () => {
     }
   };
 
-  // 3. Desactivar cuenta de usuario (RN-17)
+  // 3. Desactivar cuenta de usuario
   const handleDeactivateUser = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedUser) return;
     if (!actionMotivo.trim()) {
-      alert('De acuerdo a la regla RN-17, el motivo de anulación/desactivación es obligatorio.');
+      alert('El motivo de desactivación es obligatorio.');
       return;
     }
     try {
@@ -159,7 +159,7 @@ export const UsersManagementView: React.FC = () => {
       });
       setFeedbackMessage({
         type: 'success',
-        text: `Pertenencia de ${selectedUser.username} desactivada con trazabilidad histórica (RN-17).`,
+        text: `Pertenencia de ${selectedUser.username} desactivada con trazabilidad histórica.`,
       });
       setDeactivateModalOpen(false);
       setActionMotivo('');
@@ -198,22 +198,19 @@ export const UsersManagementView: React.FC = () => {
         <div>
           <h1 className="h3 fw-bold text-dark mb-1 d-flex align-items-center gap-2">
             <i className="bi bi-people-fill text-primary"></i>
-            Administración de Usuarios & Roles por Conjunto
+            Usuarios y roles
           </h1>
-          <p className="text-secondary small mb-0">
-            Control de identidades, perfiles asignados y trazabilidad histórica de revocaciones y bajas (RF-82 / RN-17).
-          </p>
         </div>
-        <div className="d-flex align-items-center gap-2">
-          <span className="badge bg-light text-primary border border-primary-subtle px-3 py-2">
+        <div className="d-flex align-items-center gap-2 flex-shrink-0">
+          <span className="badge bg-light text-primary border border-primary-subtle px-3 py-2 text-nowrap">
             <i className="bi bi-building me-1"></i>
             Conjunto: {user?.activeConjunto?.nombre || 'General'}
           </span>
-          {esAdmin && <button type="button" className="btn btn-primary btn-sm" onClick={() => { setEditingUser(undefined); setFormOpen(true); }}>Crear usuario</button>}
+          {esAdmin && <button type="button" className="btn btn-primary btn-sm text-nowrap" onClick={() => { setEditingUser(undefined); setFormOpen(true); }}>Crear usuario</button>}
           <button
             onClick={fetchUsers}
             disabled={loading}
-            className="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1.5"
+            className="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1.5 text-nowrap"
             type="button"
           >
             <i className={`bi bi-arrow-clockwise ${loading ? 'spinner-border spinner-border-sm' : ''}`}></i>
@@ -390,7 +387,7 @@ export const UsersManagementView: React.FC = () => {
                         {u.asignacionEstado && <button
                           type="button"
                           className="btn btn-outline-warning"
-                          title="Revocar este rol (RN-17)"
+                          title="Revocar este rol"
                           onClick={() => {
                             setSelectedUser(u);
                             setActionMotivo('');
@@ -446,7 +443,7 @@ export const UsersManagementView: React.FC = () => {
                     Asignar un rol a <strong>{selectedUser.username}</strong> ({selectedUser.email}) en el conjunto activo.
                   </p>
                   <div className="mb-3">
-                    <label className="form-label small fw-semibold">Seleccionar Rol (RF-82):</label>
+                    <label className="form-label small fw-semibold">Seleccionar Rol:</label>
                     <select
                       className="form-select form-select-sm"
                       value={assignRoleName}
@@ -483,7 +480,7 @@ export const UsersManagementView: React.FC = () => {
         </div>
       )}
 
-      {/* Modal 2: Revocar Rol (RN-17) */}
+      {/* Modal 2: Revocar Rol */}
       {revokeModalOpen && selectedUser && (
         <div className="modal show d-block" tabIndex={-1} style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}>
           <div className="modal-dialog modal-dialog-centered">
@@ -492,7 +489,7 @@ export const UsersManagementView: React.FC = () => {
                 <div className="modal-header bg-warning bg-opacity-10 border-warning-subtle">
                   <h5 className="modal-title h6 fw-bold text-dark">
                     <i className="bi bi-person-dash-fill text-warning me-2"></i>
-                    Revocar Rol - Registro Histórico (RN-17)
+                    Revocar Rol - Registro Histórico
                   </h5>
                   <button
                     type="button"
@@ -507,7 +504,7 @@ export const UsersManagementView: React.FC = () => {
                   </p>
                   <div className="mb-3">
                     <label className="form-label small fw-semibold text-danger">
-                      * Motivo de la revocación (Exigido por RN-17):
+                      * Motivo de la revocación (obligatorio):
                     </label>
                     <textarea
                       className="form-control form-control-sm"
@@ -545,7 +542,7 @@ export const UsersManagementView: React.FC = () => {
         </div>
       )}
 
-      {/* Modal 3: Desactivar Cuenta de Usuario (RN-17) */}
+      {/* Modal 3: Desactivar Cuenta de Usuario */}
       {deactivateModalOpen && selectedUser && (
         <div className="modal show d-block" tabIndex={-1} style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}>
           <div className="modal-dialog modal-dialog-centered">
@@ -571,7 +568,7 @@ export const UsersManagementView: React.FC = () => {
                   </div>
                   <div className="mb-3">
                     <label className="form-label small fw-semibold text-danger">
-                      * Motivo de Desactivación (Obligatorio por RN-17):
+                      * Motivo de Desactivación (obligatorio):
                     </label>
                     <textarea
                       className="form-control form-control-sm"

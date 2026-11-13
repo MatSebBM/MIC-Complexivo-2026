@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
+import { SectionTabs } from '../components/SectionTabs';
 import { apiClient } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 
@@ -74,11 +75,11 @@ export function ConfiguracionView() {
     <label className="col-md-6 form-label">{label}<input className="form-control" type={type} value={value} onChange={e => change(e.target.value)} required {...extra} /></label>
   );
   if (cargando) return <p>Cargando configuración…</p>;
-  return <div className="container-fluid">
-    <h1 className="h3 mb-3">Configuración del conjunto</h1>
+  return <div className="container-fluid configuration-view">
+    <h1 className="h3 mb-2">Configuración del conjunto</h1>
     {mensaje && <div role="alert" className={`alert alert-${mensaje.tipo}`}>{mensaje.texto}</div>}
-    {!guardadoProyecto && <div className="alert alert-info">Este conjunto aún no tiene datos de configuración.</div>}
-    <form className="card mb-4" onSubmit={guardarProyecto}>
+    {!guardadoProyecto && !mensaje && <div className="alert alert-info">Este conjunto aún no tiene datos de configuración.</div>}
+    <SectionTabs sections={[{ id: 'general', label: 'Datos generales', content: <form className="card mb-4" onSubmit={guardarProyecto}>
       <div className="card-body"><h2 className="h5">Datos generales</h2><fieldset disabled={!esAdmin || guardando} className="row g-3">
         {input('Nombre', proyecto.nombre, v => setProyecto({ ...proyecto, nombre: v }))}
         {input('Dirección', proyecto.direccion, v => setProyecto({ ...proyecto, direccion: v }))}
@@ -90,7 +91,7 @@ export function ConfiguracionView() {
         {esAdmin && <div><button className="btn btn-primary" disabled={guardando}>Guardar datos</button></div>}
       </fieldset></div>
     </form>
-    {guardadoProyecto && <form className="card mb-4" onSubmit={guardarParametros}><div className="card-body"><h2 className="h5">Parámetros</h2>
+    }, ...(guardadoProyecto ? [{ id: 'parameters', label: 'Parámetros', content: <form className="card mb-4" onSubmit={guardarParametros}><div className="card-body"><h2 className="h5">Parámetros</h2>
       <p className="text-secondary small">Los cambios posteriores a la primera versión rigen desde el primer día de un mes futuro.</p>
       <fieldset disabled={!esAdmin || guardando} className="row g-3">
         {input('Vigente desde', vigencia, setVigencia, 'date')}
@@ -116,7 +117,7 @@ export function ConfiguracionView() {
           </div>;
         })}
         {esAdmin && <div className="d-flex gap-2"><button type="button" className="btn btn-outline-primary" onClick={() => setParametros({ ...parametros, cargos: [...parametros.cargos, { nombre: '', asignacion: 'ELECCION', limite_gasto: 0, unidad_limite: 'SALARIOS_BASICOS' }] })}>Agregar cargo</button><button className="btn btn-primary" disabled={guardando}>Registrar versión</button></div>}
-      </fieldset></div></form>}
-    {versiones.length > 0 && <section><h2 className="h5">Versiones registradas</h2><ul>{versiones.map(v => <li key={v.id}>Vigente desde {v.vigente_desde}</li>)}</ul></section>}
+      </fieldset></div></form> }] : []),
+    ...(versiones.length > 0 ? [{ label: 'Versiones', content: <section><h2 className="h5">Versiones registradas</h2><ul>{versiones.map(v => <li key={v.id}>Vigente desde {v.vigente_desde}</li>)}</ul></section> }] : [])]} />
   </div>;
 }

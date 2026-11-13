@@ -30,7 +30,7 @@ export function SectionTabs({ sections, param = 'tab', ariaLabel = 'Secciones', 
   const normalizedSections = useMemo(
     () => sections.map((section, index) => ({
       ...section,
-      id: section.id ?? `${section.label.split('(')[0].trim().toLowerCase().replace(/[^a-z0-9áéíóúüñ]+/gi, '-') || 'section'}-${index}`,
+      id: section.id ?? (section.label.startsWith('Versiones') ? 'versions' : `${section.label.split('(')[0].trim().toLowerCase().replace(/[^a-z0-9áéíóúüñ]+/gi, '-') || 'section'}-${index}`),
     })),
     [sections],
   );

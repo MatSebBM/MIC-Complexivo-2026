@@ -9,6 +9,7 @@ import { UserRolesModule } from './user-roles/user-roles.module.js';
 import { UsersModule } from './users/users.module.js';
 import { BackupsModule } from './backups/backups.module.js';
 import { RequestIdMiddleware } from './common/middleware/request-id/request-id.middleware.js';
+import { BackupWriteGateMiddleware } from './common/middleware/backup-write-gate/backup-write-gate.middleware.js';
 import { AuthModule } from './auth/auth.module.js';
 import { JwtAuthGuard } from './auth/guards/jwt-auth/jwt-auth.guard.js';
 import { RolesGuard } from './auth/guards/roles/roles.guard.js';
@@ -103,6 +104,6 @@ import { AppController } from './app.controller.js';
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
-    consumer.apply(RequestIdMiddleware).forRoutes('*');
+    consumer.apply(RequestIdMiddleware, BackupWriteGateMiddleware).forRoutes('*');
   }
 }

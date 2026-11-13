@@ -28,6 +28,7 @@ async function main() {
   try {
     const dataSource = app.get(DataSource);
     const result = await dataSource.transaction(async manager => {
+      await manager.query("SELECT pg_advisory_xact_lock_shared(hashtext('sgc_backup_write_gate'))");
       await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['bootstrap:' + codigo.trim()]);
       const conjuntos = await manager.query(`INSERT INTO conjuntos (codigo,nombre) VALUES ($1,$2)
         ON CONFLICT (codigo) DO UPDATE SET codigo = EXCLUDED.codigo RETURNING id`, [codigo.trim(), nombre.trim()]);

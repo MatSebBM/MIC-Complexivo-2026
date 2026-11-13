@@ -37,6 +37,19 @@ const enabled = process.env.SPRINT1_E2E === 'true' && process.env.DB_DATABASE?.s
   }, 30000);
   afterAll(async () => { if (app) await app.close(); });
 
+  it('impide escrituras durante el bloqueo de respaldo y las reanuda', async () => {
+    const runner = db.createQueryRunner();
+    await runner.connect();
+    try {
+      await runner.query("SELECT pg_advisory_lock(hashtext('sgc_backup_write_gate'))");
+      await request(app.getHttpServer()).post('/api/v1/auth/login').send({ identifier:'admin_e2e', password:'clave-segura-e2e-123' }).expect(503);
+      await request(app.getHttpServer()).get('/api/v1/auth/me').set('Authorization', `Bearer ${token}`).expect(200);
+    } finally {
+      await runner.query("SELECT pg_advisory_unlock(hashtext('sgc_backup_write_gate'))");
+      await runner.release();
+    }
+    await request(app.getHttpServer()).post('/api/v1/auth/login').send({ identifier:'admin_e2e', password:'clave-segura-e2e-123' }).expect(200);
+  });
   it('restringe consultas y asignaciones de otros conjuntos', async () => {
     await request(app.getHttpServer()).get('/api/v1/users/conjunto/102').set('Authorization', `Bearer ${token}`).expect(403);
     await request(app.getHttpServer()).post(`/api/v1/users/${otherId}/roles/assign`).set('Authorization', `Bearer ${token}`).send({ conjuntoId: 102, roleName: 'ADMIN' }).expect(403);

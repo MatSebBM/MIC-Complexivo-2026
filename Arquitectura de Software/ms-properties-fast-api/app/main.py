@@ -5,20 +5,15 @@ from fastapi import FastAPI
 
 from app.api.v1.api import api_router
 from app.core.config import settings
-from app.db.init_db import init_db
-from app.db.seed import seed_database
+from app.middleware.backup_write_gate import install_write_gate
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     print(f"🚀 Iniciando {settings.APP_NAME}...")
 
-    # Inicializar tablas de base de datos
-    init_db()
-
-    # Siembra de datos iniciales
-    if settings.ENABLE_SEED:
-        seed_database()
+    # El esquema y los datos de demostración se gestionan explícitamente.
+    # No se realizan escrituras implícitas durante el arranque.
 
     # Cliente HTTP para introspección con ms-users-nestjs
     timeout = httpx.Timeout(
@@ -47,6 +42,9 @@ app = FastAPI(
     description="Microservicio de Gestión de Inmuebles, Lotes, Vivienda y Censo Vehicular (Módulo 9)",
     lifespan=lifespan,
 )
+
+
+install_write_gate(app)
 
 
 @app.get(

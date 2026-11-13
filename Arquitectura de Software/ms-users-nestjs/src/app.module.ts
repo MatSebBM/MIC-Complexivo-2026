@@ -35,10 +35,10 @@ import { AppController } from './app.controller.js';
 
         /*
          * Secure by Design:
-         * nunca modificar automáticamente
-         * el esquema.
+         * El esquema es controlado mediante migraciones y scripts versionados;
+         * nunca modificar automáticamente el esquema en ejecución.
          */
-        synchronize: true,
+        synchronize: false,
         retryAttempts: 5,
         retryDelay: 2000,
         logging: ['error'],

@@ -225,10 +225,12 @@ export class UsersService {
   }
 
   async updatePassword(id: string, passwordHash: string): Promise<void> {
-    await this.usersRepository.update(
-      { id },
-      { passwordHash, fechaActualizacion: new Date() },
-    );
+    const result = await this.usersRepository.createQueryBuilder()
+      .update(User)
+      .set({ passwordHash, fechaActualizacion: new Date(), tokenVersion: () => '"token_version" + 1' })
+      .where('id = :id AND estado = true AND fecha_eliminacion IS NULL', { id })
+      .execute();
+    if (!result.affected) throw new NotFoundException('Usuario no encontrado');
   }
 
   async findByGoogleIdOrEmail(

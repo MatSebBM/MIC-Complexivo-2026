@@ -13,6 +13,7 @@ import { Public } from './decorators/public/public.decorator.js';
 import { LoginDto } from './dto/login.dto/login.dto.js';
 import { GoogleLoginDto } from './dto/google-login.dto/google-login.dto.js';
 import { SelectConjuntoDto } from './dto/select-conjunto.dto/select-conjunto.dto.js';
+import { ChangePasswordDto } from './dto/change-password.dto/change-password.dto.js';
 import { CurrentUser } from './decorators/current-user/current-user.decorator.js';
 import type { AuthenticatedUser } from './interfaces/authenticated-user/authenticated-user.interface.js';
 
@@ -70,6 +71,20 @@ export class AuthController {
     dto: SelectConjuntoDto,
   ) {
     return this.authService.selectConjunto(user.userId, dto.conjuntoId);
+  }
+
+  /*
+   * Cambio seguro de contraseña solicitando la actual (RF-83)
+   */
+  @Post('change-password')
+  @HttpCode(HttpStatus.OK)
+  changePassword(
+    @CurrentUser()
+    user: AuthenticatedUser,
+    @Body()
+    dto: ChangePasswordDto,
+  ) {
+    return this.authService.changePassword(user.userId, dto);
   }
 
   /*

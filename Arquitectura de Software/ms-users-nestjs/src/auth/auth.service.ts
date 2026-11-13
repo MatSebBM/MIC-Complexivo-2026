@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ForbiddenException,
   Injectable,
   OnModuleInit,
@@ -13,6 +14,7 @@ import { randomBytes } from 'node:crypto';
 import { UsersService } from '../users/users.service.js';
 import { LoginDto } from './dto/login.dto/login.dto.js';
 import { GoogleLoginDto } from './dto/google-login.dto/google-login.dto.js';
+import { ChangePasswordDto } from './dto/change-password.dto/change-password.dto.js';
 import { JwtPayload } from './interfaces/jwt-payload/jwt-payload.interface.js';
 
 @Injectable()
@@ -232,6 +234,51 @@ export class AuthService implements OnModuleInit {
         activeConjunto: membership,
         conjuntos,
       },
+    };
+  }
+
+  async changePassword(userId: string, dto: ChangePasswordDto) {
+    if (dto.newPassword !== dto.confirmPassword) {
+      throw new BadRequestException(
+        'La nueva contraseña y su confirmación no coinciden.',
+      );
+    }
+
+    if (dto.newPassword === dto.currentPassword) {
+      throw new BadRequestException(
+        'La nueva contraseña debe ser diferente a la contraseña actual.',
+      );
+    }
+
+    const user = await this.usersService.findForAuthenticationById(userId);
+    if (!user) {
+      throw new UnauthorizedException('Usuario no encontrado');
+    }
+
+    if (!user.passwordHash) {
+      throw new BadRequestException(
+        'Esta cuenta se autentica exclusivamente mediante Google OAuth. Para establecer una credencial local, contacte a la administración.',
+      );
+    }
+
+    const isValid = await argon2.verify(user.passwordHash, dto.currentPassword);
+    if (!isValid) {
+      throw new UnauthorizedException(
+        'La contraseña actual ingresada es incorrecta.',
+      );
+    }
+
+    const newHash = await argon2.hash(dto.newPassword, {
+      type: argon2.argon2id,
+    });
+
+    await this.usersService.updatePassword(userId, newHash);
+    await this.usersService.incrementTokenVersion(userId);
+
+    return {
+      success: true,
+      message:
+        'Contraseña actualizada exitosamente. Todas las sesiones activas han sido invalidadas; por favor inicie sesión nuevamente.',
     };
   }
 

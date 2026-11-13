@@ -214,6 +214,23 @@ export class UsersService {
     );
   }
 
+  async findForAuthenticationById(id: string): Promise<User | null> {
+    return this.usersRepository
+      .createQueryBuilder('user')
+      .addSelect('user.passwordHash')
+      .where('user.id = :id', { id })
+      .andWhere('user.estado = :estado', { estado: true })
+      .andWhere('user.fechaEliminacion IS NULL')
+      .getOne();
+  }
+
+  async updatePassword(id: string, passwordHash: string): Promise<void> {
+    await this.usersRepository.update(
+      { id },
+      { passwordHash, fechaActualizacion: new Date() },
+    );
+  }
+
   async findByGoogleIdOrEmail(
     googleId: string,
     email: string,

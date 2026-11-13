@@ -300,41 +300,25 @@ export class UsersService {
       .getOne();
   }
 
-  async findUserConjuntos(userId: string) {
+  async findUserConjuntos(userId: string): Promise<Array<{ id: number; nombre: string; codigo: string; rol: string; roles: string[] }>> {
     const records = await this.usersRepository.query(
-      `SELECT c.id as conjunto_id, c.nombre as conjunto_nombre, c.codigo as conjunto_codigo, r.rol as rol
+      `SELECT c.id, c.nombre, c.codigo, array_agg(DISTINCT r.rol ORDER BY r.rol) AS roles
        FROM user_conjunto_roles ucr
        JOIN conjuntos c ON c.id = ucr.conjunto_id AND c.estado = TRUE
-       JOIN roles r ON r.id = ucr.role_id AND r.estado = TRUE
-       WHERE ucr.user_id = $1 AND ucr.estado = TRUE`,
+       JOIN roles r ON r.id = ucr.role_id AND r.estado = TRUE AND r.fecha_eliminacion IS NULL
+       WHERE ucr.user_id = $1 AND ucr.estado = TRUE
+       GROUP BY c.id, c.nombre, c.codigo ORDER BY c.id`,
       [userId],
     );
-    return records.map((rec: any) => ({
-      id: Number(rec.conjunto_id),
-      nombre: rec.conjunto_nombre,
-      codigo: rec.conjunto_codigo,
-      rol: rec.rol,
+    return records.map((rec: { id: number; nombre: string; codigo: string; roles: string[] }) => ({
+      id: Number(rec.id), nombre: rec.nombre, codigo: rec.codigo,
+      rol: rec.roles[0], roles: rec.roles,
     }));
   }
 
   async findUserMembershipInConjunto(userId: string, conjuntoId: number) {
-    const records = await this.usersRepository.query(
-      `SELECT c.id as conjunto_id, c.nombre as conjunto_nombre, c.codigo as conjunto_codigo, r.rol as rol
-       FROM user_conjunto_roles ucr
-       JOIN conjuntos c ON c.id = ucr.conjunto_id AND c.estado = TRUE
-       JOIN roles r ON r.id = ucr.role_id AND r.estado = TRUE
-       WHERE ucr.user_id = $1 AND ucr.conjunto_id = $2 AND ucr.estado = TRUE
-       LIMIT 1`,
-      [userId, conjuntoId],
-    );
-    if (!records || records.length === 0) return null;
-    const rec = records[0];
-    return {
-      id: Number(rec.conjunto_id),
-      nombre: rec.conjunto_nombre,
-      codigo: rec.conjunto_codigo,
-      rol: rec.rol,
-    };
+    const memberships = await this.findUserConjuntos(userId);
+    return memberships.find((membership: { id: number }) => membership.id === conjuntoId) ?? null;
   }
 
   async findUsersByConjunto(conjuntoId: number) {

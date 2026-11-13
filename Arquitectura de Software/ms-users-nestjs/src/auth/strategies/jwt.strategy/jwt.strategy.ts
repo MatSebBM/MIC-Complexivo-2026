@@ -77,37 +77,17 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     /*
      * Roles y Pertenencia por Conjunto (RF-82 Multitenancy)
      */
-    let activeConjunto = null;
-    let roles: string[] = [];
-
-    if (payload.conjuntoId) {
-      const membership = await this.usersService.findUserMembershipInConjunto(
-        user.id,
-        payload.conjuntoId,
-      );
-      if (membership) {
-        activeConjunto = membership;
-        roles = [membership.rol];
-      }
+    if (!payload.conjuntoId) {
+      throw new UnauthorizedException('Seleccione un conjunto autorizado');
     }
-
+    const activeConjunto = await this.usersService.findUserMembershipInConjunto(
+      user.id, payload.conjuntoId,
+    );
+    if (!activeConjunto) {
+      throw new UnauthorizedException('La pertenencia al conjunto ya no está activa');
+    }
+    const roles = activeConjunto.roles;
     const conjuntos = await this.usersService.findUserConjuntos(user.id);
-
-    if (!activeConjunto && conjuntos.length > 0) {
-      activeConjunto = conjuntos[0];
-      roles = [activeConjunto.rol];
-    } else if (!activeConjunto) {
-      roles =
-        user.userRoles
-          ?.filter(
-            (userRole) =>
-              userRole.estado &&
-              userRole.role !== undefined &&
-              userRole.role !== null &&
-              userRole.role.estado,
-          )
-          .map((userRole) => userRole.role.rol) ?? [];
-    }
 
     return {
       userId: user.id,

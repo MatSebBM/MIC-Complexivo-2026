@@ -1,4 +1,4 @@
-# Ampliación propuesta del modelo de datos — HU-02
+# Ampliación implementada del modelo de datos — HU-02
 
 La migración `004_hu02_viviendas_y_personas.sql` incorpora un modelo incremental junto al MER original. Las tablas y registros anteriores se conservan hasta contar con un mapeo revisado; no se trasladan datos por inferencia.
 
@@ -12,4 +12,4 @@ La migración `004_hu02_viviendas_y_personas.sql` incorpora un modelo incrementa
 
 Las relaciones incluyen el identificador del proyecto en la clave foránea. Las bajas y finalizaciones registran fecha, motivo y responsable. La base evita superposiciones de arriendos y visitas, duplicados de matrícula activa y más de un mandatario vigente; la aplicación valida la suma de propiedad y la existencia de un mandatario cuando corresponde.
 
-El enlace `usuario_id` es lógico y debe validarse contra ms-users antes de habilitar su edición. La conciliación de viviendas y personas heredadas requiere revisión. El MER binario y el diccionario en Word aún deben actualizarse para reflejar esta propuesta.
+El enlace `usuario_id` se valida contra `ms-users` antes de habilitar su edición. Las rutas de transferencia y baja consultan un contrato financiero fail-closed; si el saldo no está disponible, no mutan el catastro. La conciliación de viviendas y personas heredadas requiere revisión. El MER binario y el diccionario en Word aún deben actualizarse para reflejar las tablas incrementales; esta es una brecha documental pendiente, no una equivalencia inventada en la base.

@@ -1,141 +1,110 @@
-# Especificación Técnica Sprint 1: Contratos de API, Seguridad, Respaldos y Brechas del Modelo
+# Especificación técnica del sprint 1: contratos, seguridad y brechas
 
-**Fecha:** 13 de Noviembre de 2026  
-**Rama de desarrollo:** `feat/sprint-1`  
-**Historias de Usuario Cubiertas:** `SGC-HU-13` (Usuarios del sistema y Respaldo)  
-**Requisitos Satisfechos:** `RF-82`, `RF-83`, `RF-84`, `RN-17`  
+**Fecha:** 13 de noviembre de 2026  
+**Rama:** `feat/sprint-1`  
+**Alcance:** `SGC-HU-13`, `HU-01` y `HU-02;` requisitos `RF-82`, `RF-83`, `RF-84` y `RN-17`.
 
----
+Este documento describe el estado implementado en la rama. La matriz de permisos es una decisión de implementación basada en el SRS; no se atribuye al documento de arquitectura cuando este no la detalla.
 
-## 1. Alcance y Contexto del Sprint 1
+## Estado de las historias
 
-Durante este sprint se implementó de forma completa la gestión de identidades, perfiles por conjunto habitacional, cambio seguro de contraseñas, y el subsistema de respaldo coherente y verificación de restauración en entorno aislado, integrando Kong API Gateway, NestJS (`ms-users-nestjs`), FastAPI (`ms-properties-fast-api`), Spring Boot (`ms-finances-springboot`), .NET (`ms-maintenance-dotnet`), bases de datos PostgreSQL y la interfaz web en React con Bootstrap 5.
+| Historia | Estado verificable | Observación |
+| --- | --- | --- |
+| HU-13 — usuarios, roles y respaldo | Implementada para datos aislados del sprint | El respaldo se habilita solo para `ADMIN`, incluye hashes y requiere restauración CLI en sandbox. |
+| HU-01 — configuración del conjunto | Implementada | Datos generales, cobros, asamblea, cargos, límites, numeración y versiones futuras se conservan en PostgreSQL. |
+| HU-02 — copropietarios y viviendas | Implementada con modelo incremental | Ocupaciones, anexos, vehículos, visitas, titularidad e historial ya tienen tablas y API separadas del MER literal. |
 
----
+Las relaciones heredadas no se asignan por inferencia. Las tablas históricas quedan preservadas hasta aprobar un mapeo revisado.
 
-## 2. Matriz Propuesta de Permisos por Rol y Conjunto (RF-82)
+## Seguridad por conjunto
 
-Una cuenta de usuario puede pertenecer a varios conjuntos habitacionales y poseer roles diferenciados en cada uno de ellos. El token JWT y el contexto de sesión (`/auth/me`) delimitan las operaciones al `conjuntoId` activo.
+Una cuenta puede tener varias pertenencias activas y varios roles en cada conjunto. El JWT siempre contiene el conjunto activo; `GET /api/v1/auth/me` vuelve a consultar la pertenencia y los roles vigentes. Revocar un rol o una pertenencia incrementa `token_version`, por lo que las sesiones anteriores dejan de ser válidas.
 
-| Módulo / Funcionalidad | ADMIN | PRESIDENTE | SECRETARIO | TESORERO | RESIDENTE | OPERADOR |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Viviendas y Catastro (MER)** | Total | Lectura/Admin | Lectura/Admin | Denegado | Solo titular | Solo Garita |
-| **Usuarios y Roles (HU-13)** | Total | Total | Lectura | Denegado | Denegado | Denegado |
-| **Cambio de Contraseña (RF-83)** | Propia | Propia | Propia | Propia | Propia | Propia |
-| **Finanzas y Alícuotas** | Total | Total | Denegado | Total | Solo propias | Denegado |
-| **Incidencias y Mantenimiento** | Total | Total | Total | Denegado | Propias | Operativo |
-| **Áreas Comunes y Reservas** | Total | Total | Total | Denegado | Propias | Control |
-| **Generar Respaldo (RF-84)** | Autorizado | Autorizado | Denegado | Denegado | Denegado | Denegado |
-| **Verificar Respaldo (Sandbox)** | Autorizado | Autorizado | Denegado | Denegado | Denegado | Denegado |
+| Capacidad | ADMIN | PRESIDENTE | SECRETARIO | TESORERO | RESIDENTE |
+| --- | :---: | :---: | :---: | :---: | :---: |
+| Consultar catastro del conjunto activo | Sí | Sí | Sí | Sí | Solo registros vinculados |
+| Administrar cuentas y roles | Sí | No | No | No | No |
+| Configurar conjunto | Sí | Consulta | Consulta | Consulta | No |
+| Generar/verificar respaldo | Sí | No | No | No | No |
+| Cambiar su propia contraseña | Sí | Sí | Sí | Sí | Sí |
 
----
+Las operaciones que reciben un identificador de conjunto comprueban que coincida con `activeConjunto.id`; no se confía en un `conjuntoId` enviado por el cliente.
 
-## 3. Contratos de API REST
+## Contratos de usuarios y autenticación
 
-Todos los microservicios son consumidos exclusivamente a través de Kong API Gateway en `http://localhost:8000/api/v1/`.
+- `POST /api/v1/auth/login`: autentica credenciales locales y entrega el contexto inicial.
+- `POST /api/v1/auth/select-conjunto`: reemite el JWT únicamente si existe pertenencia activa.
+- `GET /api/v1/auth/me`: devuelve identidad, conjunto activo, conjuntos disponibles y todos los roles vigentes del contexto.
+- `POST /api/v1/auth/change-password`: exige contraseña actual, valida la nueva, guarda Argon2id e invalida sesiones anteriores.
+- `GET /api/v1/users/conjunto/:conjuntoId`: lista solamente el conjunto activo.
+- `POST /api/v1/users/conjunto/:conjuntoId/membership`: el administrador del conjunto vincula una cuenta existente y registra `asignado_por`.
+- `POST /api/v1/users/:id/roles/assign`: crea una nueva asignación histórica; no reactiva silenciosamente una fila anterior.
+- `POST /api/v1/users/:id/roles/revoke`: baja lógica con fecha, motivo y responsable.
+- `POST /api/v1/users/:id/deactivate`: desactiva la pertenencia del conjunto, registra el motivo y revoca sesiones.
 
-### 3.1. Autenticación y Multitenancy (`ms-users-nestjs`)
+La creación del primer administrador se realiza con `scripts/README.md` y `npm run bootstrap:admin`; no se ejecuta automáticamente al arrancar.
 
-- **`POST /api/v1/auth/login`**
-  - **Body:** `{ "identifier": "string", "password": "string" }`
-  - **Respuesta:** `{ "accessToken": "jwt", "user": { "userId", "username", "email", "roles", "activeConjunto", "conjuntos" } }`
-- **`POST /api/v1/auth/google`**
-  - **Body:** `{ "credential": "jwt_id_token_google" }`
-  - **Respuesta:** Mismo contrato de inicio de sesión con resolución automática de cuenta o aprovisionamiento.
-- **`POST /api/v1/auth/select-conjunto`**
-  - **Headers:** `Authorization: Bearer <jwt>`
-  - **Body:** `{ "conjuntoId": number }`
-  - **Respuesta:** Reemisión de JWT con scope del nuevo conjunto activo y permisos específicos.
-- **`GET /api/v1/auth/me`**
-  - **Headers:** `Authorization: Bearer <jwt>`
-  - **Respuesta:** Perfil autenticado, conjunto actual y roles vigentes.
-- **`POST /api/v1/auth/change-password` (RF-83)**
-  - **Headers:** `Authorization: Bearer <jwt>`
-  - **Body:** `{ "currentPassword": "str", "newPassword": "str", "confirmPassword": "str" }`
-  - **Comportamiento:** Comprueba la clave actual con Argon2, verifica la complejidad, actualiza el hash e incrementa `token_version` invalidando de inmediato las sesiones anteriores. Para cuentas puramente de Google, rechaza el cambio y orienta a asignación administrativa.
-- **`POST /api/v1/auth/logout`**
-  - **Headers:** `Authorization: Bearer <jwt>`
-  - **Comportamiento:** Incrementa `token_version` en base de datos.
+## Contratos de HU-01
 
-### 3.2. Administración de Cuentas y Trazabilidad (RN-17)
+- `GET /api/v1/configuracion`: devuelve datos del proyecto y todas las versiones de parámetros.
+- `PUT /api/v1/configuracion/proyecto`: administra dirección, representante, reglamento, tipos y régimen.
+- `POST /api/v1/configuracion/parametros`: crea una versión con vigencia el primer día del mes; después de la primera versión solo acepta un mes futuro. Valida cobro, asamblea, cargos sin duplicados, límites y numeración de recibos, egresos y cheques.
+- `GET /api/v1/catastro/alicuotas`: informa la suma vigente de alícuotas y si completa el 100 %.
 
-- **`GET /api/v1/users/conjunto/:conjuntoId`**
-  - Lista todos los usuarios con roles vigentes en el conjunto activo.
-- **`POST /api/v1/users/:id/roles/assign`**
-  - **Body:** `{ "roleName": "ADMIN|PRESIDENTE|SECRETARIO|TESORERO|RESIDENTE", "conjuntoId": number, "observaciones"?: string }`
-- **`POST /api/v1/users/:id/roles/revoke` (RN-17)**
-  - **Body:** `{ "roleName": string, "conjuntoId": number, "motivo": string }`
-  - **Comportamiento:** Baja lógica registrando `revoked_at = NOW()`, `motivo_baja` y `baja_por`. Invalida los tokens del usuario.
-- **`POST /api/v1/users/:id/deactivate` (RN-17)**
-  - **Body:** `{ "motivo": string }`
-  - **Comportamiento:** Desactivación lógica de la cuenta del usuario (`is_active = false`), registro de motivo y revocación general de sesiones.
+Las versiones no se actualizan destructivamente, de modo que los períodos cerrados conservan su configuración.
 
-### 3.3. Respaldos y Restauración Coherente (RF-84)
+## Contratos de HU-02
 
-- **`POST /api/v1/backups/export`**
-  - **Restricción:** Exclusivo `ADMIN` y `PRESIDENTE`.
-  - **Body:** `{ "conjuntoId": number }`
-  - **Comportamiento:**
-    1. Activa semáforo de pausa de escrituras para el conjunto.
-    2. Espera drenaje de peticiones activas.
-    3. Extrae snapshot relacional de usuarios, roles, catastro MER (10 tablas) y datos heredados legacy.
-    4. Serializa canónicamente según RFC 8785 y genera checksum SHA-256.
-    5. Libera la pausa incondicionalmente en bloque `finally`.
-  - **Respuesta:** `{ "manifest": { ... }, "data": { ... } }`.
-- **`GET /api/v1/backups/status/:conjuntoId`**
-  - Consulta en tiempo real el estado del semáforo (`writingPaused: boolean`).
-- **`POST /api/v1/backups/verify-restore`**
-  - **Restricción:** Exclusivo `ADMIN` y `PRESIDENTE`.
-  - **Body:** Paquete `{ manifest, data }`.
-  - **Comportamiento:** Sandbox de verificación relacional y criptográfica:
-    - Recalcula SHA-256 canónico y lo compara con el manifiesto.
-    - Valida claves foráneas internas (personas vs titularidades, unidades vs titularidades).
-    - Comprueba consistencia de conteos.
-    - Emite informe de integridad sin modificar las bases de datos de producción.
+Las rutas publicadas bajo `/api/v1/catastro` filtran siempre por el proyecto del conjunto activo:
 
----
+- `GET/POST /viviendas`, `GET /viviendas/:id/historial` y `POST /viviendas/:id/titularidades`.
+- `POST /viviendas/:id/transferir`: cierra la titularidad vigente, registra nuevos titulares y conserva el historial.
+- `POST /viviendas/:id/deshabilitar`: baja lógica con fecha, motivo y responsable.
+- `GET/POST/PATCH /personas` y `POST /personas/:id/vinculo-usuario`.
+- `GET/POST /ocupaciones` y `POST /ocupaciones/:id/finalizar`; los arriendos solapados se rechazan por exclusión temporal.
+- `GET/POST /vehiculos` y `POST /vehiculos/:id/finalizar`; las placas activas son únicas y se conservan las bajas.
+- `GET/POST /anexos`, `POST /asignaciones-anexo` y su finalización.
+- `GET/POST /visitas` y cancelación; las autorizaciones superpuestas se rechazan.
 
-## 4. Brechas Técnicas Identificadas con el MER Literal
+Un residente solo puede consultar viviendas, ocupaciones y vehículos vinculados a su cuenta mediante `persona_conjunto.usuario_id`. El vínculo se valida contra la pertenencia activa y la identificación en `ms-users`.
 
-El modelo de datos aprobado para el Sprint 1 (`document.mwb.xml` / `Diccionario_de_Datos_Sprint1.docx`) contiene **10 tablas**:
-1. `proyecto_habitacional`
-2. `etapa`
-3. `manzana`
-4. `bloque_torre`
-5. `piso_nivel`
-6. `unidad_inmobiliaria`
-7. `persona`
-8. `titularidad`
-9. `anexo`
-10. `area_comun`
+## Transferencias y saldos
 
-### Discrepancias Formalmente Aceptadas y Brechas de Negocio:
+Antes de transferir o deshabilitar una vivienda, FastAPI llama al contrato interno:
 
-1. **Ausencia de tabla `ocupacion`:**
-   - *Brecha:* El MER oficial no posee una entidad que relacione a los arrendatarios o residentes temporales con su vivienda. La tabla `titularidad` modela únicamente al copropietario/dueño legal.
-   - *Mitigación:* Se preservaron los registros en la tabla de archivo `legacy_occupancies`. Las historias SGC-HU-01 y HU-02 quedan limitadas al registro de titularidad; el acceso residencial para inquilinos queda documentado como pendiente para un sprint posterior donde se incorpore la entidad de ocupación.
+`GET /api/v1/deudas/viviendas/:viviendaId/saldo` → `{ "saldo_pendiente": boolean }`
 
-2. **Ausencia de tabla `asignacion_anexo`:**
-   - *Brecha:* Los anexos (estacionamientos, bodegas) hacen referencia directa a `proyecto_habitacional_id`, pero no existe una relación en el MER para vincularlos a una `unidad_inmobiliaria` o a una `persona`.
-   - *Mitigación:* Se implementó la tabla `anexo` tal como consta en el MER, catalogando los anexos por proyecto.
+Si el servicio no responde, devuelve un formato no verificable o informa deuda, la operación se rechaza sin modificar el catastro (`503`, `502` o `409`). La implementación actual de Spring Boot aún no publica este contrato ni está aislada por conjunto; por ello el despliegue bloquea estas dos operaciones hasta integrar el endpoint financiero con el mismo `conjuntoId`.
 
-3. **Jerarquía obligatoria de Viviendas (`unidad_inmobiliaria`):**
-   - *Brecha:* La clave primaria de `unidad_inmobiliaria` exige `(id, manzana_id, piso_nivel_id)`. Para casas unifamiliares o villas que no poseen un piso formal o que pertenecen a una urbanización horizontal, el modelo obliga a asignar un `piso_nivel_id`.
-   - *Mitigación:* Se creó un nivel base por omisión (`piso_nivel_id = 1`) para garantizar la integridad referencial y satisfacer el MER estricto.
+## Respaldos y restauración
 
-4. **Preservación de Datos Heredados:**
-   - Los datos históricos existentes previos al Sprint 1 (ocupaciones y censo de vehículos) no se eliminaron de la base de datos PostgreSQL, garantizando conformidad con la directriz de cero pérdida de datos mediante las tablas `legacy_occupancies` y `legacy_vehicles`.
+- `POST /api/v1/backups/export` — solo `ADMIN`, exige que el cuerpo corresponda al conjunto activo y coordina NestJS/FastAPI con el token de la sesión.
+- `GET /api/v1/backups/status/:conjuntoId` — solo `ADMIN` y únicamente para el conjunto activo.
+- `POST /api/v1/backups/verify-restore` — valida checksum, tablas y conteos del paquete del conjunto activo; no restaura.
 
----
+La exportación toma un bloqueo advisory exclusivo de PostgreSQL. Los middlewares de ambos servicios rechazan nuevas escrituras con `503`, esperan las operaciones que ya están en curso y liberan sus conexiones en `finally`. El paquete versión 2 contiene manifiesto UTC, solicitante, conteos y SHA-256 canónico, además de usuarios, roles, pertenencias históricas y las tablas de propiedades del modelo incremental. Los errores de una exportación obligatoria hacen fallar la copia.
 
-## 5. Procedimiento de Despliegue y Pruebas de Aceptación
+La restauración real solo existe como `npm run restore:sandbox -- <paquete.json>` en `ms-users-nestjs/scripts/restore-sandbox.mjs`. Exige dos bases nuevas con nombre `restore_*`, un marcador explícito, migraciones aplicadas y tablas vacías; restaura ambas bases en transacciones separadas, verifica filas y secuencias y nunca sobrescribe producción. Si falla la confirmación entre bases, se deben descartar ambas sandboxes.
 
-1. **Migraciones:**
-   - `users-postgres`: `001_initial_schema_inventory.sql` y `002_conjuntos_and_roles_sprint1.sql`.
-   - `properties-postgres`: `001_legacy_inventory.sql` y `002_mer_sprint1_and_migration.sql`.
-2. **Reinicio de Servicios:**
-   - Kong API Gateway recarga de forma automática las rutas declarativas en `docker-compose.yml`.
-   - NestJS y FastAPI operan en producción con `synchronize: false` y validación estricta de DTOs.
-3. **Frontend Web:**
-   - Construcción con Vite y TypeScript (`tsc -b && vite build`) garantizando cero errores de tipado, cero emojis y 100% Bootstrap 5 con Bootstrap Icons.
+## Modelo y migraciones
 
+El MER oficial de diez tablas se mantiene sin modificar en sus tablas originales. `004_hu02_viviendas_y_personas.sql` agrega las tablas incrementales `vivienda_sprint1`, `persona_conjunto`, `titularidad_sprint1`, `ocupacion_sprint1`, `asignacion_anexo_sprint1`, `vehiculo_sprint1` y `autorizacion_visita_sprint1`, con claves de proyecto, períodos y auditoría. `legacy_occupancies` y `legacy_vehicles` conservan los datos anteriores.
+
+La jerarquía literal del MER (`etapa`, `manzana`, `bloque_torre`, `piso_nivel`) sigue disponible en sus tablas originales. La tabla incremental de viviendas usa `ubicacion` para no inventar una relación de piso para casas; la conversión de viviendas heredadas a la jerarquía formal y la actualización del archivo binario `.mwb` y del diccionario Word requieren aprobación del mapeo.
+
+Las migraciones son versionadas por servicio, registran SHA-256 en `schema_migrations`, tienen `synchronize=false` y no siembran datos de demostración durante el arranque. Los datos existentes y sus contraseñas se conservan.
+
+## Evidencia de aceptación
+
+- `npm run build` de NestJS y React pasa sin errores.
+- Pruebas unitarias NestJS: 8 casos verdes.
+- E2E NestJS con PostgreSQL desechable: 6 casos verdes, incluyendo bloqueo, revocación, aislamiento, vinculación multiconjunto y paquete alterado.
+- Pruebas FastAPI con PostgreSQL desechable: 5 casos verdes, incluyendo duplicados, ocupaciones, vehículos, anexos, visitas, transferencia y baja fail-closed.
+- Recorrido Docker aislado verificado: login, `/auth/me`, exportación real NestJS→FastAPI, checksum, caída de FastAPI con liberación del bloqueo, rechazo de escritura durante pausa y restauración en dos bases `restore_*`.
+
+## Pendientes explícitos
+
+1. Publicar en el servicio financiero el contrato de saldo con aislamiento por conjunto; hasta entonces las transferencias y bajas permanecen bloqueadas.
+2. Revisar y ejecutar el mapeo de `housing_units`, `occupancies` y `vehicles` heredados hacia las tablas incrementales; ninguna equivalencia de rol o vivienda se supone automáticamente.
+3. Actualizar el MER binario y el diccionario Word para representar las tablas incrementales y resolver estructuralmente casas sin piso.
+4. Integrar por conjunto los servicios financiero y de mantenimiento antes de volver a publicar sus rutas en Kong. Actualmente sus rutas no se exponen por el gateway y sus módulos no forman parte del alcance verificable de HU-13.

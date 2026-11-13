@@ -2,7 +2,7 @@
 
 **Fecha de levantamiento:** 13 de noviembre de 2026  
 **Rama:** `feat/sprint-1`  
-**Objetivo:** Inventariar el estado de las bases de datos `user_db` y `properties_db`, establecer el mapeo determinista hacia el esquema del MER (10 tablas) y garantizar la preservación de los datos históricos y contraseñas.
+**Objetivo:** Inventariar el estado de las bases de datos `user_db` y `properties_db` y dejar un mapeo revisable hacia el esquema del sprint. El inventario no autoriza asignaciones automáticas.
 
 ---
 
@@ -10,7 +10,7 @@
 
 Existen actualmente **8 usuarios** en la tabla `users` de PostgreSQL:
 
-| ID (UUID) | Cédula | Username | Email | Teléfono | Rol Actual | Mapeo Conjunto (Los Pinos) |
+| ID (UUID) | Cédula | Username | Email | Teléfono | Rol Actual | Mapeo propuesto (no aplicado) |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | `f30b6e1f-bc0c...` | 1755998822 | `jordanoguaman` | `jordanoguaman09@gmail.com` | 0995551234 | `ADMIN` | `ADMIN` (Conjunto 1) |
 | `ef77938b-db4f...` | 1755998844 | `msbm919` | `msbm919@gmail.com` | 0995554444 | `ADMIN` | `ADMIN` (Conjunto 1) |
@@ -20,6 +20,8 @@ Existen actualmente **8 usuarios** en la tabla `users` de PostgreSQL:
 | `85506316-ca54...` | 1734567890 | `cvega` | `cvega@example.com` | 0991000003 | `CLIENTE, OPERADOR` | `SECRETARIO` (Conjunto 1) |
 | `93f244df-1122...` | 1102345673 | `amendoza` | `amendoza@example.com` | 0991000004 | `OPERADOR` | `TESORERO` (Conjunto 1) |
 | `7a7c8ac0-34c8...` | 0912345675 | `lcastro` | `lcastro@example.com` | 0991000005 | `CLIENTE` | `RESIDENTE` (Conjunto 1) |
+
+Las asignaciones de la última columna son únicamente una propuesta para revisión del responsable del conjunto. No se aplican porque un rol heredado no equivale necesariamente a `ADMIN`, `PRESIDENTE`, `SECRETARIO`, `TESORERO` o `RESIDENTE`.
 
 ### Política de Preservación de Credenciales:
 - El seeder de NestJS (`seed.ts`) se modifica para comprobar si `user.passwordHash` ya existe; en dicho caso, **no sobrescribirá** el hash de la contraseña, preservando las contraseñas cambiadas por los usuarios.
@@ -62,7 +64,7 @@ El nuevo MER exige una jerarquía formal con claves compuestas:
    - `tipo_desarrollo = 'ETAPAS'`
    - `regimen_propiedad = 'PROPIEDAD_HORIZONTAL'`
 
-2. **`etapa`**:
+2. **`etapa`** (destino propuesto, no aplicado automáticamente):
    - `id = 1`
    - `codigo = 'ET-01'`, `nombre = 'Etapa 1 - Los Pinos'`, `proyecto_habitacional_id = 1`
 
@@ -77,16 +79,16 @@ El nuevo MER exige una jerarquía formal con claves compuestas:
    - `id = 1`, `numero_nivel = 1`, `bloque_torre_id = 1`, etc.
 
 6. **`unidad_inmobiliaria`**:
-   - Mapea las 4 viviendas existentes con sus códigos, área m² y alícuota en porcentaje (`2.50%`, `3.50%`, `5.00%`, `1.25%`).
+   - La tabla destino conserva la jerarquía del MER. Las cuatro unidades heredadas son candidatas a revisión, pero no se insertan sin confirmar correspondencia, piso y manzana.
 
 7. **`persona`**:
-   - Registra a los copropietarios e inquilinos existentes con identificación, nombres y correo.
+   - Las personas heredadas son candidatas a revisión; no se insertan ni se vinculan a una vivienda por coincidencia de nombres.
 
 8. **`titularidad`**:
-   - Asocia a las personas como propietarios legítimos de las unidades con sus porcentajes (`100.00%`).
+   - Las titularidades requieren acta o fuente verificable; no se asigna automáticamente el 100 %.
 
 9. **`anexo`**:
-   - Catálogo de parqueaderos y bodegas (`PARQ-01`, `BOD-01`).
+   - El catálogo existente se conserva; su vínculo con una vivienda se registra mediante `asignacion_anexo_sprint1` solo después de la revisión.
 
 10. **`area_comun`**:
     - Áreas comunales del conjunto (`Piscina Semi-Olímpica`, `Casa Comunal`).

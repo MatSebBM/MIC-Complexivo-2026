@@ -107,7 +107,7 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
               )}
 
               <p className="text-secondary small mb-3">
-                Para garantizar la seguridad de su cuenta, ingrese su contraseña actual y defina una nueva clave con hash criptográfico Argon2.
+                Ingresa tu contraseña actual y define una nueva clave para proteger tu cuenta.
               </p>
 
               <div className="mb-3">
@@ -185,10 +185,6 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
                 </label>
               </div>
 
-              <div className="bg-light p-2.5 rounded-2 border small text-muted">
-                <i className="bi bi-info-circle text-primary me-1"></i>
-                <strong>Cuenta vinculada a Google:</strong> Esta cuenta usa Google. Contacta al administrador para habilitar una contraseña.
-              </div>
             </div>
 
             {/* Modal Footer */}

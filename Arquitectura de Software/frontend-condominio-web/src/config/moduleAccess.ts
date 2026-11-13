@@ -47,11 +47,11 @@ export const moduleAccess = {
     },
   },
   resident: {
-    roles: roles('RESIDENTE', 'CLIENTE', 'ADMIN'),
+    roles: roles('RESIDENTE', 'CLIENTE'),
     tabs: {
-      homes: roles('RESIDENTE', 'CLIENTE', 'ADMIN'),
-      occupancies: roles('RESIDENTE', 'CLIENTE', 'ADMIN'),
-      vehicles: roles('RESIDENTE', 'CLIENTE', 'ADMIN'),
+      homes: roles('RESIDENTE', 'CLIENTE'),
+      occupancies: roles('RESIDENTE', 'CLIENTE'),
+      vehicles: roles('RESIDENTE', 'CLIENTE'),
     },
   },
 } as const;

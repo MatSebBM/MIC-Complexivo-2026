@@ -12,6 +12,7 @@ import { IncidentsView } from './views/IncidentsView';
 import { AmenitiesView } from './views/AmenitiesView';
 import { UsersManagementView } from './views/UsersManagementView';
 import { BackupsView } from './views/BackupsView';
+import { ConfiguracionView } from './views/ConfiguracionView';
 
 // Redirección inteligente al iniciar sesión según el rol activo del usuario (RF-82)
 const RoleBasedRedirect: React.FC = () => {
@@ -40,7 +41,7 @@ const RoleBasedRedirect: React.FC = () => {
     return <Navigate to="/incidents" replace />;
   }
 
-  return <Navigate to="/units" replace />;
+  return <Navigate to="/configuracion" replace />;
 };
 
 export function App() {
@@ -56,6 +57,9 @@ export function App() {
             <Route element={<MainLayout />}>
               <Route path="/" element={<RoleBasedRedirect />} />
 
+              <Route element={<ProtectedRoute allowedRoles={['ADMIN', 'PRESIDENTE', 'SECRETARIO', 'TESORERO']} />}>
+                <Route path="/configuracion" element={<ConfiguracionView />} />
+              </Route>
               {/* Módulos de Administración y Junta Directiva */}
               <Route element={<ProtectedRoute allowedRoles={['ADMIN', 'PRESIDENTE', 'SECRETARIO']} />}>
                 <Route path="/units" element={<UnitsView />} />

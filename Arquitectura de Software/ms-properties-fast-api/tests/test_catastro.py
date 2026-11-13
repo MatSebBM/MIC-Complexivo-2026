@@ -73,6 +73,9 @@ class CatastroTests(unittest.TestCase):
         self.user.activeConjunto.id = 103
         response = self.client.post('/catastro/ocupaciones/'+first.json()['id']+'/finalizar',json={'fecha_fin':'2026-01-02','motivo':'Fin de contrato'})
         self.assertEqual(response.status_code,200,response.text)
+        historico_casa = self.client.get('/catastro/viviendas/'+casa['id']+'/historial')
+        self.assertEqual(historico_casa.status_code,200)
+        self.assertEqual(historico_casa.json()['ocupaciones'][0]['motivo_fin'],'Fin de contrato')
         historico = self.client.get('/catastro/vehiculos').json()
         self.assertEqual(historico[0]['fecha_fin'],'2026-01-02')
         self.assertEqual(historico[0]['motivo_fin'],'Fin de contrato')
@@ -103,5 +106,32 @@ class CatastroTests(unittest.TestCase):
         self.assertEqual(len(self.client.get('/catastro/viviendas').json()),1)
         self.user.userId = uuid4()
         self.assertEqual(self.client.get('/catastro/viviendas').json(),[])
+
+    def test_anexos_y_visitas(self):
+        self.user.activeConjunto.id = 105
+        with self.engine.begin() as c:
+            c.execute(text("INSERT INTO proyecto_habitacional (id,nombre,tipo_proyecto,tipo_desarrollo,regimen_propiedad) VALUES (105,'Cinco','CONJUNTO','HORIZONTAL','PH')"))
+        casa = self.client.post('/catastro/viviendas',json={'codigo':'D1','tipo':'CASA','ubicacion':'D','area_m2':100,'alicuota_pct':100}).json()
+        anexo = self.client.post('/catastro/anexos',json={'codigo':'P1','tipo':'PARQUEADERO'}); self.assertEqual(anexo.status_code,201,anexo.text)
+        self.assertEqual(self.client.post('/catastro/anexos',json={'codigo':'p1','tipo':'PARQUEADERO'}).status_code,409)
+        payload={'vivienda_id':casa['id'],'anexo_id':anexo.json()['id'],'fecha_inicio':'2026-01-01'}
+        asignacion=self.client.post('/catastro/asignaciones-anexo',json=payload); self.assertEqual(asignacion.status_code,201,asignacion.text)
+        self.assertEqual(self.client.post('/catastro/asignaciones-anexo',json=payload).status_code,409)
+        self.user.activeConjunto.id = 101
+        self.assertEqual(self.client.post('/catastro/asignaciones-anexo/'+asignacion.json()['id']+'/finalizar',json={'fecha_fin':'2026-01-02','motivo':'Cambio de casa'}).status_code,404)
+        self.user.activeConjunto.id = 105
+        self.assertEqual(self.client.post('/catastro/asignaciones-anexo/'+asignacion.json()['id']+'/finalizar',json={'fecha_fin':'2026-01-02','motivo':'Cambio de casa'}).status_code,200)
+        visit={'vivienda_id':casa['id'],'placa':'ABC123','inicio':'2026-01-01T00:00:00Z','fin':'2026-01-04T00:00:00Z'}
+        first=self.client.post('/catastro/visitas',json=visit); self.assertEqual(first.status_code,201,first.text)
+        visit['placa']='DEF456'
+        self.assertEqual(self.client.post('/catastro/visitas',json=visit).status_code,409)
+        self.assertEqual(self.client.post('/catastro/visitas/'+first.json()['id']+'/cancelar',json={'motivo':'Visita cancelada'}).status_code,200)
+        self.assertEqual(self.client.post('/catastro/visitas',json=visit).status_code,201)
+        historia=self.client.get('/catastro/viviendas/'+casa['id']+'/historial')
+        self.assertEqual(historia.status_code,200)
+        self.assertEqual(historia.json()['anexos'][0]['motivo_fin'],'Cambio de casa')
+        self.assertEqual(len(historia.json()['visitas']),2)
+        self.user.activeConjunto.id=101
+        self.assertEqual(self.client.get('/catastro/viviendas/'+casa['id']+'/historial').status_code,404)
 
 if __name__ == '__main__': unittest.main()

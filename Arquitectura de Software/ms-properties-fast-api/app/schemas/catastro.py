@@ -2,7 +2,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Literal
 from uuid import UUID
-from pydantic import BaseModel, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
 
 class ViviendaNueva(BaseModel):
@@ -89,3 +89,48 @@ class VehiculoNuevo(BaseModel):
 
 class VinculoUsuario(BaseModel):
     usuario_id: UUID
+
+
+class AnexoNuevo(BaseModel):
+    codigo: str = Field(min_length=1, max_length=50)
+    tipo: Literal['PARQUEADERO', 'BODEGA']
+
+
+class AsignacionAnexoNueva(BaseModel):
+    anexo_id: int = Field(gt=0)
+    vivienda_id: UUID
+    fecha_inicio: date
+
+    @model_validator(mode='after')
+    def fecha_no_futura(self):
+        if self.fecha_inicio > date.today():
+            raise ValueError('La fecha de inicio no puede estar en el futuro')
+        return self
+
+
+class VisitaNueva(BaseModel):
+    vivienda_id: UUID
+    placa: str = Field(min_length=4, max_length=20, pattern=r'^[A-Za-z0-9-]+$')
+    inicio: AwareDatetime
+    fin: AwareDatetime
+
+    @model_validator(mode='after')
+    def intervalo_valido(self):
+        if self.fin <= self.inicio:
+            raise ValueError('El fin debe ser posterior al inicio')
+        return self
+
+
+class Cancelacion(BaseModel):
+    motivo: str = Field(min_length=5, max_length=500)
+
+    @model_validator(mode='after')
+    def motivo_no_vacio(self):
+        if not self.motivo.strip(): raise ValueError('El motivo es obligatorio')
+        return self
+
+
+class PersonaActualizada(BaseModel):
+    nombres: str = Field(min_length=1, max_length=150)
+    telefono: str = Field(min_length=1, max_length=20)
+    correo: str = Field(min_length=3, max_length=150)

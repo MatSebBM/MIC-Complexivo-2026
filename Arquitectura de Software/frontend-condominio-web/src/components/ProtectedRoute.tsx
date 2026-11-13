@@ -28,7 +28,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ allowedRoles }) 
       return (
         <div className="flex flex-col items-center justify-center min-h-screen bg-slate-100 p-6 text-center">
           <div className="bg-white p-8 rounded-2xl shadow-lg max-w-md w-full border border-red-200">
-            <div className="text-red-500 text-5xl mb-4">⛔</div>
+            <i className="bi bi-shield-lock-fill text-danger fs-1 mb-4" aria-hidden="true"></i>
             <h1 className="text-2xl font-bold text-slate-800 mb-2">Acceso Denegado</h1>
             <p className="text-slate-600 mb-6">
               Tu rol actual (<span className="font-semibold">{user.roles.join(', ')}</span>) no tiene permisos para acceder a este módulo.

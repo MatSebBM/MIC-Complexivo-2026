@@ -1,0 +1,14 @@
+# Migraciones del sprint 1
+
+Las migraciones son independientes por base. Antes de actualizar una instalación existente, obtener una copia de seguridad verificada y revisar el inventario y el mapeo de usuarios y propiedades. Los scripts no asignan automáticamente roles ni conjuntos a los datos heredados.
+
+El ejecutor requiere Python y `psycopg` 3. Defina `DATABASE_URL` con la conexión de la base correspondiente y ejecute desde `Arquitectura de Software`:
+
+```powershell
+python scripts/migrate.py ms-users-nestjs/src/database/migrations
+python scripts/migrate.py ms-properties-fast-api/migrations
+```
+
+Cambie `DATABASE_URL` para apuntar a la base de cada servicio antes de cada comando. El ejecutor registra nombre y SHA-256 en `schema_migrations`, utiliza una transacción y detiene la ejecución si una migración registrada cambió. Las migraciones no son un mecanismo para decidir a qué conjunto pertenece un registro; eso requiere un mapeo revisado. El inicio del contenedor ya no ejecuta la siembra de demostración automáticamente.
+
+En instalaciones anteriores a este registro, probar primero las migraciones y el mapeo en una copia aislada. No modificar una migración ya registrada: agregar una nueva. El primer administrador debe crearse con una pertenencia explícita y revisada antes de habilitar el acceso.

@@ -10,10 +10,13 @@ CREATE TABLE IF NOT EXISTS roles (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     rol VARCHAR(50) NOT NULL UNIQUE,
     estado BOOLEAN NOT NULL DEFAULT TRUE,
+    version INT NOT NULL DEFAULT 1,
     fecha_creacion TIMESTAMP NOT NULL DEFAULT NOW(),
     fecha_actualizacion TIMESTAMP NOT NULL DEFAULT NOW(),
     fecha_eliminacion TIMESTAMP NULL
 );
+
+ALTER TABLE roles ADD COLUMN IF NOT EXISTS version INT NOT NULL DEFAULT 1;
 
 -- 2. Tabla de Usuarios
 CREATE TABLE IF NOT EXISTS users (
@@ -40,13 +43,13 @@ CREATE TABLE IF NOT EXISTS users (
 
 -- 3. Tabla de Roles por Usuario (Global / Legado)
 CREATE TABLE IF NOT EXISTS user_roles (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    role_id UUID NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    role_id UUID NOT NULL REFERENCES roles(id) ON DELETE RESTRICT,
     estado BOOLEAN NOT NULL DEFAULT TRUE,
-    fecha_creacion TIMESTAMP NOT NULL DEFAULT NOW(),
+    version INT NOT NULL DEFAULT 1,
+    fecha_asignacion TIMESTAMP NOT NULL DEFAULT NOW(),
     fecha_actualizacion TIMESTAMP NOT NULL DEFAULT NOW(),
-    fecha_eliminacion TIMESTAMP NULL,
-    CONSTRAINT "UQ_user_roles_user_role" UNIQUE (user_id, role_id)
+    PRIMARY KEY (user_id, role_id)
 );
-
+ALTER TABLE user_roles ADD COLUMN IF NOT EXISTS version INT NOT NULL DEFAULT 1;
+ALTER TABLE user_roles ADD COLUMN IF NOT EXISTS fecha_asignacion TIMESTAMP NOT NULL DEFAULT NOW();

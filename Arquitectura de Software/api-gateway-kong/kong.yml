@@ -25,6 +25,16 @@ services:
           - /api/v1/conjuntos
         strip_path: false
 
+      - name: backups-route
+        paths:
+          - /api/v1/backups
+        strip_path: false
+        plugins:
+          - name: rate-limiting
+            config:
+              minute: 5
+              policy: local
+
   # ==========================================
   # Microservicio de Inmuebles y Vivienda (FastAPI)
   # ==========================================

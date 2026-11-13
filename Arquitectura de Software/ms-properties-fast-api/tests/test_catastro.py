@@ -135,4 +135,45 @@ class CatastroTests(unittest.TestCase):
         self.user.activeConjunto.id=101
         self.assertEqual(self.client.get('/catastro/viviendas/'+casa['id']+'/historial').status_code,404)
 
+    def test_transferencia_y_baja_exigen_saldo_verificable(self):
+        self.user.roles = ['ADMIN']; self.user.activeConjunto.id = 106
+        with self.engine.begin() as c:
+            c.execute(text("INSERT INTO proyecto_habitacional (id,nombre,tipo_proyecto,tipo_desarrollo,regimen_propiedad) VALUES (106,'Seis','CONJUNTO','HORIZONTAL','PH'),(107,'Siete','CONJUNTO','HORIZONTAL','PH')"))
+        casa = self.client.post('/catastro/viviendas', json={'codigo':'E1','tipo':'CASA','ubicacion':'E','area_m2':100,'alicuota_pct':100}).json()
+        p1 = self.client.post('/catastro/personas', json={'identificacion':'1766666666','nombres':'Titular Uno','telefono':'0999999991','correo':'uno@example.com'}).json()
+        p2 = self.client.post('/catastro/personas', json={'identificacion':'1766666667','nombres':'Titular Dos','telefono':'0999999992','correo':'dos@example.com'}).json()
+        self.assertEqual(self.client.post('/catastro/viviendas/'+casa['id']+'/titularidades', json={
+            'fecha_inicio':'2026-01-01','titulares':[{'persona_id':p1['id'],'porcentaje':100,'mandatario':False}]}).status_code, 201)
+
+        def saldo_pendiente(request):
+            return httpx.Response(200, json={'saldo_pendiente': True})
+        self.app.state.finances_service_client = httpx.AsyncClient(transport=httpx.MockTransport(saldo_pendiente), base_url='http://finances')
+        transferencia = {'fecha_inicio':'2026-01-02','titulares':[{'persona_id':p2['id'],'porcentaje':100,'mandatario':False}]}
+        response = self.client.post('/catastro/viviendas/'+casa['id']+'/transferir', json=transferencia, headers={'Authorization':'Bearer valido'})
+        self.assertEqual(response.status_code, 409, response.text)
+        self.assertEqual(self.client.get('/catastro/viviendas/'+casa['id']+'/historial').json()['titularidades'][0]['fecha_fin'], None)
+
+        def saldo_limpio(request):
+            return httpx.Response(200, json={'saldo_pendiente': False})
+        self.app.state.finances_service_client = httpx.AsyncClient(transport=httpx.MockTransport(saldo_limpio), base_url='http://finances')
+        self.assertEqual(self.client.post('/catastro/viviendas/'+casa['id']+'/transferir', json=transferencia, headers={'Authorization':'Bearer valido'}).status_code, 201)
+        titulares = self.client.get('/catastro/viviendas/'+casa['id']+'/historial').json()['titularidades']
+        self.assertEqual(len(titulares), 2)
+        self.assertEqual(sum(t['porcentaje'] for t in titulares if t['fecha_fin'] is None), 100)
+
+        self.user.activeConjunto.id = 107
+        otra = self.client.post('/catastro/viviendas', json={'codigo':'F1','tipo':'CASA','ubicacion':'F','area_m2':100,'alicuota_pct':100}).json()
+        def finanzas_caidas(request):
+            raise httpx.ConnectError('apagado')
+        self.app.state.finances_service_client = httpx.AsyncClient(transport=httpx.MockTransport(finanzas_caidas), base_url='http://finances')
+        baja = {'fecha_baja':'2026-01-03','motivo':'Baja solicitada'}
+        response = self.client.post('/catastro/viviendas/'+otra['id']+'/deshabilitar', json=baja, headers={'Authorization':'Bearer valido'})
+        self.assertEqual(response.status_code, 503, response.text)
+        self.assertEqual(self.client.get('/catastro/viviendas').json()[0]['activa'], True)
+
+        self.app.state.finances_service_client = httpx.AsyncClient(transport=httpx.MockTransport(saldo_limpio), base_url='http://finances')
+        response = self.client.post('/catastro/viviendas/'+otra['id']+'/deshabilitar', json=baja, headers={'Authorization':'Bearer valido'})
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertEqual(response.json()['activa'], False)
+
 if __name__ == '__main__': unittest.main()

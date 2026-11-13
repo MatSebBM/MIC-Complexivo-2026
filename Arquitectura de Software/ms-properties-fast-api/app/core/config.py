@@ -24,6 +24,11 @@ class Settings(BaseSettings):
     USER_SERVICE_AUTH_ME_PATH: str = "/api/v1/auth/me"
     USER_SERVICE_TIMEOUT_SECONDS: float = 3.0
 
+    # Contrato interno de saldos para transferencias y bajas de viviendas.
+    # El servicio financiero debe responder {"saldo_pendiente": bool}.
+    FINANCES_SERVICE_URL: str = "http://finances-service:8082"
+    FINANCES_SERVICE_TIMEOUT_SECONDS: float = 3.0
+
     model_config = SettingsConfigDict(
         env_file=".env",
         case_sensitive=True,

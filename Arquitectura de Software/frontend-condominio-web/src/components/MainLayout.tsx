@@ -19,6 +19,7 @@ export const MainLayout: React.FC = () => {
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
 
   const allNavItems: NavItem[] = [
+    { to: '/configuracion', label: 'Configuración', icon: 'bi-gear', allowedRoles: ['ADMIN', 'PRESIDENTE', 'SECRETARIO', 'TESORERO'], category: 'ADMINISTRACIÓN' },
     {
       to: '/units',
       label: 'Viviendas e Inmuebles',

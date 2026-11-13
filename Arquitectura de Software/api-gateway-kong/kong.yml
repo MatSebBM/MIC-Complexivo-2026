@@ -39,6 +39,7 @@ services:
           - /api/v1/occupancies
           - /api/v1/vehicles
           - /api/v1/properties
+          - /api/v1/configuracion
         strip_path: false
 
   # ==========================================

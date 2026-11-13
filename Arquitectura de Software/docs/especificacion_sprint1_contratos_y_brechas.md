@@ -90,7 +90,7 @@ La restauración real solo existe como `npm run restore:sandbox -- <paquete.json
 
 El MER oficial de diez tablas se mantiene sin modificar en sus tablas originales. `004_hu02_viviendas_y_personas.sql` agrega las tablas incrementales `vivienda_sprint1`, `persona_conjunto`, `titularidad_sprint1`, `ocupacion_sprint1`, `asignacion_anexo_sprint1`, `vehiculo_sprint1` y `autorizacion_visita_sprint1`, con claves de proyecto, períodos y auditoría. `legacy_occupancies` y `legacy_vehicles` conservan los datos anteriores.
 
-La jerarquía literal del MER (`etapa`, `manzana`, `bloque_torre`, `piso_nivel`) sigue disponible en sus tablas originales. La tabla incremental de viviendas usa `ubicacion` para no inventar una relación de piso para casas; la conversión de viviendas heredadas a la jerarquía formal y la actualización del archivo binario `.mwb` requieren aprobación del mapeo. El diccionario Word del Sprint 1 ya incluye las siete tablas incrementales, sus campos y relaciones.
+La jerarquía literal del MER (`etapa`, `manzana`, `bloque_torre`, `piso_nivel`) sigue disponible en sus tablas originales. La tabla incremental de viviendas usa `ubicacion` para no inventar una relación de piso para casas. El archivo binario `.mwb` y el diccionario Word del Sprint 1 incluyen las siete tablas incrementales, sus campos y relaciones; la conversión de viviendas heredadas a la jerarquía formal requiere aprobación del mapeo.
 
 Las migraciones son versionadas por servicio, registran SHA-256 en `schema_migrations`, tienen `synchronize=false` y no siembran datos de demostración durante el arranque. Los datos existentes y sus contraseñas se conservan.
 
@@ -101,11 +101,10 @@ Las migraciones son versionadas por servicio, registran SHA-256 en `schema_migra
 - E2E NestJS con PostgreSQL desechable: 6 casos verdes, incluyendo bloqueo, revocación, aislamiento, vinculación multiconjunto y paquete alterado.
 - Pruebas FastAPI con PostgreSQL desechable: 5 casos verdes, incluyendo duplicados, ocupaciones, vehículos, anexos, visitas, transferencia y baja fail-closed.
 - Recorrido Docker aislado verificado: login, `/auth/me`, exportación real NestJS→FastAPI, checksum, caída de FastAPI con liberación del bloqueo, rechazo de escritura durante pausa y restauración en dos bases `restore_*`.
-- Diccionario Word actualizado con las tablas incrementales de HU-02, sus períodos, cierres lógicos y relaciones por conjunto; el render visual queda pendiente de un entorno con LibreOffice.
+- Diccionario Word y MER binario actualizados con las tablas incrementales de HU-02, sus períodos, cierres lógicos y relaciones por conjunto; el render visual del DOCX queda pendiente de un entorno con LibreOffice.
 
 ## Pendientes explícitos
 
 1. Publicar en el servicio financiero el contrato de saldo con aislamiento por conjunto; hasta entonces las transferencias y bajas permanecen bloqueadas.
 2. Revisar y ejecutar el mapeo de `housing_units`, `occupancies` y `vehicles` heredados hacia las tablas incrementales; ninguna equivalencia de rol o vivienda se supone automáticamente.
-3. Actualizar el MER binario `.mwb` para representar las tablas incrementales y resolver estructuralmente casas sin piso.
-4. Integrar por conjunto los servicios financiero y de mantenimiento antes de volver a publicar sus rutas en Kong. Actualmente sus rutas no se exponen por el gateway y sus módulos no forman parte del alcance verificable de HU-13.
+3. Integrar por conjunto los servicios financiero y de mantenimiento antes de volver a publicar sus rutas en Kong. Actualmente sus rutas no se exponen por el gateway y sus módulos no forman parte del alcance verificable de HU-13.

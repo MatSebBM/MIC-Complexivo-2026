@@ -7,6 +7,8 @@ export const envSchema = z.object({
 
   PORT: z.coerce.number().int().min(1).max(65535).default(3001),
 
+  PROPERTIES_SERVICE_URL: z.string().url().default('http://properties-service:8080'),
+
   CORS_ORIGINS: z.string().default('http://localhost:3000'),
 
   TRUST_PROXY: z.string().optional(),

@@ -1,10 +1,11 @@
-import { Injectable, NestMiddleware } from '@nestjs/common';
+import { Injectable, Logger, NestMiddleware } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
 import { DataSource } from 'typeorm';
 
 /** Bloqueo global: toda escritura HTTP participa en la pausa de respaldos. */
 @Injectable()
 export class BackupWriteGateMiddleware implements NestMiddleware {
+  private readonly logger = new Logger(BackupWriteGateMiddleware.name);
   constructor(private readonly dataSource: DataSource) {}
 
   async use(req: Request, res: Response, next: NextFunction): Promise<void> {
@@ -28,7 +29,8 @@ export class BackupWriteGateMiddleware implements NestMiddleware {
         if (released) return;
         released = true;
         try { await runner.query("SELECT pg_advisory_unlock_shared(hashtext('sgc_backup_write_gate'))"); }
-        finally { await runner.release(); }
+        catch { this.logger.warn('No se pudo liberar el bloqueo de escritura; se cerrará la conexión'); }
+        finally { try { await runner.release(); } catch { /* La conexión ya está cerrada. */ } }
       };
       res.once('finish', () => { void release(); });
       res.once('close', () => { void release(); });

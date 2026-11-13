@@ -57,6 +57,16 @@ const enabled = process.env.SPRINT1_E2E === 'true' && process.env.DB_DATABASE?.s
     await request(app.getHttpServer()).post(`/api/v1/users/${otherId}/roles/assign`).set('Authorization', `Bearer ${token}`).send({ conjuntoId: 102, roleName: 'ADMIN' }).expect(403);
     await request(app.getHttpServer()).post(`/api/v1/users/${otherId}/roles/assign`).set('Authorization', `Bearer ${token}`).send({ conjuntoId: 101, roleName: 'ADMIN' }).expect(403);
   });
+  it('vincula una cuenta existente a otro conjunto con historial por rol', async () => {
+    await request(app.getHttpServer()).post('/api/v1/users/conjunto/102/membership')
+      .set('Authorization', `Bearer ${token}`).send({ userId: otherId, roleName: 'RESIDENTE' }).expect(403);
+    await request(app.getHttpServer()).post('/api/v1/users/conjunto/101/membership')
+      .set('Authorization', `Bearer ${token}`).send({ userId: otherId, roleName: 'RESIDENTE' }).expect(201);
+    const rows = await db.query(`SELECT ucr.estado FROM user_conjunto_roles ucr JOIN roles r ON r.id=ucr.role_id
+      WHERE ucr.user_id=$1 AND ucr.conjunto_id=101 AND r.rol='RESIDENTE'`, [otherId]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].estado).toBe(true);
+  });
   it('crea usuario, conserva historial y revoca su sesión', async () => {
     const created = await request(app.getHttpServer()).post('/api/v1/users').set('Authorization', `Bearer ${token}`).send({
       cedula:'1234567892', nombres:'Residente', apellidos:'Prueba', fechaNacimiento:'2000-01-01', username:'nuevo_e2e', email:'nuevo@example.com', telefono:'0999999997', password:'clave-segura-e2e-123', roleName:'RESIDENTE',

@@ -97,9 +97,8 @@ Las migraciones son versionadas por servicio, registran SHA-256 en `schema_migra
 ## Evidencia de aceptación
 
 - `npm run build` de NestJS y React pasa sin errores.
-- Pruebas unitarias NestJS: 8 casos verdes.
-- E2E NestJS con PostgreSQL desechable: 6 casos verdes, incluyendo bloqueo, revocación, aislamiento, vinculación multiconjunto y paquete alterado.
-- Pruebas FastAPI con PostgreSQL desechable: 5 casos verdes, incluyendo duplicados, ocupaciones, vehículos, anexos, visitas, transferencia y baja fail-closed.
+- Pruebas automatizadas NestJS: 11 casos verdes en 4 archivos de prueba, incluyendo bloqueo, revocación, aislamiento, vinculación multiconjunto y paquete alterado.
+- Pruebas FastAPI con PostgreSQL aislado: 9 casos verdes, incluyendo duplicados, ocupaciones, vehículos, anexos, visitas, transferencia, baja fail-closed y respaldo por conjunto.
 - Recorrido Docker aislado verificado: login, `/auth/me`, exportación real NestJS→FastAPI, checksum, caída de FastAPI con liberación del bloqueo, rechazo de escritura durante pausa y restauración en dos bases `restore_*`.
 - Diccionario Word y MER binario actualizados con las tablas incrementales de HU-02, sus períodos, cierres lógicos y relaciones por conjunto; el render visual del DOCX queda pendiente de un entorno con LibreOffice.
 

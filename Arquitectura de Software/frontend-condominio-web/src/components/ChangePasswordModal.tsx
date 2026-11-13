@@ -71,6 +71,12 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
     <div
       className="modal show d-block"
       tabIndex={-1}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="change-password-title"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && !submitting && !successMessage) onClose();
+      }}
       style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}
     >
       <div className="modal-dialog modal-dialog-centered">
@@ -78,7 +84,7 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
           <form onSubmit={handleSubmit}>
             {/* Modal Header */}
             <div className="modal-header bg-dark text-white">
-              <h5 className="modal-title h6 fw-bold d-flex align-items-center gap-2">
+              <h5 id="change-password-title" className="modal-title h6 fw-bold d-flex align-items-center gap-2">
                 <i className="bi bi-shield-lock-fill text-warning"></i>
                 Cambiar contraseña
               </h5>
@@ -122,6 +128,7 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
                     type={showPasswords ? 'text' : 'password'}
                     className="form-control"
                     required
+                    autoFocus
                     placeholder="Ingrese su contraseña actual"
                     value={currentPassword}
                     onChange={(e) => setCurrentPassword(e.target.value)}

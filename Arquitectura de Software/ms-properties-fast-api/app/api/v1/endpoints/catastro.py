@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_db
 from app.api.v1.endpoints.properties import get_conjunto_id_scope
 from app.schemas.auth import AuthenticatedUser
-from app.schemas.catastro import Finalizacion, OcupacionNueva, PersonaNueva, TitularidadesIniciales, VehiculoNuevo, ViviendaNueva, VinculoUsuario
+from app.schemas.catastro import AnexoNuevo, AsignacionAnexoNueva, Cancelacion, Finalizacion, OcupacionNueva, PersonaActualizada, PersonaNueva, TitularidadesIniciales, VehiculoNuevo, ViviendaNueva, VinculoUsuario, VisitaNueva
 from app.security.dependencies import require_roles
 
 router = APIRouter(prefix='/catastro', tags=['Viviendas y copropietarios'])
@@ -214,3 +214,114 @@ async def vincular_usuario(persona_id: UUID, payload: VinculoUsuario, request: R
         db.commit()
     except IntegrityError: _conflicto(db)
     return {'persona_id':persona_id, 'usuario_id':payload.usuario_id}
+
+
+@router.get('/anexos')
+def listar_anexos(db: Session = Depends(get_db), user: AuthenticatedUser = Depends(require_roles('ADMIN','PRESIDENTE','SECRETARIO','TESORERO'))):
+    rows = db.execute(text('''SELECT a.id,a.codigo,a.tipo,a.proyecto_habitacional_id,
+      aa.id AS asignacion_id,aa.vivienda_id,aa.fecha_inicio
+      FROM anexo a LEFT JOIN asignacion_anexo_sprint1 aa ON aa.anexo_id=a.id
+      AND aa.proyecto_id=a.proyecto_habitacional_id AND aa.fecha_fin IS NULL
+      WHERE a.proyecto_habitacional_id=:proyecto ORDER BY a.codigo'''),
+      {'proyecto':get_conjunto_id_scope(user)}).mappings().all()
+    return [dict(row) for row in rows]
+
+
+@router.post('/anexos', status_code=status.HTTP_201_CREATED)
+def crear_anexo(payload: AnexoNuevo, db: Session = Depends(get_db), user: AuthenticatedUser = Depends(require_roles('ADMIN'))):
+    proyecto = get_conjunto_id_scope(user)
+    project = db.execute(text('SELECT 1 FROM proyecto_habitacional WHERE id=:id FOR UPDATE'), {'id':proyecto}).first()
+    if not project: raise HTTPException(status_code=404, detail='Conjunto no configurado')
+    codigo = payload.codigo.strip().upper()
+    if not codigo: raise HTTPException(status_code=422, detail='El código no puede estar vacío')
+    if db.execute(text('SELECT 1 FROM anexo WHERE proyecto_habitacional_id=:proyecto AND upper(codigo)=:codigo'), {'proyecto':proyecto,'codigo':codigo}).first():
+        raise HTTPException(status_code=409, detail='El código ya está registrado en el conjunto')
+    row = db.execute(text('INSERT INTO anexo (codigo,tipo,proyecto_habitacional_id) VALUES (:codigo,:tipo,:proyecto) RETURNING *'),
+                     {'codigo':codigo,'tipo':payload.tipo,'proyecto':proyecto}).mappings().one()
+    db.commit(); return dict(row)
+
+
+@router.post('/asignaciones-anexo', status_code=status.HTTP_201_CREATED)
+def asignar_anexo(payload: AsignacionAnexoNueva, db: Session = Depends(get_db), user: AuthenticatedUser = Depends(require_roles('ADMIN'))):
+    proyecto = get_conjunto_id_scope(user)
+    vivienda = db.execute(text('SELECT 1 FROM vivienda_sprint1 WHERE id=:vivienda AND proyecto_id=:proyecto AND activa FOR UPDATE'),
+                          {'vivienda':payload.vivienda_id,'proyecto':proyecto}).first()
+    if not vivienda: raise HTTPException(status_code=404, detail='Vivienda no encontrada')
+    try:
+        row = db.execute(text('''INSERT INTO asignacion_anexo_sprint1 (proyecto_id,vivienda_id,anexo_id,fecha_inicio)
+          VALUES (:proyecto,:vivienda_id,:anexo_id,:fecha_inicio) RETURNING *'''),
+          {'proyecto':proyecto,**payload.model_dump()}).mappings().one()
+        db.commit(); return dict(row)
+    except IntegrityError: _conflicto(db)
+
+
+@router.post('/asignaciones-anexo/{asignacion_id}/finalizar')
+def finalizar_anexo(asignacion_id: UUID, payload: Finalizacion, db: Session = Depends(get_db), user: AuthenticatedUser = Depends(require_roles('ADMIN'))):
+    proyecto = get_conjunto_id_scope(user)
+    asignacion = db.execute(text('''SELECT fecha_inicio FROM asignacion_anexo_sprint1
+      WHERE id=:id AND proyecto_id=:proyecto AND fecha_fin IS NULL FOR UPDATE'''), {'id':asignacion_id,'proyecto':proyecto}).first()
+    if not asignacion: raise HTTPException(status_code=404, detail='Asignación activa no encontrada')
+    if payload.fecha_fin < asignacion.fecha_inicio: raise HTTPException(status_code=422, detail='La fecha fin es anterior al inicio')
+    db.execute(text('''UPDATE asignacion_anexo_sprint1 SET fecha_fin=:fin,motivo_fin=:motivo,finalizado_por=:actor
+      WHERE id=:id AND proyecto_id=:proyecto'''), {'id':asignacion_id,'proyecto':proyecto,'fin':payload.fecha_fin,'motivo':payload.motivo.strip(),'actor':user.userId})
+    db.commit(); return {'id':asignacion_id,'fecha_fin':payload.fecha_fin}
+
+
+@router.get('/visitas')
+def listar_visitas(db: Session = Depends(get_db), user: AuthenticatedUser = Depends(require_roles('ADMIN','PRESIDENTE','SECRETARIO'))):
+    rows = db.execute(text('SELECT * FROM autorizacion_visita_sprint1 WHERE proyecto_id=:proyecto ORDER BY inicio DESC'),
+                      {'proyecto':get_conjunto_id_scope(user)}).mappings().all()
+    return [dict(row) for row in rows]
+
+
+@router.post('/visitas', status_code=status.HTTP_201_CREATED)
+def autorizar_visita(payload: VisitaNueva, db: Session = Depends(get_db), user: AuthenticatedUser = Depends(require_roles('ADMIN'))):
+    proyecto = get_conjunto_id_scope(user)
+    if not db.execute(text('SELECT 1 FROM vivienda_sprint1 WHERE id=:id AND proyecto_id=:proyecto AND activa'),
+                      {'id':payload.vivienda_id,'proyecto':proyecto}).first():
+        raise HTTPException(status_code=404, detail='Vivienda no encontrada')
+    try:
+        datos = payload.model_dump(); datos['placa'] = payload.placa.upper()
+        row = db.execute(text('''INSERT INTO autorizacion_visita_sprint1 (proyecto_id,vivienda_id,placa,inicio,fin,autorizado_por)
+          VALUES (:proyecto,:vivienda_id,:placa,:inicio,:fin,:actor) RETURNING *'''),
+          {'proyecto':proyecto,'actor':user.userId,**datos}).mappings().one()
+        db.commit(); return dict(row)
+    except IntegrityError: _conflicto(db)
+
+
+@router.post('/visitas/{visita_id}/cancelar')
+def cancelar_visita(visita_id: UUID, payload: Cancelacion, db: Session = Depends(get_db), user: AuthenticatedUser = Depends(require_roles('ADMIN'))):
+    row = db.execute(text('''UPDATE autorizacion_visita_sprint1 SET cancelada_en=now(),motivo_cancelacion=:motivo,cancelado_por=:actor
+      WHERE id=:id AND proyecto_id=:proyecto AND cancelada_en IS NULL RETURNING id'''),
+      {'id':visita_id,'proyecto':get_conjunto_id_scope(user),'motivo':payload.motivo.strip(),'actor':user.userId}).first()
+    if not row: raise HTTPException(status_code=404, detail='Autorización no encontrada o cancelada')
+    db.commit(); return {'id':visita_id,'cancelada':True}
+
+
+@router.patch('/personas/{persona_id}')
+def actualizar_persona(persona_id: UUID, payload: PersonaActualizada, db: Session = Depends(get_db), user: AuthenticatedUser = Depends(require_roles('ADMIN','SECRETARIO'))):
+    row = db.execute(text('''UPDATE persona_conjunto SET nombres=:nombres,telefono=:telefono,correo=:correo
+      WHERE id=:id AND proyecto_id=:proyecto AND activa RETURNING *'''),
+      {'id':persona_id,'proyecto':get_conjunto_id_scope(user),**payload.model_dump()}).mappings().first()
+    if not row: raise HTTPException(status_code=404, detail='Persona activa no encontrada')
+    db.commit(); return dict(row)
+
+
+@router.get('/viviendas/{vivienda_id}/historial')
+def historial_vivienda(vivienda_id: UUID, db: Session = Depends(get_db), user: AuthenticatedUser = Depends(require_roles('ADMIN','PRESIDENTE','SECRETARIO','TESORERO'))):
+    proyecto = get_conjunto_id_scope(user)
+    vivienda = db.execute(text('SELECT * FROM vivienda_sprint1 WHERE id=:id AND proyecto_id=:proyecto'), {'id':vivienda_id,'proyecto':proyecto}).mappings().first()
+    if not vivienda: raise HTTPException(status_code=404, detail='Vivienda no encontrada')
+    params = {'id':vivienda_id,'proyecto':proyecto}
+    titulares = db.execute(text('''SELECT t.*,p.nombres,p.identificacion FROM titularidad_sprint1 t
+      JOIN persona_conjunto p ON p.id=t.persona_id AND p.proyecto_id=t.proyecto_id
+      WHERE t.vivienda_id=:id AND t.proyecto_id=:proyecto ORDER BY t.fecha_inicio DESC'''),params).mappings().all()
+    ocupaciones = db.execute(text('''SELECT o.*,p.nombres,p.identificacion FROM ocupacion_sprint1 o
+      JOIN persona_conjunto p ON p.id=o.persona_id AND p.proyecto_id=o.proyecto_id
+      WHERE o.vivienda_id=:id AND o.proyecto_id=:proyecto ORDER BY o.fecha_inicio DESC'''),params).mappings().all()
+    vehiculos = db.execute(text('SELECT * FROM vehiculo_sprint1 WHERE vivienda_id=:id AND proyecto_id=:proyecto ORDER BY fecha_inicio DESC'),params).mappings().all()
+    anexos = db.execute(text('''SELECT aa.*,a.codigo,a.tipo FROM asignacion_anexo_sprint1 aa JOIN anexo a ON a.id=aa.anexo_id
+      AND a.proyecto_habitacional_id=aa.proyecto_id WHERE aa.vivienda_id=:id AND aa.proyecto_id=:proyecto ORDER BY aa.fecha_inicio DESC'''),params).mappings().all()
+    visitas = db.execute(text('SELECT * FROM autorizacion_visita_sprint1 WHERE vivienda_id=:id AND proyecto_id=:proyecto ORDER BY inicio DESC'),params).mappings().all()
+    return {'vivienda':dict(vivienda), 'titularidades':[dict(row) for row in titulares], 'ocupaciones':[dict(row) for row in ocupaciones],
+            'vehiculos':[dict(row) for row in vehiculos], 'anexos':[dict(row) for row in anexos], 'visitas':[dict(row) for row in visitas]}

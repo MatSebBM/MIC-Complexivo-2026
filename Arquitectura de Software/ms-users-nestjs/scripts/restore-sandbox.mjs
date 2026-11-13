@@ -1,0 +1,101 @@
+/** Restauración de verificación; solo acepta bases vacías marcadas como sandbox. */
+import { readFile } from 'node:fs/promises';
+import pg from 'pg';
+import { checksum, tablasPropiedades } from '../dist/backups/backups.service.js';
+
+const { Client } = pg;
+const ordenUsuarios = ['conjuntos', 'roles', 'users', 'user_conjunto_roles'];
+const ordenPropiedades = [
+  'proyecto_habitacional', 'configuracion_conjunto', 'etapa', 'manzana', 'bloque_torre', 'piso_nivel',
+  'unidad_inmobiliaria', 'persona', 'titularidad', 'anexo', 'area_comun', 'vivienda_sprint1',
+  'persona_conjunto', 'titularidad_sprint1', 'ocupacion_sprint1', 'asignacion_anexo_sprint1',
+  'vehiculo_sprint1', 'autorizacion_visita_sprint1',
+];
+const legacyUsuarios = ['user_roles'];
+const legacyPropiedades = ['blocks', 'housing_units', 'occupancies', 'vehicles', 'legacy_occupancies', 'legacy_vehicles'];
+const canon = value => {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) return '[' + value.map(canon).join(',') + ']';
+  return '{' + Object.keys(value).sort().map(key => JSON.stringify(key) + ':' + canon(value[key])).join(',') + '}';
+};
+function validarPaquete(pkg) {
+  const { manifest, data } = pkg ?? {};
+  if (!manifest || manifest.version !== 2 || !data || !Number.isInteger(data.conjunto_id) || data.conjunto_id !== manifest.conjunto_id ||
+      !data.usuarios || !data.propiedades || checksum(data) !== manifest.sha256_checksum) throw new Error('Paquete inválido o checksum incorrecto');
+  if (Object.keys(data.usuarios).sort().join(',') !== [...ordenUsuarios].sort().join(',') ||
+      Object.keys(data.propiedades).sort().join(',') !== [...tablasPropiedades].sort().join(',')) throw new Error('Faltan tablas o existen tablas desconocidas');
+  for (const [name, rows] of Object.entries({ ...data.usuarios, ...data.propiedades })) {
+    if (!Array.isArray(rows) || rows.some(row => !row || typeof row !== 'object' || Array.isArray(row)) || manifest.conteo_registros?.[name] !== rows.length) throw new Error(`Conteo o formato inválido: ${name}`);
+  }
+  if (data.usuarios.conjuntos.length !== 1 || data.usuarios.conjuntos[0].id !== data.conjunto_id ||
+      data.propiedades.proyecto_habitacional.length !== 1 || data.propiedades.proyecto_habitacional[0].id !== data.conjunto_id ||
+      data.usuarios.user_conjunto_roles.some(row => row.conjunto_id !== data.conjunto_id)) throw new Error('El ámbito del conjunto no coincide');
+  return data;
+}
+async function comprobarDestino(client, tablas, permitirRoles) {
+  const result = await client.query('SELECT current_database() AS base');
+  if (!/^restore_[a-z0-9_]+$/.test(result.rows[0].base)) throw new Error('La base debe comenzar con restore_');
+  const marker = await client.query("SELECT to_regclass('public.restore_sandbox_marker') IS NOT NULL AS existe");
+  if (!marker.rows[0].existe) throw new Error('Falta el marcador de sandbox');
+  const markerCount = await client.query('SELECT count(*)::int AS total FROM restore_sandbox_marker WHERE confirmado = TRUE');
+  if (markerCount.rows[0].total !== 1) throw new Error('El marcador de sandbox es inválido');
+  for (const table of tablas) {
+    const result = await client.query(`SELECT count(*)::int AS total FROM "${table}"`);
+    if (result.rows[0].total !== 0) throw new Error(`La tabla ${table} no está vacía`);
+  }
+  if (permitirRoles) {
+    const roles = await client.query('SELECT rol FROM roles');
+    if (roles.rows.some(row => !['ADMIN','PRESIDENTE','SECRETARIO','TESORERO','RESIDENTE'].includes(row.rol))) throw new Error('La base contiene roles adicionales');
+  }
+}
+async function insertarYVerificar(client, tablas, data) {
+  for (const table of tablas) {
+    const rows = data[table];
+    if (rows.length) await client.query(`INSERT INTO "${table}" SELECT * FROM json_populate_recordset(NULL::"${table}", $1::json)`, [JSON.stringify(rows)]);
+    const stored = await client.query(`SELECT to_jsonb(t) AS row FROM "${table}" t`);
+    const actual = stored.rows.map(row => canon(row.row)).sort();
+    const expected = rows.map(canon).sort();
+    if (JSON.stringify(actual) !== JSON.stringify(expected)) throw new Error(`Datos restaurados no coinciden: ${table}`);
+    const columns = await client.query(`SELECT column_name, pg_get_serial_sequence($1, column_name) AS seq
+      FROM information_schema.columns WHERE table_schema='public' AND table_name=$1`, [table]);
+    for (const { column_name: column, seq } of columns.rows) {
+      if (!seq) continue;
+      const quoted = '"' + column.replaceAll('"', '""') + '"';
+      await client.query(`SELECT setval($1::regclass, COALESCE((SELECT MAX(${quoted}) FROM "${table}"), 1), EXISTS(SELECT 1 FROM "${table}"))`, [seq]);
+    }
+  }
+}
+async function main() {
+  const file = process.argv[2];
+  if (!file || process.argv.length !== 3 || process.env.RESTORE_SANDBOX !== 'confirmado' || !process.env.RESTORE_USERS_URL || !process.env.RESTORE_PROPERTIES_URL) {
+    throw new Error('Defina RESTORE_SANDBOX=confirmado y las dos URL de bases sandbox; indique el archivo de respaldo');
+  }
+  const usersUrl = new URL(process.env.RESTORE_USERS_URL);
+  const propsUrl = new URL(process.env.RESTORE_PROPERTIES_URL);
+  if (usersUrl.href === propsUrl.href || usersUrl.pathname === propsUrl.pathname && usersUrl.host === propsUrl.host) throw new Error('Las bases de destino deben ser diferentes');
+  const data = validarPaquete(JSON.parse(await readFile(file, 'utf8')));
+  const users = new Client({ connectionString: usersUrl.href });
+  const props = new Client({ connectionString: propsUrl.href });
+  let usersConnected = false, propsConnected = false;
+  try {
+    await users.connect(); usersConnected = true;
+    await props.connect(); propsConnected = true;
+    await users.query('BEGIN'); await props.query('BEGIN');
+    await users.query("SET LOCAL TIME ZONE 'UTC'"); await props.query("SET LOCAL TIME ZONE 'UTC'");
+    await comprobarDestino(users, [...ordenUsuarios.filter(t => t !== 'roles'), ...legacyUsuarios], true);
+    await comprobarDestino(props, [...ordenPropiedades, ...legacyPropiedades], false);
+    await users.query('DELETE FROM roles');
+    await insertarYVerificar(users, ordenUsuarios, data.usuarios);
+    await insertarYVerificar(props, ordenPropiedades, data.propiedades);
+    await props.query('COMMIT'); await users.query('COMMIT');
+    console.log('Restauración aislada completada; contenido y conteos coinciden.');
+  } catch (error) {
+    if (usersConnected) await users.query('ROLLBACK').catch(() => {});
+    if (propsConnected) await props.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    if (usersConnected) await users.end();
+    if (propsConnected) await props.end();
+  }
+}
+main().catch(error => { console.error(`Error de restauración: ${error.message}. Si hubo un fallo de conexión, descarte ambas bases sandbox.`); process.exitCode = 1; });

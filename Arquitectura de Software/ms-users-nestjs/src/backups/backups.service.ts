@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 import { createHash } from 'node:crypto';
 
-const tablasPropiedades = [
+export const tablasPropiedades = [
   'proyecto_habitacional', 'configuracion_conjunto', 'etapa', 'manzana', 'bloque_torre', 'piso_nivel',
   'unidad_inmobiliaria', 'titularidad', 'persona', 'anexo', 'area_comun', 'vivienda_sprint1',
   'persona_conjunto', 'titularidad_sprint1', 'ocupacion_sprint1', 'asignacion_anexo_sprint1',
@@ -20,7 +20,7 @@ function canonical(value: unknown): string {
   const obj = value as Record<string, unknown>;
   return '{' + Object.keys(obj).sort().map(key => JSON.stringify(key) + ':' + canonical(obj[key])).join(',') + '}';
 }
-function checksum(data: unknown): string { return createHash('sha256').update(canonical(data)).digest('hex'); }
+export function checksum(data: unknown): string { return createHash('sha256').update(canonical(data)).digest('hex'); }
 function filas(data: unknown): data is Tabla {
   return !!data && typeof data === 'object' && !Array.isArray(data) && Object.values(data).every(Array.isArray);
 }
@@ -94,9 +94,11 @@ export class BackupsService {
       if (error instanceof HttpException) throw error;
       throw new ServiceUnavailableException('No se pudo obtener una copia completa y coherente');
     } finally {
-      if (transaction) await runner.rollbackTransaction();
-      await runner.release();
-      this.writingPausedMap.delete(conjuntoId);
+      try { if (transaction) await runner.rollbackTransaction(); }
+      finally {
+        try { await runner.release(); }
+        finally { this.writingPausedMap.delete(conjuntoId); }
+      }
     }
   }
 

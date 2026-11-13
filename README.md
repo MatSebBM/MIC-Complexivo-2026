@@ -107,11 +107,21 @@ Acceder en el navegador a: **[http://localhost:5173](http://localhost:5173)**
 
 ## 4. Credenciales de Prueba para Evaluación
 
-| Rol | Usuario / Identificador | Contraseña | Permisos y Alcance |
-|:---|:---|:---|:---|
-| **ADMIN** | `jperez` (o `jperez@example.com`) | `ClaveSegura2026!` | Control total: altas, bajas lógicas, creación de lotes, censos y contratos. |
-| **OPERADOR** | `amendoza` (o `amendoza@example.com`) | `ClaveSegura2026!` | Gestión operativa: registro y edición de lotes, inquilinos y control de garita. |
-| **CLIENTE** | `mgomez` (o `mgomez@example.com`) | `ClaveSegura2026!` | Residente / Copropietario: consulta de catálogo, detalle de predio y registro de sus vehículos. |
+Estas cuentas están destinadas únicamente al entorno de desarrollo y evaluación. El formulario de inicio de sesión acepta el usuario o el correo electrónico como identificador. La contraseña de prueba es la misma para todas:
+
+`ClaveSegura2026!`
+
+| Rol en la interfaz | Usuario | Correo |
+|:---|:---|:---|
+| **Administrador** | `msbm919` | `msbm919@gmail.com` |
+| **Presidente** | `mgomez` | `mgomez@example.com` |
+| **Secretario** | `cvega` | `cvega@example.com` |
+| **Tesorero** | `amendoza` | `amendoza@example.com` |
+| **Residente** | `lcastro` | `lcastro@example.com` |
+
+También existen otros administradores sembrados para pruebas: `jordanoguaman`, `mcreamer` y `jperez`, todos con la misma contraseña.
+
+Las cuentas se definen en [`seed.ts`](Arquitectura%20de%20Software/ms-users-nestjs/src/database/seed.ts). No reutilizar estas credenciales en producción; deben reemplazarse por usuarios y contraseñas administrados de forma segura.
 
 ---
 

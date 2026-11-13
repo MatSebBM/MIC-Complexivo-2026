@@ -67,3 +67,4 @@ CREATE TABLE IF NOT EXISTS vehicles (
     fecha_actualizacion TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     fecha_eliminacion TIMESTAMPTZ NULL
 );
+

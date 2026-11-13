@@ -212,3 +212,4 @@ class AreaComun(Base):
     proyecto_habitacional_id = Column(Integer, ForeignKey("proyecto_habitacional.id", ondelete="CASCADE"), nullable=False)
 
     proyecto = relationship("ProyectoHabitacional", back_populates="areas_comunes")
+

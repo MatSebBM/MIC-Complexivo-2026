@@ -12,3 +12,4 @@ export class RevokeRoleDto {
   @MinLength(5)
   motivo!: string;
 }
+

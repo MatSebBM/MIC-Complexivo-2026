@@ -49,3 +49,4 @@ CREATE TABLE IF NOT EXISTS user_roles (
     fecha_eliminacion TIMESTAMP NULL,
     CONSTRAINT "UQ_user_roles_user_role" UNIQUE (user_id, role_id)
 );
+

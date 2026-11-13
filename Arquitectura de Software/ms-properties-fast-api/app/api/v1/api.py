@@ -15,7 +15,8 @@ api_router = APIRouter()
 # api_router.include_router(units_router)
 # api_router.include_router(occupancies_router)
 # api_router.include_router(vehicles_router)
-api_router.include_router(properties_router)
+# El catálogo antiguo sigue cerrado hasta adaptar todos sus filtros.
+# api_router.include_router(properties_router)
 
 api_router.include_router(configuracion_router)
 

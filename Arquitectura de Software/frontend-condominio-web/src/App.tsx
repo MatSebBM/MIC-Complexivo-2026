@@ -7,11 +7,7 @@ import { OccupanciesView } from './views/OccupanciesView';
 import { ResidentView } from './views/ResidentView';
 import { UnitsView } from './views/UnitsView';
 import { VehiclesView } from './views/VehiclesView';
-import { FinancesView } from './views/FinancesView';
-import { IncidentsView } from './views/IncidentsView';
-import { AmenitiesView } from './views/AmenitiesView';
 import { UsersManagementView } from './views/UsersManagementView';
-import { BackupsView } from './views/BackupsView';
 import { ConfiguracionView } from './views/ConfiguracionView';
 
 // Redirección inteligente al iniciar sesión según el rol activo del usuario (RF-82)
@@ -27,18 +23,6 @@ const RoleBasedRedirect: React.FC = () => {
     !userRoles.includes('PRESIDENTE')
   ) {
     return <Navigate to="/resident" replace />;
-  }
-
-  if (
-    userRoles.includes('TESORERO') &&
-    !userRoles.includes('ADMIN') &&
-    !userRoles.includes('PRESIDENTE')
-  ) {
-    return <Navigate to="/finances" replace />;
-  }
-
-  if (userRoles.includes('OPERADOR')) {
-    return <Navigate to="/incidents" replace />;
   }
 
   return <Navigate to="/configuracion" replace />;
@@ -66,20 +50,7 @@ export function App() {
                 <Route path="/users" element={<UsersManagementView />} />
               </Route>
 
-              {/* Módulos de Respaldos y Manifiestos */}
-              <Route element={<ProtectedRoute allowedRoles={['ADMIN', 'PRESIDENTE']} />}>
-                <Route path="/backups" element={<BackupsView />} />
-              </Route>
-
-              {/* Módulo Financiero */}
-              <Route element={<ProtectedRoute allowedRoles={['ADMIN', 'PRESIDENTE', 'TESORERO']} />}>
-                <Route path="/finances" element={<FinancesView />} />
-              </Route>
-
-              {/* Módulos de Operador de Garita, Junta y Administrador */}
-              <Route element={<ProtectedRoute allowedRoles={['ADMIN', 'PRESIDENTE', 'SECRETARIO', 'OPERADOR']} />}>
-                <Route path="/incidents" element={<IncidentsView />} />
-                <Route path="/amenities" element={<AmenitiesView />} />
+              <Route element={<ProtectedRoute allowedRoles={['ADMIN', 'PRESIDENTE', 'SECRETARIO']} />}>
                 <Route path="/occupancies" element={<OccupanciesView />} />
                 <Route path="/vehicles" element={<VehiclesView />} />
               </Route>

@@ -312,3 +312,4 @@ VALUES
     (2, 'Salón Comunal de Eventos', 'SOCIAL', 1),
     (3, 'Cancha Polideportiva', 'DEPORTIVA', 1)
 ON CONFLICT (id) DO NOTHING;
+

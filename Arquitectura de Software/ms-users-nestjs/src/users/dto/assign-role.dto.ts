@@ -8,3 +8,4 @@ export class AssignRoleDto {
   @IsString()
   roleName!: string;
 }
+

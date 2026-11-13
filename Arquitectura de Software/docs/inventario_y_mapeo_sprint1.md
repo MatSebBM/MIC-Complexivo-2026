@@ -97,3 +97,4 @@ Debido a que el MER literal no incluye `ocupacion` ni `vehiculos`, se crean en `
 - `legacy_vehicles`
 
 De esta forma, **no se destruye ningún dato de censo vehicular ni contratos de arrendamiento**, garantizando continuidad operativa y cumplimiento de la auditoría.
+

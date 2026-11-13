@@ -5,3 +5,4 @@ export class DeactivateUserDto {
   @MinLength(5)
   motivo!: string;
 }
+

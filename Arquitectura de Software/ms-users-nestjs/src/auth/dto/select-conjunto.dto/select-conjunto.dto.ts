@@ -5,3 +5,4 @@ export class SelectConjuntoDto {
   @Min(1)
   conjuntoId!: number;
 }
+

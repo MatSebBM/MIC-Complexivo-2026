@@ -138,3 +138,4 @@ El modelo de datos aprobado para el Sprint 1 (`document.mwb.xml` / `Diccionario_
    - NestJS y FastAPI operan en producción con `synchronize: false` y validación estricta de DTOs.
 3. **Frontend Web:**
    - Construcción con Vite y TypeScript (`tsc -b && vite build`) garantizando cero errores de tipado, cero emojis y 100% Bootstrap 5 con Bootstrap Icons.
+

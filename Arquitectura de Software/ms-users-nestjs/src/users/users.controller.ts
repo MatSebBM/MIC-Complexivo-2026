@@ -15,7 +15,7 @@ import {
 } from '@nestjs/common';
 
 import { Throttle } from '@nestjs/throttler';
-import { CreateUserDto } from './dto/create-user.dto.js';
+import { CreateConjuntoUserDto } from './dto/create-conjunto-user.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import { AssignRoleDto } from './dto/assign-role.dto.js';
 import { RevokeRoleDto } from './dto/revoke-role.dto.js';
@@ -53,9 +53,11 @@ export class UsersController {
   })
   create(
     @Body()
-    dto: CreateUserDto,
+    dto: CreateConjuntoUserDto,
+    @CurrentUser() currentUser: AuthenticatedUser,
   ) {
-    throw new ForbiddenException('Creación de usuarios temporalmente deshabilitada hasta aplicar aislamiento por conjunto');
+    if (!currentUser.activeConjunto) throw new ForbiddenException('No hay conjunto activo');
+    return this.usersService.createInConjunto(dto, currentUser.activeConjunto.id, currentUser.userId);
   }
 
   @Get()
@@ -79,7 +81,7 @@ export class UsersController {
   }
 
   @Post(':id/roles/assign')
-  @Roles('ADMIN', 'PRESIDENTE')
+  @Roles('ADMIN')
   async assignRole(
     @Param('id', new ParseUUIDPipe({ version: '4' }))
     id: string,
@@ -99,7 +101,7 @@ export class UsersController {
   }
 
   @Post(':id/roles/revoke')
-  @Roles('ADMIN', 'PRESIDENTE')
+  @Roles('ADMIN')
   async revokeRole(
     @Param('id', new ParseUUIDPipe({ version: '4' }))
     id: string,
@@ -121,7 +123,7 @@ export class UsersController {
 
   @Post(':id/deactivate')
   @Roles('ADMIN')
-  deactivate(
+  async deactivate(
     @Param('id', new ParseUUIDPipe({ version: '4' }))
     id: string,
     @Body()
@@ -129,7 +131,10 @@ export class UsersController {
     @CurrentUser()
     currentUser: AuthenticatedUser,
   ) {
-    throw new ForbiddenException('Desactivación global temporalmente deshabilitada');
+    if (!currentUser.activeConjunto) throw new ForbiddenException('No hay conjunto activo');
+    await this.requireTarget(currentUser, id);
+    await this.usersService.deactivateMembership(id, currentUser.activeConjunto.id, dto.motivo, currentUser.userId);
+    return { success: true, message: 'Pertenencia desactivada' };
   }
 
   @Get('cedula/:cedula')
@@ -157,7 +162,7 @@ export class UsersController {
 
   @Patch(':id')
   @Roles('ADMIN')
-  update(
+  async update(
     @Param(
       'id',
       new ParseUUIDPipe({
@@ -168,8 +173,11 @@ export class UsersController {
 
     @Body()
     dto: UpdateUserDto,
+    @CurrentUser() currentUser: AuthenticatedUser,
   ) {
-    throw new ForbiddenException('Edición global temporalmente deshabilitada');
+    await this.requireTarget(currentUser, id);
+    await this.usersService.assertOnlyConjunto(id, currentUser.activeConjunto!.id);
+    return this.usersService.update(id, dto);
   }
 
   @Delete(':id')

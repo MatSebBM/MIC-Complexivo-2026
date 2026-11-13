@@ -267,7 +267,6 @@ export class AuthService implements OnModuleInit {
     });
 
     await this.usersService.updatePassword(userId, newHash);
-    await this.usersService.incrementTokenVersion(userId);
 
     return {
       success: true,

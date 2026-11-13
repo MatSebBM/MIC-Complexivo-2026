@@ -50,8 +50,6 @@ services:
       JWT_AUDIENCE: condominio-api
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
-    ports:
-      - "3001:3001"
     depends_on:
       users-postgres:
         condition: service_healthy
@@ -103,8 +101,6 @@ services:
       USER_SERVICE_URL: http://users-service:3001
       USER_SERVICE_AUTH_ME_PATH: /api/v1/auth/me
       USER_SERVICE_TIMEOUT_SECONDS: 4.0
-    ports:
-      - "8080:8080"
     depends_on:
       properties-postgres:
         condition: service_healthy
@@ -153,8 +149,6 @@ services:
       DB_USER: finance_user
       DB_PASSWORD: Finance_DB_2026.Change.This.Password
       ENABLE_SEED: "true"
-    ports:
-      - "8082:8082"
     depends_on:
       finances-postgres:
         condition: service_healthy
@@ -197,8 +191,6 @@ services:
       ConnectionStrings__DefaultConnection: Host=maintenance-postgres;Port=5432;Database=maintenance_db;Username=maintenance_user;Password=Maintenance_DB_2026.Change.This.Password
       ASPNETCORE_URLS: http://+:5000
       AppConfig__EnableSeed: "true"
-    ports:
-      - "5000:5000"
     depends_on:
       maintenance-postgres:
         condition: service_healthy

@@ -140,7 +140,7 @@ export const LoginView: React.FC = () => {
                         required
                         value={identifier}
                         onChange={(e) => setIdentifier(e.target.value)}
-                        placeholder="Ej. jperez o mirandacreamer@gmail.com"
+                        placeholder="Ej. msbm919@gmail.com o mgomez"
                         className="form-control border-start-0"
                         autoComplete="username"
                       />
@@ -187,63 +187,79 @@ export const LoginView: React.FC = () => {
                 </form>
               </div>
 
-              {/* Roles de Prueba con Iconos Bootstrap (Sin Emojis) */}
+              {/* Perfiles Oficiales del Sprint 1 (RF-82) con Iconos Bootstrap */}
               <div className="card-footer bg-light p-3.5 border-top">
                 <p className="text-center text-secondary small fw-bold text-uppercase mb-2.5 d-flex align-items-center justify-content-center gap-1.5" style={{ fontSize: '0.72rem' }}>
                   <i className="bi bi-person-badge"></i>
-                  <span>Acceso Rápido por Perfil</span>
+                  <span>Acceso Rápido por Perfil (Sprint 1 - RF-82)</span>
                 </p>
                 <div className="row g-2">
-                  <div className="col-6">
+                  <div className="col-12">
                     <button
                       type="button"
-                      onClick={() => handleQuickFill('jperez', 'ClaveSegura2026!')}
-                      className="btn btn-outline-dark btn-sm w-100 text-start p-2 rounded-2"
-                    >
-                      <div className="fw-bold small d-flex align-items-center gap-1">
-                        <i className="bi bi-shield-lock-fill text-dark"></i>
-                        <span>Administrador</span>
-                      </div>
-                      <small className="text-muted d-block" style={{ fontSize: '0.72rem' }}>jperez</small>
-                    </button>
-                  </div>
-                  <div className="col-6">
-                    <button
-                      type="button"
-                      onClick={() => handleQuickFill('amendoza', 'ClaveSegura2026!')}
+                      onClick={() => handleQuickFill('msbm919@gmail.com', 'ClaveSegura2026!')}
                       className="btn btn-outline-primary btn-sm w-100 text-start p-2 rounded-2"
                     >
-                      <div className="fw-bold small d-flex align-items-center gap-1">
-                        <i className="bi bi-headset text-primary"></i>
-                        <span>Operador</span>
+                      <div className="d-flex align-items-center justify-content-between">
+                        <div className="fw-bold small d-flex align-items-center gap-1 text-primary">
+                          <i className="bi bi-shield-lock-fill"></i>
+                          <span>Administrador</span>
+                        </div>
+                        <span className="badge bg-primary">ADMIN</span>
                       </div>
-                      <small className="text-muted d-block" style={{ fontSize: '0.72rem' }}>amendoza</small>
+                      <small className="text-muted d-block" style={{ fontSize: '0.70rem' }}>msbm919@gmail.com</small>
                     </button>
                   </div>
                   <div className="col-6">
                     <button
                       type="button"
                       onClick={() => handleQuickFill('mgomez', 'ClaveSegura2026!')}
-                      className="btn btn-outline-success btn-sm w-100 text-start p-2 rounded-2"
+                      className="btn btn-outline-danger btn-sm w-100 text-start p-2 rounded-2"
                     >
-                      <div className="fw-bold small d-flex align-items-center gap-1">
-                        <i className="bi bi-house-check-fill text-success"></i>
-                        <span>Dueño Casa</span>
+                      <div className="fw-bold small d-flex align-items-center gap-1 text-danger">
+                        <i className="bi bi-person-workspace"></i>
+                        <span>Presidente</span>
                       </div>
-                      <small className="text-muted d-block" style={{ fontSize: '0.72rem' }}>mgomez</small>
+                      <small className="text-muted d-block" style={{ fontSize: '0.70rem' }}>mgomez</small>
+                    </button>
+                  </div>
+                  <div className="col-6">
+                    <button
+                      type="button"
+                      onClick={() => handleQuickFill('cvega', 'ClaveSegura2026!')}
+                      className="btn btn-outline-warning btn-sm w-100 text-start p-2 rounded-2 text-dark"
+                    >
+                      <div className="fw-bold small d-flex align-items-center gap-1 text-dark">
+                        <i className="bi bi-journal-text"></i>
+                        <span>Secretario</span>
+                      </div>
+                      <small className="text-muted d-block" style={{ fontSize: '0.70rem' }}>cvega</small>
+                    </button>
+                  </div>
+                  <div className="col-6">
+                    <button
+                      type="button"
+                      onClick={() => handleQuickFill('amendoza', 'ClaveSegura2026!')}
+                      className="btn btn-outline-info btn-sm w-100 text-start p-2 rounded-2 text-dark"
+                    >
+                      <div className="fw-bold small d-flex align-items-center gap-1 text-dark">
+                        <i className="bi bi-cash-stack"></i>
+                        <span>Tesorero</span>
+                      </div>
+                      <small className="text-muted d-block" style={{ fontSize: '0.70rem' }}>amendoza</small>
                     </button>
                   </div>
                   <div className="col-6">
                     <button
                       type="button"
                       onClick={() => handleQuickFill('lcastro', 'ClaveSegura2026!')}
-                      className="btn btn-outline-secondary btn-sm w-100 text-start p-2 rounded-2"
+                      className="btn btn-outline-success btn-sm w-100 text-start p-2 rounded-2"
                     >
-                      <div className="fw-bold small d-flex align-items-center gap-1">
-                        <i className="bi bi-key-fill text-secondary"></i>
-                        <span>Arrendatario</span>
+                      <div className="fw-bold small d-flex align-items-center gap-1 text-success">
+                        <i className="bi bi-house-door-fill"></i>
+                        <span>Residente</span>
                       </div>
-                      <small className="text-muted d-block" style={{ fontSize: '0.72rem' }}>lcastro</small>
+                      <small className="text-muted d-block" style={{ fontSize: '0.70rem' }}>lcastro</small>
                     </button>
                   </div>
                 </div>

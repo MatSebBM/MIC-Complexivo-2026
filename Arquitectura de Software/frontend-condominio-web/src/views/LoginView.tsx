@@ -62,26 +62,20 @@ export const LoginView: React.FC = () => {
       } else if (err.response?.status === 401 || err.response?.status === 400) {
         setErrorMsg('Credenciales inválidas. Revisa tu usuario y contraseña.');
       } else {
-        setErrorMsg('Error de conexión con el API Gateway o servicio de usuarios.');
+        setErrorMsg('No se pudo conectar. Inténtalo nuevamente.');
       }
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleQuickFill = (user: string, pass: string) => {
-    setIdentifier(user);
-    setPassword(pass);
-    setErrorMsg(null);
-  };
-
   return (
     <div className="bg-light min-vh-100 d-flex align-items-center py-5">
       <div className="container">
         <div className="row justify-content-center">
-          <div className="col-12 col-sm-10 col-md-8 col-lg-5 col-xl-4">
+          <div className="col-12 col-md-10 col-lg-8 col-xl-7">
             <div className="card shadow-lg border-0 rounded-4 overflow-hidden">
-              <div className="card-body p-4 p-md-5">
+              <div className="card-body p-4 p-md-5 login-body">
                 {/* Encabezado con Icono Bootstrap */}
                 <div className="text-center mb-4">
                   <div className="bg-primary bg-opacity-10 text-primary p-3 rounded-circle d-inline-flex mb-3 shadow-xs">
@@ -128,7 +122,7 @@ export const LoginView: React.FC = () => {
                 {/* Formulario Estándar Bootstrap con Input Groups e Iconos */}
                 <form onSubmit={handleSubmit}>
                   <div className="mb-3">
-                    <label className="form-label small fw-semibold text-secondary mb-1">
+                    <label htmlFor="login-user" className="form-label fw-semibold text-secondary mb-1">
                       Usuario o Correo
                     </label>
                     <div className="input-group">
@@ -136,11 +130,12 @@ export const LoginView: React.FC = () => {
                         <i className="bi bi-person"></i>
                       </span>
                       <input
+                        id="login-user"
                         type="text"
                         required
                         value={identifier}
                         onChange={(e) => setIdentifier(e.target.value)}
-                        placeholder="Ej. msbm919@gmail.com o mgomez"
+                        placeholder="Tu usuario o correo"
                         className="form-control border-start-0"
                         autoComplete="username"
                       />
@@ -148,7 +143,7 @@ export const LoginView: React.FC = () => {
                   </div>
 
                   <div className="mb-4">
-                    <label className="form-label small fw-semibold text-secondary mb-1">
+                    <label htmlFor="login-password" className="form-label fw-semibold text-secondary mb-1">
                       Contraseña
                     </label>
                     <div className="input-group">
@@ -156,6 +151,7 @@ export const LoginView: React.FC = () => {
                         <i className="bi bi-lock"></i>
                       </span>
                       <input
+                        id="login-password"
                         type="password"
                         required
                         value={password}
@@ -187,83 +183,7 @@ export const LoginView: React.FC = () => {
                 </form>
               </div>
 
-              {/* Perfiles Oficiales del Sprint 1 (RF-82) con Iconos Bootstrap */}
-              <div className="card-footer bg-light p-3.5 border-top">
-                <p className="text-center text-secondary small fw-bold text-uppercase mb-2.5 d-flex align-items-center justify-content-center gap-1.5" style={{ fontSize: '0.72rem' }}>
-                  <i className="bi bi-person-badge"></i>
-                  <span>Acceso Rápido por Perfil (Sprint 1 - RF-82)</span>
-                </p>
-                <div className="row g-2">
-                  <div className="col-12">
-                    <button
-                      type="button"
-                      onClick={() => handleQuickFill('msbm919@gmail.com', 'ClaveSegura2026!')}
-                      className="btn btn-outline-primary btn-sm w-100 text-start p-2 rounded-2"
-                    >
-                      <div className="d-flex align-items-center justify-content-between">
-                        <div className="fw-bold small d-flex align-items-center gap-1 text-primary">
-                          <i className="bi bi-shield-lock-fill"></i>
-                          <span>Administrador</span>
-                        </div>
-                        <span className="badge bg-primary">ADMIN</span>
-                      </div>
-                      <small className="text-muted d-block" style={{ fontSize: '0.70rem' }}>msbm919@gmail.com</small>
-                    </button>
-                  </div>
-                  <div className="col-6">
-                    <button
-                      type="button"
-                      onClick={() => handleQuickFill('mgomez', 'ClaveSegura2026!')}
-                      className="btn btn-outline-danger btn-sm w-100 text-start p-2 rounded-2"
-                    >
-                      <div className="fw-bold small d-flex align-items-center gap-1 text-danger">
-                        <i className="bi bi-person-workspace"></i>
-                        <span>Presidente</span>
-                      </div>
-                      <small className="text-muted d-block" style={{ fontSize: '0.70rem' }}>mgomez</small>
-                    </button>
-                  </div>
-                  <div className="col-6">
-                    <button
-                      type="button"
-                      onClick={() => handleQuickFill('cvega', 'ClaveSegura2026!')}
-                      className="btn btn-outline-warning btn-sm w-100 text-start p-2 rounded-2 text-dark"
-                    >
-                      <div className="fw-bold small d-flex align-items-center gap-1 text-dark">
-                        <i className="bi bi-journal-text"></i>
-                        <span>Secretario</span>
-                      </div>
-                      <small className="text-muted d-block" style={{ fontSize: '0.70rem' }}>cvega</small>
-                    </button>
-                  </div>
-                  <div className="col-6">
-                    <button
-                      type="button"
-                      onClick={() => handleQuickFill('amendoza', 'ClaveSegura2026!')}
-                      className="btn btn-outline-info btn-sm w-100 text-start p-2 rounded-2 text-dark"
-                    >
-                      <div className="fw-bold small d-flex align-items-center gap-1 text-dark">
-                        <i className="bi bi-cash-stack"></i>
-                        <span>Tesorero</span>
-                      </div>
-                      <small className="text-muted d-block" style={{ fontSize: '0.70rem' }}>amendoza</small>
-                    </button>
-                  </div>
-                  <div className="col-6">
-                    <button
-                      type="button"
-                      onClick={() => handleQuickFill('lcastro', 'ClaveSegura2026!')}
-                      className="btn btn-outline-success btn-sm w-100 text-start p-2 rounded-2"
-                    >
-                      <div className="fw-bold small d-flex align-items-center gap-1 text-success">
-                        <i className="bi bi-house-door-fill"></i>
-                        <span>Residente</span>
-                      </div>
-                      <small className="text-muted d-block" style={{ fontSize: '0.70rem' }}>lcastro</small>
-                    </button>
-                  </div>
-                </div>
-              </div>
+
             </div>
           </div>
         </div>

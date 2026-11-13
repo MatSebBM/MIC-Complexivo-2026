@@ -80,7 +80,7 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
             <div className="modal-header bg-dark text-white">
               <h5 className="modal-title h6 fw-bold d-flex align-items-center gap-2">
                 <i className="bi bi-shield-lock-fill text-warning"></i>
-                Cambio Seguro de Contraseña (RF-83)
+                Cambiar contraseña
               </h5>
               <button
                 type="button"
@@ -187,7 +187,7 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
 
               <div className="bg-light p-2.5 rounded-2 border small text-muted">
                 <i className="bi bi-info-circle text-primary me-1"></i>
-                <strong>Nota sobre cuentas federadas:</strong> Las cuentas vinculadas exclusivamente mediante Google OAuth 2.0 que no posean clave local deben solicitar su asignación mediante el administrador.
+                <strong>Cuenta vinculada a Google:</strong> Esta cuenta usa Google. Contacta al administrador para habilitar una contraseña.
               </div>
             </div>
 

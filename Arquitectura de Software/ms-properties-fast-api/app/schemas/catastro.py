@@ -39,3 +39,49 @@ class TitularidadesIniciales(BaseModel):
         if len(self.titulares) > 1 and sum(t.mandatario for t in self.titulares) != 1:
             raise ValueError('Debe existir exactamente un mandatario')
         return self
+
+
+class OcupacionNueva(BaseModel):
+    vivienda_id: UUID
+    persona_id: UUID
+    tipo: Literal['PROPIETARIO', 'ARRENDATARIO']
+    contrato: str | None = Field(default=None, max_length=5000)
+    responsable_expensas: Literal['PROPIETARIO', 'ARRENDATARIO'] | None = None
+    fecha_inicio: date
+
+    @model_validator(mode='after')
+    def validar_contrato(self):
+        if self.tipo == 'ARRENDATARIO' and (not self.contrato or not self.contrato.strip() or not self.responsable_expensas):
+            raise ValueError('El arrendatario requiere contrato y responsable de expensas')
+        if self.fecha_inicio > date.today():
+            raise ValueError('El inicio de la ocupación no puede estar en el futuro')
+        return self
+
+
+class Finalizacion(BaseModel):
+    fecha_fin: date
+    motivo: str = Field(min_length=5, max_length=500)
+
+    @model_validator(mode='after')
+    def validar_fecha(self):
+        if self.fecha_fin > date.today():
+            raise ValueError('La fecha de finalización no puede estar en el futuro')
+        if not self.motivo.strip():
+            raise ValueError('El motivo es obligatorio')
+        return self
+
+
+class VehiculoNuevo(BaseModel):
+    vivienda_id: UUID
+    persona_id: UUID
+    placa: str = Field(min_length=4, max_length=20, pattern=r'^[A-Za-z0-9-]+$')
+    marca: str = Field(min_length=1, max_length=50)
+    color: str = Field(min_length=1, max_length=30)
+    tipo: str = Field(min_length=1, max_length=30)
+    fecha_inicio: date
+
+    @model_validator(mode='after')
+    def validar_fecha(self):
+        if self.fecha_inicio > date.today():
+            raise ValueError('El inicio del registro no puede estar en el futuro')
+        return self

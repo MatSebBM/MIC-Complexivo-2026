@@ -12,3 +12,9 @@ python scripts/migrate.py ms-properties-fast-api/migrations
 Cambie `DATABASE_URL` para apuntar a la base de cada servicio antes de cada comando. El ejecutor registra nombre y SHA-256 en `schema_migrations`, utiliza una transacción y detiene la ejecución si una migración registrada cambió. Las migraciones no son un mecanismo para decidir a qué conjunto pertenece un registro; eso requiere un mapeo revisado. El inicio del contenedor ya no ejecuta la siembra de demostración automáticamente.
 
 En instalaciones anteriores a este registro, probar primero las migraciones y el mapeo en una copia aislada. No modificar una migración ya registrada: agregar una nueva. El primer administrador debe crearse con una pertenencia explícita y revisada antes de habilitar el acceso.
+
+## Administrador inicial
+
+Con las migraciones de usuarios aplicadas, ejecute `npm run bootstrap:admin` dentro del entorno del servicio, suministrando por entrada estándar un objeto JSON con `conjunto` (`codigo` y `nombre`) y `usuario` (los campos obligatorios de creación, incluida la contraseña). También puede usar `usuarioId` en lugar de `usuario` para asignar un usuario activo ya existente. No coloque contraseñas en argumentos de línea de comandos ni en archivos versionados; protéjalas si usa un archivo temporal.
+
+El comando crea el conjunto si no existe y asigna el primer rol ADMIN en una transacción. Rechaza la operación si el conjunto ya cuenta con un administrador activo. El identificador del conjunto devuelto se utiliza como referencia en el servicio de propiedades.

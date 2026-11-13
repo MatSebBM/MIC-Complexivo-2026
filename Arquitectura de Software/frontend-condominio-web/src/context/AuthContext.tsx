@@ -25,14 +25,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
-  // Restaurar token si existe indicador de sesión
+  // No se confía en el perfil almacenado: se revalida la pertenencia al restaurar.
   useEffect(() => {
     const savedToken = sessionStorage.getItem('app_jwt');
-    if (savedToken && user) {
-      setToken(savedToken);
-      setAuthToken(savedToken);
+    if (!savedToken) {
+      setUser(null);
+      localStorage.removeItem('user_profile');
+      setIsLoading(false);
+      return;
     }
-    setIsLoading(false);
+    setAuthToken(savedToken);
+    apiClient.get<UserProfile>('/auth/me').then(({ data }) => {
+      setToken(savedToken);
+      setUser(data);
+      localStorage.setItem('user_profile', JSON.stringify(data));
+    }).catch(() => {
+      setToken(null);
+      setUser(null);
+      setAuthToken(null);
+      sessionStorage.removeItem('app_jwt');
+      localStorage.removeItem('user_profile');
+    }).finally(() => setIsLoading(false));
   }, []);
 
   const login = async (identifier: string, password: string) => {

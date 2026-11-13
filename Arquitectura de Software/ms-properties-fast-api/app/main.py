@@ -27,12 +27,19 @@ async def lifespan(app: FastAPI):
         follow_redirects=False,
     )
 
+    app.state.finances_service_client = httpx.AsyncClient(
+        base_url=settings.FINANCES_SERVICE_URL.rstrip("/"),
+        timeout=httpx.Timeout(settings.FINANCES_SERVICE_TIMEOUT_SECONDS, connect=2.0),
+        follow_redirects=False,
+    )
+
     print(f"✅ {settings.APP_NAME} inicializado correctamente")
 
     try:
         yield
     finally:
         await app.state.user_service_client.aclose()
+        await app.state.finances_service_client.aclose()
         print(f"🛑 {settings.APP_NAME} detenido")
 
 

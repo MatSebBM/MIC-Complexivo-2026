@@ -41,6 +41,29 @@ class TitularidadesIniciales(BaseModel):
         return self
 
 
+class TransferenciaTitularidad(TitularidadesIniciales):
+    """Nuevo cuadro de titulares que comienza al cerrar el anterior."""
+
+    @model_validator(mode='after')
+    def fecha_no_futura(self):
+        if self.fecha_inicio > date.today():
+            raise ValueError('La transferencia no puede comenzar en el futuro')
+        return self
+
+
+class BajaVivienda(BaseModel):
+    fecha_baja: date
+    motivo: str = Field(min_length=5, max_length=500)
+
+    @model_validator(mode='after')
+    def validar(self):
+        if self.fecha_baja > date.today():
+            raise ValueError('La baja no puede quedar fechada en el futuro')
+        if not self.motivo.strip():
+            raise ValueError('El motivo de la baja es obligatorio')
+        return self
+
+
 class OcupacionNueva(BaseModel):
     vivienda_id: UUID
     persona_id: UUID

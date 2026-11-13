@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { ChangePasswordModal } from './ChangePasswordModal';
 import type { RoleType } from '../types/auth';
 
 interface NavItem {
@@ -15,6 +16,7 @@ export const MainLayout: React.FC = () => {
   const { user, logout, selectConjunto } = useAuth();
   const location = useLocation();
   const [switchingConjunto, setSwitchingConjunto] = useState(false);
+  const [changePasswordOpen, setChangePasswordOpen] = useState(false);
 
   const allNavItems: NavItem[] = [
     {
@@ -238,6 +240,14 @@ export const MainLayout: React.FC = () => {
             </div>
           </div>
           <button
+            onClick={() => setChangePasswordOpen(true)}
+            className="btn btn-outline-light btn-sm w-100 d-flex align-items-center justify-content-center gap-1.5 mb-2"
+            type="button"
+          >
+            <i className="bi bi-key-fill text-warning"></i>
+            <span>Cambiar Contraseña</span>
+          </button>
+          <button
             onClick={() => logout()}
             className="btn btn-outline-danger btn-sm w-100 d-flex align-items-center justify-content-center gap-1.5"
             type="button"
@@ -291,6 +301,12 @@ export const MainLayout: React.FC = () => {
           </div>
         </main>
       </div>
+
+      {/* Modal Seguro de Cambio de Contraseña (RF-83) */}
+      <ChangePasswordModal
+        isOpen={changePasswordOpen}
+        onClose={() => setChangePasswordOpen(false)}
+      />
     </div>
   );
 };

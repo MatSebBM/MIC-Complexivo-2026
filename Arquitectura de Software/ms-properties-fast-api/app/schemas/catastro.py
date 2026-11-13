@@ -85,3 +85,7 @@ class VehiculoNuevo(BaseModel):
         if self.fecha_inicio > date.today():
             raise ValueError('El inicio del registro no puede estar en el futuro')
         return self
+
+
+class VinculoUsuario(BaseModel):
+    usuario_id: UUID

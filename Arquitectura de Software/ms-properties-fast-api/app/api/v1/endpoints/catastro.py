@@ -1,12 +1,13 @@
 from uuid import UUID
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+import httpx
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.api.deps import get_db
 from app.api.v1.endpoints.properties import get_conjunto_id_scope
 from app.schemas.auth import AuthenticatedUser
-from app.schemas.catastro import Finalizacion, OcupacionNueva, PersonaNueva, TitularidadesIniciales, VehiculoNuevo, ViviendaNueva
+from app.schemas.catastro import Finalizacion, OcupacionNueva, PersonaNueva, TitularidadesIniciales, VehiculoNuevo, ViviendaNueva, VinculoUsuario
 from app.security.dependencies import require_roles
 
 router = APIRouter(prefix='/catastro', tags=['Viviendas y copropietarios'])
@@ -177,3 +178,39 @@ def finalizar_vehiculo(vehiculo_id: UUID, payload: Finalizacion, db: Session = D
     db.execute(text('UPDATE vehiculo_sprint1 SET fecha_fin=:fin,motivo_fin=:motivo,finalizado_por=:actor WHERE id=:id AND proyecto_id=:proyecto'),
       {'id':vehiculo_id,'proyecto':proyecto,'fin':payload.fecha_fin,'motivo':payload.motivo.strip(),'actor':user.userId})
     db.commit(); return {'id':vehiculo_id,'fecha_fin':payload.fecha_fin}
+
+
+@router.post('/personas/{persona_id}/vinculo-usuario')
+async def vincular_usuario(persona_id: UUID, payload: VinculoUsuario, request: Request,
+                           db: Session = Depends(get_db), user: AuthenticatedUser = Depends(require_roles('ADMIN'))):
+    proyecto = get_conjunto_id_scope(user)
+    persona = db.execute(text('SELECT id, identificacion, usuario_id FROM persona_conjunto WHERE id=:id AND proyecto_id=:proyecto AND activa FOR UPDATE'),
+                         {'id':persona_id, 'proyecto':proyecto}).mappings().first()
+    if not persona: raise HTTPException(status_code=404, detail='Persona no encontrada')
+    if persona['usuario_id'] is not None and persona['usuario_id'] != payload.usuario_id:
+        raise HTTPException(status_code=409, detail='La persona ya está vinculada a otra cuenta')
+    auth = request.headers.get('authorization', '')
+    if not auth.lower().startswith('bearer '): raise HTTPException(status_code=401, detail='Se requiere autenticación')
+    try:
+        response = await request.app.state.user_service_client.get(
+            f'/api/v1/users/conjunto/{proyecto}', headers={'Authorization':auth})
+    except httpx.RequestError:
+        raise HTTPException(status_code=503, detail='No se pudo validar la cuenta en el servicio de usuarios')
+    if response.status_code != 200:
+        raise HTTPException(status_code=503, detail='No se pudo validar la cuenta en el servicio de usuarios')
+    try:
+        entries = response.json()
+        matched = any(str(entry.get('id')) == str(payload.usuario_id)
+            and entry.get('cedula') == persona['identificacion']
+            and entry.get('estado') is True and entry.get('asignacionEstado') is True
+            for entry in entries)
+    except (TypeError, ValueError, AttributeError):
+        raise HTTPException(status_code=502, detail='Respuesta inválida del servicio de usuarios')
+    if not matched:
+        raise HTTPException(status_code=422, detail='La cuenta no tiene pertenencia activa o no coincide su identificación')
+    try:
+        db.execute(text('UPDATE persona_conjunto SET usuario_id=:usuario WHERE id=:id AND proyecto_id=:proyecto'),
+                   {'usuario':payload.usuario_id, 'id':persona_id, 'proyecto':proyecto})
+        db.commit()
+    except IntegrityError: _conflicto(db)
+    return {'persona_id':persona_id, 'usuario_id':payload.usuario_id}

@@ -322,7 +322,20 @@ export const FinancesView: React.FC = () => {
       )}
 
       {/* Pestañas de Navegación con Iconos */}
-      <ul className="nav nav-pills mb-4 bg-white p-1.5 rounded-3 border shadow-xs gap-1">
+      <ul
+        className="nav nav-pills mb-4 bg-white p-1.5 rounded-3 border shadow-xs gap-1"
+        role="tablist"
+        aria-label="Secciones financieras"
+        onKeyDown={(event) => {
+          if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
+          event.preventDefault();
+          const tabs = ['validations', 'obligations', 'expenses'] as const;
+          const index = tabs.indexOf(activeTab);
+          const nextIndex = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+          setActiveTab(tabs[nextIndex]);
+          (event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[nextIndex])?.focus();
+        }}
+      >
         <li className="nav-item">
           <button
             className={`nav-link small fw-semibold d-flex align-items-center gap-2 ${
@@ -330,6 +343,11 @@ export const FinancesView: React.FC = () => {
             }`}
             onClick={() => setActiveTab('validations')}
             type="button"
+            role="tab"
+            id="finance-validations-tab"
+            aria-selected={activeTab === 'validations'}
+            aria-controls="finance-validations-panel"
+            tabIndex={activeTab === 'validations' ? 0 : -1}
           >
             <i className="bi bi-shield-check"></i>
             <span>Bandeja de Validación de Pagos</span>
@@ -345,6 +363,11 @@ export const FinancesView: React.FC = () => {
             }`}
             onClick={() => setActiveTab('obligations')}
             type="button"
+            role="tab"
+            id="finance-obligations-tab"
+            aria-selected={activeTab === 'obligations'}
+            aria-controls="finance-obligations-panel"
+            tabIndex={activeTab === 'obligations' ? 0 : -1}
           >
             <i className="bi bi-file-earmark-spreadsheet"></i>
             <span>Padrón de Alícuotas ({alicuotas.length})</span>
@@ -357,6 +380,11 @@ export const FinancesView: React.FC = () => {
             }`}
             onClick={() => setActiveTab('expenses')}
             type="button"
+            role="tab"
+            id="finance-expenses-tab"
+            aria-selected={activeTab === 'expenses'}
+            aria-controls="finance-expenses-panel"
+            tabIndex={activeTab === 'expenses' ? 0 : -1}
           >
             <i className="bi bi-receipt-cutoff"></i>
             <span>Egresos & Proveedores ({expenses.length})</span>
@@ -374,7 +402,7 @@ export const FinancesView: React.FC = () => {
         <>
           {/* PESTAÑA 1: VALIDACIÓN DE PAGOS */}
           {activeTab === 'validations' && (
-            <div className="card shadow-xs border-0 rounded-3">
+            <div id="finance-validations-panel" role="tabpanel" aria-labelledby="finance-validations-tab" className="card shadow-xs border-0 rounded-3">
               <div className="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between">
                 <div>
                   <h6 className="card-title mb-0 fw-bold d-flex align-items-center gap-2">
@@ -488,7 +516,7 @@ export const FinancesView: React.FC = () => {
 
           {/* PESTAÑA 2: OBLIGACIONES DE ALÍCUOTAS */}
           {activeTab === 'obligations' && (
-            <div className="card shadow-xs border-0 rounded-3">
+            <div id="finance-obligations-panel" role="tabpanel" aria-labelledby="finance-obligations-tab" className="card shadow-xs border-0 rounded-3">
               <div className="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
                 <h6 className="card-title mb-0 fw-bold d-flex align-items-center gap-2">
                   <i className="bi bi-card-checklist text-primary"></i>
@@ -553,7 +581,7 @@ export const FinancesView: React.FC = () => {
 
           {/* PESTAÑA 3: EGRESOS Y PROVEEDORES */}
           {activeTab === 'expenses' && (
-            <div className="card shadow-xs border-0 rounded-3">
+            <div id="finance-expenses-panel" role="tabpanel" aria-labelledby="finance-expenses-tab" className="card shadow-xs border-0 rounded-3">
               <div className="card-header bg-white py-3 border-bottom">
                 <h6 className="card-title mb-0 fw-bold d-flex align-items-center gap-2">
                   <i className="bi bi-journal-text text-danger"></i>

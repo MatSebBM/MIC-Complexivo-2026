@@ -240,6 +240,7 @@ export const IncidentsView: React.FC = () => {
         ].map((st) => (
           <button
             key={st.key}
+            id={`incident-tab-${st.key.toLowerCase()}`}
             onClick={() => setFilterStatus(st.key)}
             className={`btn btn-sm d-flex align-items-center gap-1.5 ${
               filterStatus === st.key ? 'btn-primary' : 'btn-outline-secondary'
@@ -257,7 +258,7 @@ export const IncidentsView: React.FC = () => {
       </div>
 
       {/* Listado de Incidencias */}
-      <div id="incident-list" role="tabpanel" tabIndex={0}>
+      <div id="incident-list" role="tabpanel" tabIndex={0} aria-labelledby={`incident-tab-${filterStatus.toLowerCase()}`}>
       {loading ? (
         <div className="text-center py-5 bg-white rounded-3 border">
           <div className="spinner-border text-primary" role="status"></div>

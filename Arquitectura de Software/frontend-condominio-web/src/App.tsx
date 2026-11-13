@@ -10,6 +10,7 @@ import { VehiclesView } from './views/VehiclesView';
 import { FinancesView } from './views/FinancesView';
 import { IncidentsView } from './views/IncidentsView';
 import { AmenitiesView } from './views/AmenitiesView';
+import { UsersManagementView } from './views/UsersManagementView';
 
 // Redirección inteligente al iniciar sesión según el rol del usuario
 const RoleBasedRedirect: React.FC = () => {
@@ -40,14 +41,19 @@ export function App() {
             <Route element={<MainLayout />}>
               <Route path="/" element={<RoleBasedRedirect />} />
 
-              {/* Módulos exclusivos de Administrador */}
-              <Route element={<ProtectedRoute allowedRoles={['ADMIN']} />}>
+              {/* Módulos de Administración y Junta Directiva */}
+              <Route element={<ProtectedRoute allowedRoles={['ADMIN', 'PRESIDENTE', 'SECRETARIO']} />}>
                 <Route path="/units" element={<UnitsView />} />
+                <Route path="/users" element={<UsersManagementView />} />
+              </Route>
+
+              {/* Módulo Financiero */}
+              <Route element={<ProtectedRoute allowedRoles={['ADMIN', 'PRESIDENTE', 'TESORERO']} />}>
                 <Route path="/finances" element={<FinancesView />} />
               </Route>
 
-              {/* Módulos de Operador de Garita y Administrador */}
-              <Route element={<ProtectedRoute allowedRoles={['ADMIN', 'OPERADOR']} />}>
+              {/* Módulos de Operador de Garita, Junta y Administrador */}
+              <Route element={<ProtectedRoute allowedRoles={['ADMIN', 'PRESIDENTE', 'SECRETARIO', 'OPERADOR']} />}>
                 <Route path="/incidents" element={<IncidentsView />} />
                 <Route path="/amenities" element={<AmenitiesView />} />
                 <Route path="/occupancies" element={<OccupanciesView />} />
@@ -55,7 +61,7 @@ export function App() {
               </Route>
 
               {/* Portal de Copropietarios y Residentes */}
-              <Route element={<ProtectedRoute allowedRoles={['CLIENTE', 'ADMIN']} />}>
+              <Route element={<ProtectedRoute allowedRoles={['RESIDENTE', 'CLIENTE', 'ADMIN']} />}>
                 <Route path="/resident" element={<ResidentView />} />
               </Route>
             </Route>

@@ -345,9 +345,18 @@ export class UsersService {
     return memberships.find((membership: { id: number }) => membership.id === conjuntoId) ?? null;
   }
 
+  async hasConjuntoHistory(userId: string, conjuntoId: number): Promise<boolean> {
+    const records = await this.usersRepository.query(
+      `SELECT 1 FROM user_conjunto_roles ucr JOIN users u ON u.id = ucr.user_id
+       WHERE ucr.user_id = $1 AND ucr.conjunto_id = $2 AND u.estado = TRUE
+       AND u.fecha_eliminacion IS NULL LIMIT 1`, [userId, conjuntoId],
+    );
+    return records.length > 0;
+  }
+
   async findUsersByConjunto(conjuntoId: number) {
     const users = await this.usersRepository.query(
-      `SELECT u.id, u.cedula, u.nombres, u.apellidos, u.username, u.email, u.telefono, u.estado,
+      `SELECT u.id, u.cedula, u.nombres, u.apellidos, u.username, u.email, u.telefono, u.estado, u.fecha_nacimiento,
               ucr.id as asignacion_id, r.rol, ucr.estado as asignacion_estado,
               ucr.fecha_asignacion, ucr.asignado_por, ucr.fecha_baja, ucr.motivo_baja
        FROM user_conjunto_roles ucr
@@ -365,6 +374,7 @@ export class UsersService {
       username: u.username,
       email: u.email,
       telefono: u.telefono,
+      fechaNacimiento: u.fecha_nacimiento,
       estado: u.estado,
       asignacionId: u.asignacion_id,
       rol: u.rol,

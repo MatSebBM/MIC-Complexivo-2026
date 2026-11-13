@@ -11,7 +11,7 @@ const actor: AuthenticatedUser = {
 
 describe('administración aislada de usuarios', () => {
   const service = {
-    findUsersByConjunto: vi.fn(), findUserMembershipInConjunto: vi.fn(),
+    findUsersByConjunto: vi.fn(), findUserMembershipInConjunto: vi.fn(), hasConjuntoHistory: vi.fn(),
     assignConjuntoRole: vi.fn(), deactivateMembership: vi.fn(), assertOnlyConjunto: vi.fn(), update: vi.fn(),
   };
   const controller = new UsersController(service as unknown as UsersService);
@@ -25,7 +25,7 @@ describe('administración aislada de usuarios', () => {
     expect(service.assignConjuntoRole).not.toHaveBeenCalled();
   });
   it('rechaza usuarios sin pertenencia al conjunto activo', async () => {
-    service.findUserMembershipInConjunto.mockResolvedValueOnce(null);
+    service.hasConjuntoHistory.mockResolvedValueOnce(false);
     await expect(controller.assignRole('target', { conjuntoId: 1, roleName: 'ADMIN' }, actor)).rejects.toThrow(ForbiddenException);
   });
   it('desactiva solo la pertenencia del conjunto activo', async () => {

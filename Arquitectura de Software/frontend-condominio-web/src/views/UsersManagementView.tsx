@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { apiClient } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import type { RoleType } from '../types/auth';
+import { UserForm } from '../components/UserForm';
 
 interface ConjuntoUserRole {
   id: string;
@@ -12,6 +13,7 @@ interface ConjuntoUserRole {
   apellidos: string;
   cedula: string;
   telefono?: string;
+  fechaNacimiento: string;
   estado: boolean;
   rol: RoleType;
   asignacionEstado: boolean;
@@ -36,6 +38,9 @@ export const UsersManagementView: React.FC = () => {
   const [assignModalOpen, setAssignModalOpen] = useState<boolean>(false);
   const [revokeModalOpen, setRevokeModalOpen] = useState<boolean>(false);
   const [deactivateModalOpen, setDeactivateModalOpen] = useState<boolean>(false);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingUser, setEditingUser] = useState<ConjuntoUserRole | undefined>();
+  const esAdmin = user?.roles.includes('ADMIN') ?? false;
 
   // Estados de formulario
   const [selectedUser, setSelectedUser] = useState<ConjuntoUserRole | null>(null);
@@ -49,7 +54,6 @@ export const UsersManagementView: React.FC = () => {
     try {
       if (!activeConjuntoId) throw new Error('No hay conjunto activo');
       setLoading(true);
-      setFeedbackMessage(null);
       const { data } = await apiClient.get<ConjuntoUserRole[]>(
         `/users/conjunto/${activeConjuntoId}`
       );
@@ -155,7 +159,7 @@ export const UsersManagementView: React.FC = () => {
       });
       setFeedbackMessage({
         type: 'success',
-        text: `Cuenta de ${selectedUser.username} desactivada con trazabilidad histórica (RN-17).`,
+        text: `Pertenencia de ${selectedUser.username} desactivada con trazabilidad histórica (RN-17).`,
       });
       setDeactivateModalOpen(false);
       setActionMotivo('');
@@ -205,6 +209,7 @@ export const UsersManagementView: React.FC = () => {
             <i className="bi bi-building me-1"></i>
             Conjunto: {user?.activeConjunto?.nombre || 'General'}
           </span>
+          {esAdmin && <button type="button" className="btn btn-primary btn-sm" onClick={() => { setEditingUser(undefined); setFormOpen(true); }}>Crear usuario</button>}
           <button
             onClick={fetchUsers}
             disabled={loading}
@@ -368,7 +373,8 @@ export const UsersManagementView: React.FC = () => {
                       )}
                     </td>
                     <td className="text-end pe-3">
-                      <div className="btn-group btn-group-sm">
+                      {esAdmin && <div className="btn-group btn-group-sm">
+                        {u.asignacionEstado && <button type="button" className="btn btn-outline-secondary" title="Editar usuario" onClick={() => { setEditingUser(u); setFormOpen(true); }}><i className="bi bi-pencil"></i></button>}
                         <button
                           type="button"
                           className="btn btn-outline-primary"
@@ -381,7 +387,7 @@ export const UsersManagementView: React.FC = () => {
                         >
                           <i className="bi bi-person-plus"></i>
                         </button>
-                        <button
+                        {u.asignacionEstado && <button
                           type="button"
                           className="btn btn-outline-warning"
                           title="Revocar este rol (RN-17)"
@@ -392,12 +398,12 @@ export const UsersManagementView: React.FC = () => {
                           }}
                         >
                           <i className="bi bi-person-dash"></i>
-                        </button>
+                        </button>}
                         {u.asignacionEstado && (
                           <button
                             type="button"
                             className="btn btn-outline-danger"
-                            title="Desactivar cuenta (RN-17)"
+                            title="Desactivar pertenencia en este conjunto"
                             onClick={() => {
                               setSelectedUser(u);
                               setActionMotivo('');
@@ -407,7 +413,7 @@ export const UsersManagementView: React.FC = () => {
                             <i className="bi bi-slash-circle"></i>
                           </button>
                         )}
-                      </div>
+                      </div>}
                     </td>
                   </tr>
                 ))
@@ -417,6 +423,7 @@ export const UsersManagementView: React.FC = () => {
         </div>
       </div>
 
+      {formOpen && <UserForm usuario={editingUser} onClose={() => setFormOpen(false)} onSaved={() => { setFormOpen(false); setFeedbackMessage({ type: 'success', text: 'Usuario guardado.' }); void fetchUsers(); }} />}
       {/* Modal 1: Asignar Rol */}
       {assignModalOpen && selectedUser && (
         <div className="modal show d-block" tabIndex={-1} style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}>
@@ -547,7 +554,7 @@ export const UsersManagementView: React.FC = () => {
                 <div className="modal-header bg-danger text-white">
                   <h5 className="modal-title h6 fw-bold">
                     <i className="bi bi-slash-circle-fill me-2"></i>
-                    Desactivar Cuenta - Trazabilidad Histórica (RN-17)
+                    Desactivar pertenencia en el conjunto
                   </h5>
                   <button
                     type="button"
@@ -559,8 +566,7 @@ export const UsersManagementView: React.FC = () => {
                   <div className="alert alert-danger d-flex align-items-center gap-2 small mb-3">
                     <i className="bi bi-exclamation-triangle-fill fs-5"></i>
                     <div>
-                      Al desactivar la cuenta de <strong>{selectedUser.username}</strong>, se revocarán todos sus accesos
-                      y tokens activos en el sistema.
+                      Se revocarán los roles de <strong>{selectedUser.username}</strong> en este conjunto y se cerrarán sus sesiones activas.
                     </div>
                   </div>
                   <div className="mb-3">
@@ -591,7 +597,7 @@ export const UsersManagementView: React.FC = () => {
                     disabled={submitting}
                   >
                     {submitting && <div className="spinner-border spinner-border-sm" role="status"></div>}
-                    <span>Desactivar Cuenta</span>
+                    <span>Desactivar pertenencia</span>
                   </button>
                 </div>
               </form>

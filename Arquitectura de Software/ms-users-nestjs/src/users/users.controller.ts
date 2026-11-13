@@ -91,7 +91,9 @@ export class UsersController {
     currentUser: AuthenticatedUser,
   ) {
     this.requireScope(currentUser, dto.conjuntoId);
-    await this.requireTarget(currentUser, id);
+    if (!(await this.usersService.hasConjuntoHistory(id, dto.conjuntoId))) {
+      throw new ForbiddenException('El usuario no tiene historial en el conjunto activo');
+    }
     return this.usersService.assignConjuntoRole(
       id,
       dto.conjuntoId,

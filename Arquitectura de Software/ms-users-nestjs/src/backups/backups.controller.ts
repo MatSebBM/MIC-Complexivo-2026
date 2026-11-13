@@ -61,4 +61,15 @@ export class BackupsController {
         : 'Operación normal de lecturas y escrituras',
     };
   }
+
+  /*
+   * Verificar paquete de respaldo en entorno aislado sin sobrescribir DB
+   * Restringido a Administrador y Presidente
+   */
+  @Post('verify-restore')
+  @Roles('ADMIN', 'PRESIDENTE')
+  @HttpCode(HttpStatus.OK)
+  async verifyRestore(@Body() backupPackage: any) {
+    return this.backupsService.verifyRestorePackage(backupPackage);
+  }
 }

@@ -4,6 +4,8 @@ import { DataSource } from 'typeorm';
 import request from 'supertest';
 import * as argon2 from 'argon2';
 import { AppModule } from '../src/app.module.js';
+import { BackupsService } from '../src/backups/backups.service.js';
+import { vi } from 'vitest';
 
 const enabled = process.env.SPRINT1_E2E === 'true' && process.env.DB_DATABASE?.startsWith('test_');
 (enabled ? describe : describe.skip)('Usuarios por conjunto con PostgreSQL (e2e)', () => {
@@ -70,4 +72,28 @@ const enabled = process.env.SPRINT1_E2E === 'true' && process.env.DB_DATABASE?.s
     expect(rows[0]).toMatchObject({ estado:false, motivo_baja:'Fin de contrato' });
     expect(rows[1].estado).toBe(true);
   }, 30000);
+  it('exporta usuarios bajo bloqueo y detecta paquetes alterados', async () => {
+    const tablas = Object.fromEntries(['proyecto_habitacional','configuracion_conjunto','etapa','manzana','bloque_torre','piso_nivel',
+      'unidad_inmobiliaria','titularidad','persona','anexo','area_comun','vivienda_sprint1','persona_conjunto',
+      'titularidad_sprint1','ocupacion_sprint1','asignacion_anexo_sprint1','vehiculo_sprint1','autorizacion_visita_sprint1'].map(name => [name, []]));
+    tablas.proyecto_habitacional = [{ id: 101 }];
+    const fakeFetch = vi.fn(async () => {
+      await request(app.getHttpServer()).post('/api/v1/auth/login')
+        .send({ identifier:'admin_e2e', password:'clave-segura-e2e-123' }).expect(503);
+      return new Response(JSON.stringify({ version:1, proyecto_id:101, tablas }), { status:200 });
+    });
+    vi.stubGlobal('fetch', fakeFetch);
+    try {
+      const service = app.get(BackupsService);
+      const backup = await service.generateCoherentBackup(101, 'admin_e2e', 'Bearer ejemplo');
+      expect(backup.data.usuarios.users.length).toBeGreaterThan(0);
+      expect(backup.data.usuarios.users[0]).toHaveProperty('password');
+      expect((await service.verifyRestorePackage(backup)).valid).toBe(true);
+      backup.data.usuarios.users.pop();
+      expect((await service.verifyRestorePackage(backup)).valid).toBe(false);
+    } finally { vi.unstubAllGlobals(); }
+    await request(app.getHttpServer()).post('/api/v1/auth/login')
+      .send({ identifier:'admin_e2e', password:'clave-segura-e2e-123' }).expect(200);
+  }, 30000);
+
 });

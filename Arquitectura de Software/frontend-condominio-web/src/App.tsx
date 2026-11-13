@@ -13,17 +13,31 @@ import { AmenitiesView } from './views/AmenitiesView';
 import { UsersManagementView } from './views/UsersManagementView';
 import { BackupsView } from './views/BackupsView';
 
-// Redirección inteligente al iniciar sesión según el rol del usuario
+// Redirección inteligente al iniciar sesión según el rol activo del usuario (RF-82)
 const RoleBasedRedirect: React.FC = () => {
   const { user } = useAuth();
   if (!user) return <Navigate to="/login" replace />;
 
-  if (user.roles.includes('OPERADOR')) {
-    return <Navigate to="/incidents" replace />;
+  const userRoles = user.activeRole ? [user.activeRole, ...user.roles] : user.roles;
+
+  if (
+    userRoles.includes('RESIDENTE') &&
+    !userRoles.includes('ADMIN') &&
+    !userRoles.includes('PRESIDENTE')
+  ) {
+    return <Navigate to="/resident" replace />;
   }
 
-  if (user.roles.includes('CLIENTE') && !user.roles.includes('ADMIN')) {
-    return <Navigate to="/resident" replace />;
+  if (
+    userRoles.includes('TESORERO') &&
+    !userRoles.includes('ADMIN') &&
+    !userRoles.includes('PRESIDENTE')
+  ) {
+    return <Navigate to="/finances" replace />;
+  }
+
+  if (userRoles.includes('OPERADOR')) {
+    return <Navigate to="/incidents" replace />;
   }
 
   return <Navigate to="/units" replace />;

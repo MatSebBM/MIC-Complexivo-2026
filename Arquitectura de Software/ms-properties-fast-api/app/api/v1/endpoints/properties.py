@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from typing import List, Any
-from app.db.session import get_db
+from app.api.deps import get_db
 from app.models.mer_sprint1 import (
     ProyectoHabitacional,
     Etapa,
@@ -20,6 +20,20 @@ from app.security.roles import READ_ROLES, ROLE_RESIDENTE, ROLE_CLIENT
 
 router = APIRouter(prefix="/properties", tags=["Propiedades - MER Sprint 1"])
 
+def to_dict(obj: Any) -> dict:
+    if hasattr(obj, "__table__"):
+        res = {}
+        for c in obj.__table__.columns:
+            val = getattr(obj, c.name)
+            if hasattr(val, "__float__"):
+                res[c.name] = float(val)
+            elif hasattr(val, "isoformat"):
+                res[c.name] = val.isoformat()
+            else:
+                res[c.name] = val
+        return res
+    return dict(obj)
+
 def get_conjunto_id_scope(current_user: AuthenticatedUser) -> int:
     if current_user.activeConjunto:
         return current_user.activeConjunto.id
@@ -32,7 +46,8 @@ def list_proyectos(
 ):
     """Consulta proyectos habitacionales (conjuntos) según alcance del usuario."""
     conjunto_id = get_conjunto_id_scope(current_user)
-    return db.query(ProyectoHabitacional).filter(ProyectoHabitacional.id == conjunto_id).all()
+    proyectos = db.query(ProyectoHabitacional).filter(ProyectoHabitacional.id == conjunto_id).all()
+    return [to_dict(p) for p in proyectos]
 
 
 @router.get("/unidades-inmobiliarias", response_model=List[Any])
@@ -125,7 +140,8 @@ def list_anexos(
 ):
     """Consulta parqueaderos y bodegas del conjunto activo."""
     conjunto_id = get_conjunto_id_scope(current_user)
-    return db.query(Anexo).filter(Anexo.proyecto_habitacional_id == conjunto_id).all()
+    anexos = db.query(Anexo).filter(Anexo.proyecto_habitacional_id == conjunto_id).all()
+    return [to_dict(a) for a in anexos]
 
 
 @router.get("/export-dump")
@@ -184,4 +200,5 @@ def list_areas_comunes(
 ):
     """Consulta instalaciones y áreas comunes del conjunto activo."""
     conjunto_id = get_conjunto_id_scope(current_user)
-    return db.query(AreaComun).filter(AreaComun.proyecto_habitacional_id == conjunto_id).all()
+    areas = db.query(AreaComun).filter(AreaComun.proyecto_habitacional_id == conjunto_id).all()
+    return [to_dict(ac) for ac in areas]

@@ -7,6 +7,7 @@ import { envSchema } from './config/env.schema.js';
 import { RolesModule } from './roles/roles.module.js';
 import { UserRolesModule } from './user-roles/user-roles.module.js';
 import { UsersModule } from './users/users.module.js';
+import { BackupsModule } from './backups/backups.module.js';
 import { RequestIdMiddleware } from './common/middleware/request-id/request-id.middleware.js';
 import { AuthModule } from './auth/auth.module.js';
 import { JwtAuthGuard } from './auth/guards/jwt-auth/jwt-auth.guard.js';
@@ -70,6 +71,7 @@ import { AppController } from './app.controller.js';
     RolesModule,
     UserRolesModule,
     AuthModule,
+    BackupsModule,
   ],
   controllers: [AppController],
   providers: [

@@ -22,6 +22,8 @@ services:
           - /api/v1/users
           - /api/v1/roles
           - /api/v1/user-roles
+          - /api/v1/conjuntos
+          - /api/v1/backups
         strip_path: false
 
   # ==========================================
@@ -36,6 +38,7 @@ services:
           - /api/v1/units
           - /api/v1/occupancies
           - /api/v1/vehicles
+          - /api/v1/properties
         strip_path: false
 
   # ==========================================

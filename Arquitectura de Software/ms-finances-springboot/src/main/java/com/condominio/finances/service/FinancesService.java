@@ -11,17 +11,25 @@ import com.fasterxml.jackson.databind.JsonNode;
 public interface FinancesService {
     // Alicuotas
     List<AlicuotaObligation> getAllAlicuotas();
+    List<AlicuotaObligation> getAllAlicuotas(int conjuntoId);
     AlicuotaObligation getAlicuotaById(Long id);
+    AlicuotaObligation getAlicuotaById(Long id, int conjuntoId);
     List<AlicuotaObligation> getAlicuotasByUnit(Long unitId);
+    List<AlicuotaObligation> getAlicuotasByUnit(Long unitId, int conjuntoId);
     List<AlicuotaObligation> getAlicuotasByResident(Long residentId);
+    List<AlicuotaObligation> getAlicuotasByResident(Long residentId, int conjuntoId);
     AlicuotaObligation createAlicuota(CreateAlicuotaDTO dto, int conjuntoId);
     int applyLateFees(int conjuntoId, JsonNode versiones);
 
     // Pagos y Comprobantes
     List<PaymentProof> getAllPayments();
+    List<PaymentProof> getAllPayments(int conjuntoId);
     List<PaymentProof> getPendingPayments();
+    List<PaymentProof> getPendingPayments(int conjuntoId);
     List<PaymentProof> getPaymentsByResident(Long residentId);
+    List<PaymentProof> getPaymentsByResident(Long residentId, int conjuntoId);
     PaymentProof submitPayment(SubmitPaymentDTO dto);
+    PaymentProof submitPayment(SubmitPaymentDTO dto, int conjuntoId);
     PaymentProof reviewPayment(Long id, ReviewPaymentDTO dto, int conjuntoId, JsonNode versiones);
 
     // Egresos

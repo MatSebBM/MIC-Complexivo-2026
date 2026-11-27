@@ -14,6 +14,12 @@ import java.util.List;
 
 @Repository
 public interface PaymentProofRepository extends JpaRepository<PaymentProof, Long> {
+    @Query("select p from PaymentProof p where p.alicuota.conjuntoId = :conjunto order by p.createdAt desc")
+    List<PaymentProof> findByConjuntoIdOrderByCreatedAtDesc(@Param("conjunto") Integer conjunto);
+    @Query("select p from PaymentProof p where p.alicuota.conjuntoId = :conjunto and p.status = :status order by p.createdAt desc")
+    List<PaymentProof> findByConjuntoIdAndStatusOrderByCreatedAtDesc(@Param("conjunto") Integer conjunto, @Param("status") PaymentStatus status);
+    @Query("select p from PaymentProof p where p.alicuota.conjuntoId = :conjunto and p.residentId = :resident order by p.paymentDate desc")
+    List<PaymentProof> findByConjuntoIdAndResidentIdOrderByPaymentDateDesc(@Param("conjunto") Integer conjunto, @Param("resident") Long resident);
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from PaymentProof p where p.id = :id")
     Optional<PaymentProof> findForUpdate(@Param("id") Long id);

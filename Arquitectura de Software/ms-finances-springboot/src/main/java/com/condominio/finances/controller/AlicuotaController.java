@@ -29,23 +29,27 @@ public class AlicuotaController {
     }
 
     @GetMapping
-    public ResponseEntity<List<AlicuotaObligation>> getAllAlicuotas() {
-        return ResponseEntity.ok(financesService.getAllAlicuotas());
+    public ResponseEntity<List<AlicuotaObligation>> getAllAlicuotas(@RequestHeader(value = "Authorization", required = false) String token) {
+        int conjuntoId = conjuntoAuthorization.verifyActiveUser(token, "ADMIN", "PRESIDENTE", "SECRETARIO", "TESORERO", "RESIDENTE", "CLIENTE").conjuntoId();
+        return ResponseEntity.ok(financesService.getAllAlicuotas(conjuntoId));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<AlicuotaObligation> getAlicuotaById(@PathVariable Long id) {
-        return ResponseEntity.ok(financesService.getAlicuotaById(id));
+    public ResponseEntity<AlicuotaObligation> getAlicuotaById(@PathVariable Long id, @RequestHeader(value = "Authorization", required = false) String token) {
+        int conjuntoId = conjuntoAuthorization.verifyActiveUser(token, "ADMIN", "PRESIDENTE", "SECRETARIO", "TESORERO", "RESIDENTE", "CLIENTE").conjuntoId();
+        return ResponseEntity.ok(financesService.getAlicuotaById(id, conjuntoId));
     }
 
     @GetMapping("/unit/{unitId}")
-    public ResponseEntity<List<AlicuotaObligation>> getByUnit(@PathVariable Long unitId) {
-        return ResponseEntity.ok(financesService.getAlicuotasByUnit(unitId));
+    public ResponseEntity<List<AlicuotaObligation>> getByUnit(@PathVariable Long unitId, @RequestHeader(value = "Authorization", required = false) String token) {
+        int conjuntoId = conjuntoAuthorization.verifyActiveUser(token, "ADMIN", "PRESIDENTE", "SECRETARIO", "TESORERO", "RESIDENTE", "CLIENTE").conjuntoId();
+        return ResponseEntity.ok(financesService.getAlicuotasByUnit(unitId, conjuntoId));
     }
 
     @GetMapping("/resident/{residentId}")
-    public ResponseEntity<List<AlicuotaObligation>> getByResident(@PathVariable Long residentId) {
-        return ResponseEntity.ok(financesService.getAlicuotasByResident(residentId));
+    public ResponseEntity<List<AlicuotaObligation>> getByResident(@PathVariable Long residentId, @RequestHeader(value = "Authorization", required = false) String token) {
+        int conjuntoId = conjuntoAuthorization.verifyActiveUser(token, "ADMIN", "PRESIDENTE", "SECRETARIO", "TESORERO", "RESIDENTE", "CLIENTE").conjuntoId();
+        return ResponseEntity.ok(financesService.getAlicuotasByResident(residentId, conjuntoId));
     }
 
     @PostMapping

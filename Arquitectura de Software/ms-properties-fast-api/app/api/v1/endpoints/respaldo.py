@@ -11,6 +11,12 @@ from app.schemas.auth import AuthenticatedUser
 from app.security.dependencies import require_roles
 
 router = APIRouter(prefix='/catastro', tags=['Respaldo'])
+FINANCE_TABLES = (
+    'alicuota_obligations', 'payment_proofs', 'expenses', 'comprobante_secuencias',
+    'presupuestos_anuales', 'rubros', 'presupuesto_lineas', 'cierres_mensuales',
+    'cuotas_extraordinarias', 'ingresos', 'payment_allocations', 'acuerdos_pago',
+    'acuerdo_cuotas', 'restricciones_mora', 'fondo_reserva_movimientos',
+)
 
 # Consultas estáticas: las relaciones heredadas siguen sus claves compuestas.
 QUERIES = {
@@ -67,10 +73,9 @@ async def exportar_respaldo(request: Request, db: Session = Depends(get_db), use
             raise HTTPException(status_code=503, detail='No se pudo obtener el respaldo financiero')
         try:
             finances = response.json()
-            if (finances.get('version') != 3 or finances.get('conjunto_id') != proyecto
+            if (finances.get('version') != 4 or finances.get('conjunto_id') != proyecto
                     or not isinstance(finances.get('tablas'), dict)
-                    or any(not isinstance(finances['tablas'].get(name), list)
-                           for name in ('alicuota_obligations', 'payment_proofs', 'expenses', 'comprobante_secuencias'))
+                    or any(not isinstance(finances['tablas'].get(name), list) for name in FINANCE_TABLES)
                     or not isinstance(finances.get('mantenimiento'), dict)
                     or any(not isinstance(finances['mantenimiento'].get(name), list)
                            for name in ('amenities', 'daily_logs', 'incidents', 'incident_comments', 'reservations', 'work_orders'))):

@@ -1,0 +1,45 @@
+# Matriz de trazabilidad — Sprint 2
+
+Rama: `feat/sprint-2` · historias HU-03, HU-04, HU-05 y HU-06 · RF-17 a RF-46.
+
+La migración `ms-finances-springboot/migrations/005_sprint2_finanzas.sql` es incremental: crea las tablas nuevas y agrega columnas con `IF NOT EXISTS`, por lo que no reemplaza datos del sprint 1. Todas las consultas de la API Sprint 2 reciben el `conjunto_id` desde la sesión vigente; no se acepta el conjunto enviado por el cliente.
+
+| Requisito | Evidencia implementada | Verificación |
+|---|---|---|
+| RF-17 | `POST/GET /api/v1/sprint2/presupuestos`; único presupuesto por conjunto/año y acta obligatoria | `mvn test`, restricción `UNIQUE(conjunto_id, anio)` |
+| RF-18 | Catálogo `rubros`, código único, tipo, base reglamentaria y estado activo | `POST /rubros`, validación de rubro activo en expensas e ingresos |
+| RF-19 | `POST /expensas/generar` para una o todas las viviendas, prorrateo por alícuota y período único | migración `uq_alicuota_ordinaria_periodo` |
+| RF-20 | `POST /expensas/extraordinarias` exige acta, destino y fecha límite | validación de payload y tabla `cuotas_extraordinarias` |
+| RF-21 | `POST /cierres/{periodo}`; se bloquea generación e ingresos del mes cerrado | tabla `cierres_mensuales` y `isClosed` |
+| RF-22 | Rubro `FONDO_RESERVA` y movimientos `fondo_reserva_movimientos`; reportes separan el rubro | endpoints de rubros, ingresos y reportes |
+| RF-23 | `POST /pagos/distribuir` acepta pago total/parcial y reparte anticipos FIFO por vivienda | `payment_allocations` y estados de comprobante |
+| RF-24 | Numeración por conjunto mediante `ReceiptNumbers`, método de pago y comprobante | `GET /reportes/diario`, secuencia existente |
+| RF-25 | `POST /ingresos` con rubro, concepto, forma de pago y recibo | aislamiento por conjunto |
+| RF-26 | Mora existente: porcentaje configurado por conjunto o interés simple anual por días sobre saldo | `FinancesServiceImpl.recalculateLateFee`, `LateFeeTest` |
+| RF-27 | `GET /cartera/{viviendaId}/aviso` separa mes actual y deuda anterior | consulta `collectionNotice` |
+| RF-28 | Distribución FIFO a obligaciones de meses sucesivos | `registerPayment` + `payment_allocations` |
+| RF-29 | Estado de cuenta con generado, pagado y saldo por vivienda/período | `GET /cartera/{viviendaId}/estado` |
+| RF-30 | Cartera agrupada por vivienda con saldo y días de mora | `GET /cartera` |
+| RF-31 | Restricciones parametrizadas por vivienda y tipo | `POST /cartera/restricciones`, `restricciones_mora` |
+| RF-32 | Acuerdo de pago y levantamiento de restricciones activas al firmar | `POST /cartera/acuerdos` |
+| RF-33 | Certificado habilitado únicamente con saldo cero y sin restricciones | `GET /cartera/{viviendaId}/certificado` |
+| RF-34 | Anulación de comprobante/ingreso con motivo y responsable; no se elimina historial | `POST /pagos/{id}/anular`, `POST /ingresos/{id}/anular` |
+| RF-35 | Historial conserva recibos anulados identificados | `GET /cartera/{viviendaId}/historial` |
+| RF-36 | Egreso existente conserva proveedor, rubro/categoría, factura, fecha, forma y concepto | `expenses`, migración 005 y API `/expenses` |
+| RF-37 | Límites por cargo configurados, aprobación y estado pendiente | `FinancesServiceImpl.requiredApprovalRole` |
+| RF-38 | Firma conjunta de presidente y tesorero/admin antes de `APROBADO` | `ExpenseApprovalTest` |
+| RF-39 | Rubro y movimientos de fondo de reserva exigen trazabilidad | `fondo_reserva_movimientos` |
+| RF-40 | Lista de egresos con fecha, categoría, total y numeración | `GET /expenses`, `expense_number` |
+| RF-41 | Informe periódico de ingresos, pagos, egresos, balance y cartera | `GET /reportes/periodico` |
+| RF-42 | Informe por vivienda de generado, pagado y pendiente | `GET /reportes/viviendas` |
+| RF-43 | Informe por rubro con exportación CSV | `GET /reportes/rubros` |
+| RF-44 | Presupuesto frente a ejecutado y variación por rubro | `GET /reportes/presupuesto` |
+| RF-45 | Libro diario de ingresos y egresos en intervalo | `GET /reportes/diario` |
+| RF-46 | Informe anual con balance/superávit o déficit | `GET /reportes/anual` |
+
+## Reglas y decisiones
+
+- La mora `INTERES` aplica interés simple anual prorrateado por días vencidos sobre el saldo pendiente, con divisor 365 y tasa configurada para el conjunto.
+- El documento de Alison menciona 30% para Los Pinos y una pantalla antigua del sprint 1 mencionaba 20%. La implementación no fija ninguno de los dos valores: usa el parámetro vigente de cada conjunto y la pantalla ahora lo presenta como “mora configurada”.
+- `valorBase` de generación se recibe explícitamente porque el SRS exige el cálculo por alícuota, pero el modelo de configuración existente no tenía un importe monetario base. La alícuota se aplica como `valorBase × porcentaje / 100`.
+- La exportación financiera interna subió a versión 4 e incluye las nuevas tablas; el paquete de usuarios conserva versión 6 para compatibilidad con mantenimiento y propiedades. La restauración mantiene lectura de paquetes financieros v3 y valida los nuevos paquetes v4/v6.

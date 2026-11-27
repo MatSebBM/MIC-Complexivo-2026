@@ -8,7 +8,8 @@ const service = new BackupsService({} as DataSource, {} as ConfigService);
 function packageFor(version: number) {
   const usuarios = Object.fromEntries(['conjuntos','users','roles','user_conjunto_roles'].map(name => [name, []]));
   const propiedades = Object.fromEntries(tablasPropiedades.filter(name => version >= 4 || name !== 'sector_sprint1').map(name => [name, []]));
-  const finanzas = Object.fromEntries(tablasFinanzas.filter(name => version >= 6 || name !== 'comprobante_secuencias').map(name => [name, []]));
+  const financeNames = version < 4 ? ['alicuota_obligations', 'payment_proofs', 'expenses'] : tablasFinanzas.filter(name => version >= 6 || name !== 'comprobante_secuencias');
+  const finanzas = Object.fromEntries(financeNames.map(name => [name, []]));
   const mantenimiento = Object.fromEntries(tablasMantenimiento.map(name => [name, []]));
   const data = { conjunto_id: 1, usuarios, propiedades, ...(version >= 3 ? { finanzas } : {}), ...(version >= 5 ? { mantenimiento } : {}) };
   const conteo_registros = Object.fromEntries(Object.entries({ ...usuarios, ...propiedades, ...(version >= 3 ? finanzas : {}), ...(version >= 5 ? mantenimiento : {}) }).map(([name, rows]) => [name, rows.length]));

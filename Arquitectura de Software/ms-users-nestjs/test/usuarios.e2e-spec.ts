@@ -90,7 +90,7 @@ const enabled = process.env.SPRINT1_E2E === 'true' && process.env.DB_DATABASE?.s
     const fakeFetch = vi.fn(async () => {
       await request(app.getHttpServer()).post('/api/v1/auth/login')
         .send({ identifier:'admin_e2e', password:'clave-segura-e2e-123' }).expect(503);
-      return new Response(JSON.stringify({ version:5, proyecto_id:101, tablas, finanzas: { alicuota_obligations:[], payment_proofs:[], expenses:[], comprobante_secuencias:[] }, mantenimiento: Object.fromEntries(['amenities','daily_logs','incidents','incident_comments','reservations','work_orders'].map(name => [name, []])) }), { status:200 });
+      return new Response(JSON.stringify({ version:5, proyecto_id:101, tablas, finanzas: Object.fromEntries(['alicuota_obligations','payment_proofs','expenses','comprobante_secuencias','presupuestos_anuales','rubros','presupuesto_lineas','cierres_mensuales','cuotas_extraordinarias','ingresos','payment_allocations','acuerdos_pago','acuerdo_cuotas','restricciones_mora','fondo_reserva_movimientos'].map(name => [name, []])), mantenimiento: Object.fromEntries(['amenities','daily_logs','incidents','incident_comments','reservations','work_orders'].map(name => [name, []])) }), { status:200 });
     });
     vi.stubGlobal('fetch', fakeFetch);
     try {

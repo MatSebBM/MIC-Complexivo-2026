@@ -9,7 +9,13 @@ export const tablasPropiedades = [
   'persona_conjunto', 'titularidad_sprint1', 'ocupacion_sprint1', 'asignacion_anexo_sprint1',
   'vehiculo_sprint1', 'autorizacion_visita_sprint1',
 ] as const;
-export const tablasFinanzas = ['alicuota_obligations', 'payment_proofs', 'expenses', 'comprobante_secuencias'] as const;
+export const tablasFinanzas = [
+  'rubros', 'presupuestos_anuales', 'presupuesto_lineas', 'cierres_mensuales',
+  'cuotas_extraordinarias', 'alicuota_obligations', 'payment_proofs', 'payment_allocations',
+  'ingresos', 'acuerdos_pago', 'acuerdo_cuotas', 'restricciones_mora',
+  'fondo_reserva_movimientos', 'expenses', 'comprobante_secuencias',
+] as const;
+const tablasFinanzasSprint1 = ['alicuota_obligations', 'payment_proofs', 'expenses'] as const;
 export const tablasMantenimiento = ['amenities', 'daily_logs', 'incidents', 'incident_comments', 'reservations', 'work_orders'] as const;
 
 type Row = Record<string, unknown>;
@@ -92,6 +98,14 @@ export class BackupsService {
       if (finanzas.alicuota_obligations.some(row => !row || row.conjunto_id !== conjuntoId) ||
           finanzas.expenses.some(row => !row || row.conjunto_id !== conjuntoId) ||
           finanzas.comprobante_secuencias.some(row => !row || row.conjunto_id !== conjuntoId) ||
+          finanzas.rubros.some(row => !row || row.conjunto_id !== conjuntoId) ||
+          finanzas.presupuestos_anuales.some(row => !row || row.conjunto_id !== conjuntoId) ||
+          finanzas.cierres_mensuales.some(row => !row || row.conjunto_id !== conjuntoId) ||
+          finanzas.cuotas_extraordinarias.some(row => !row || row.conjunto_id !== conjuntoId) ||
+          finanzas.ingresos.some(row => !row || row.conjunto_id !== conjuntoId) ||
+          finanzas.acuerdos_pago.some(row => !row || row.conjunto_id !== conjuntoId) ||
+          finanzas.restricciones_mora.some(row => !row || row.conjunto_id !== conjuntoId) ||
+          finanzas.fondo_reserva_movimientos.some(row => !row || row.conjunto_id !== conjuntoId) ||
           finanzas.payment_proofs.some(row => !row || !finanzas.alicuota_obligations.some(ali => ali.id === row.alicuota_id))) {
         throw new ServiceUnavailableException('La exportación financiera no corresponde al conjunto activo');
       }
@@ -131,11 +145,20 @@ export class BackupsService {
     const validChecksum = checksum(data) === manifest.sha256_checksum;
     const expected = ['conjuntos', 'users', 'roles', 'user_conjunto_roles'];
     const exact = (table: Tabla, names: readonly string[]) => Object.keys(table).sort().join(',') === [...names].sort().join(',');
-    const expectedFinance = manifest.version < 6 ? tablasFinanzas.filter(name => name !== 'comprobante_secuencias') : tablasFinanzas;
+    const expectedFinance = manifest.version < 4 ? tablasFinanzasSprint1 : manifest.version < 6 ? tablasFinanzas.filter(name => name !== 'comprobante_secuencias') : tablasFinanzas;
     const financesValid = manifest.version === 2 ? data.finanzas === undefined :
       exact(data.finanzas, expectedFinance) &&
       data.finanzas.alicuota_obligations.every((r: Row) => !!r && r.conjunto_id === data.conjunto_id) &&
       data.finanzas.expenses.every((r: Row) => !!r && r.conjunto_id === data.conjunto_id) &&
+      (manifest.version < 4 || (
+        data.finanzas.rubros.every((r: Row) => !!r && r.conjunto_id === data.conjunto_id) &&
+        data.finanzas.presupuestos_anuales.every((r: Row) => !!r && r.conjunto_id === data.conjunto_id) &&
+        data.finanzas.cierres_mensuales.every((r: Row) => !!r && r.conjunto_id === data.conjunto_id) &&
+        data.finanzas.cuotas_extraordinarias.every((r: Row) => !!r && r.conjunto_id === data.conjunto_id) &&
+        data.finanzas.ingresos.every((r: Row) => !!r && r.conjunto_id === data.conjunto_id) &&
+        data.finanzas.acuerdos_pago.every((r: Row) => !!r && r.conjunto_id === data.conjunto_id) &&
+        data.finanzas.restricciones_mora.every((r: Row) => !!r && r.conjunto_id === data.conjunto_id) &&
+        data.finanzas.fondo_reserva_movimientos.every((r: Row) => !!r && r.conjunto_id === data.conjunto_id))) &&
       (manifest.version < 6 || data.finanzas.comprobante_secuencias.every((r: Row) => !!r && r.conjunto_id === data.conjunto_id)) &&
       data.finanzas.payment_proofs.every((r: Row) => !!r && data.finanzas.alicuota_obligations.some((a: Row) => !!a && a.id === r.alicuota_id));
     const expectedProperties = manifest.version < 4 ? tablasPropiedades.filter(name => name !== 'sector_sprint1') : tablasPropiedades;

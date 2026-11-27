@@ -11,7 +11,8 @@ const ordenPropiedades = [
   'persona_conjunto', 'titularidad_sprint1', 'ocupacion_sprint1', 'asignacion_anexo_sprint1',
   'vehiculo_sprint1', 'autorizacion_visita_sprint1',
 ];
-const ordenFinanzas = ['comprobante_secuencias', 'alicuota_obligations', 'payment_proofs', 'expenses'];
+const ordenFinanzas = ['rubros', 'presupuestos_anuales', 'presupuesto_lineas', 'cierres_mensuales', 'alicuota_obligations', 'payment_proofs', 'payment_allocations', 'cuotas_extraordinarias', 'ingresos', 'acuerdos_pago', 'acuerdo_cuotas', 'restricciones_mora', 'expenses', 'fondo_reserva_movimientos', 'comprobante_secuencias'];
+const ordenFinanzasSprint1 = ['alicuota_obligations', 'payment_proofs', 'expenses'];
 const ordenMantenimiento = ['amenities', 'daily_logs', 'incidents', 'incident_comments', 'reservations', 'work_orders'];
 const legacyUsuarios = ['user_roles'];
 const legacyPropiedades = ['blocks', 'housing_units', 'occupancies', 'vehicles', 'legacy_occupancies', 'legacy_vehicles'];
@@ -27,7 +28,7 @@ function validarPaquete(pkg) {
   const expectedProperties = manifest.version < 4 ? tablasPropiedades.filter(name => name !== 'sector_sprint1') : tablasPropiedades;
   if (Object.keys(data.usuarios).sort().join(',') !== [...ordenUsuarios].sort().join(',') ||
       Object.keys(data.propiedades).sort().join(',') !== [...expectedProperties].sort().join(',')) throw new Error('Faltan tablas o existen tablas desconocidas');
-  const expectedFinance = manifest.version < 6 ? ordenFinanzas.filter(name => name !== 'comprobante_secuencias') : ordenFinanzas;
+  const expectedFinance = manifest.version < 4 ? ordenFinanzasSprint1 : manifest.version < 6 ? ordenFinanzas.filter(name => name !== 'comprobante_secuencias') : ordenFinanzas;
   if (manifest.version >= 3 && (!data.finanzas || Object.keys(data.finanzas).sort().join(',') !== [...expectedFinance].sort().join(','))) throw new Error('Faltan tablas financieras o existen tablas desconocidas');
   if (manifest.version >= 5 && (!data.mantenimiento || Object.keys(data.mantenimiento).sort().join(',') !== [...ordenMantenimiento].sort().join(','))) throw new Error('Faltan tablas de mantenimiento o existen tablas desconocidas');
   if (manifest.version < 5 && data.mantenimiento !== undefined) throw new Error('Este paquete no admite tablas de mantenimiento');
@@ -40,6 +41,14 @@ function validarPaquete(pkg) {
       data.usuarios.user_conjunto_roles.some(row => row.conjunto_id !== data.conjunto_id)) throw new Error('El ámbito del conjunto no coincide');
   if (manifest.version >= 3 && (data.finanzas.alicuota_obligations.some(row => row.conjunto_id !== data.conjunto_id) ||
       data.finanzas.expenses.some(row => row.conjunto_id !== data.conjunto_id) ||
+      (manifest.version >= 4 && (data.finanzas.rubros.some(row => row.conjunto_id !== data.conjunto_id) ||
+      data.finanzas.presupuestos_anuales.some(row => row.conjunto_id !== data.conjunto_id) ||
+      data.finanzas.cierres_mensuales.some(row => row.conjunto_id !== data.conjunto_id) ||
+      data.finanzas.cuotas_extraordinarias.some(row => row.conjunto_id !== data.conjunto_id) ||
+      data.finanzas.ingresos.some(row => row.conjunto_id !== data.conjunto_id) ||
+      data.finanzas.acuerdos_pago.some(row => row.conjunto_id !== data.conjunto_id) ||
+      data.finanzas.restricciones_mora.some(row => row.conjunto_id !== data.conjunto_id) ||
+      data.finanzas.fondo_reserva_movimientos.some(row => row.conjunto_id !== data.conjunto_id))) ||
       (manifest.version >= 6 && data.finanzas.comprobante_secuencias.some(row => row.conjunto_id !== data.conjunto_id)) ||
       data.finanzas.payment_proofs.some(row => !data.finanzas.alicuota_obligations.some(a => a.id === row.alicuota_id)))) throw new Error('El ámbito financiero no coincide');
   if (manifest.version >= 5 && (['amenities','daily_logs','incidents','reservations','work_orders'].some(name => data.mantenimiento[name].some(row => row.conjunto_id !== data.conjunto_id)) ||

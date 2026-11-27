@@ -103,6 +103,12 @@ public class Sprint2FinanceController {
         return service.receivables(user(token, "ADMIN", "PRESIDENTE", "TESORERO").conjuntoId());
     }
 
+    @GetMapping("/integridad")
+    public Map<String, Boolean> dataIntegrity(@RequestHeader("Authorization") String token) {
+        user(token, "ADMIN", "PRESIDENTE", "TESORERO");
+        return Map.of("obligacionesSinIdentificar", service.hasUnidentifiedObligations());
+    }
+
     @GetMapping("/cartera/{viviendaId}/estado")
     public Map<String, Object> statement(@PathVariable UUID viviendaId, @RequestParam(required = false) String periodo, @RequestHeader("Authorization") String token) {
         return service.statement(authorization.verifyFinancialHome(token, viviendaId), viviendaId, periodo);

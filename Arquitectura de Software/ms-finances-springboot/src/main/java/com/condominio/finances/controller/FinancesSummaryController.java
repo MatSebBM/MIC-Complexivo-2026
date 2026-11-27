@@ -25,7 +25,7 @@ public class FinancesSummaryController {
 
     @GetMapping("/summary")
     public ResponseEntity<FinancialSummaryDTO> getSummary(@RequestHeader(value = "Authorization", required = false) String token) {
-        int conjuntoId = authorization.verifyActiveUser(token, "ADMIN", "PRESIDENTE", "SECRETARIO", "TESORERO").conjuntoId();
+        int conjuntoId = authorization.verifyActiveUser(token, "ADMIN", "PRESIDENTE", "TESORERO").conjuntoId();
         return ResponseEntity.ok(financesService.getFinancialSummary(conjuntoId));
     }
 }

@@ -4,6 +4,7 @@ import { apiClient } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { PresupuestoGestion } from '../components/PresupuestoGestion';
 import { InformesGestion } from '../components/InformesGestion';
+import { CarteraGestion } from '../components/CarteraGestion';
 
 interface FinancialSummary {
   totalCollected: number;
@@ -60,6 +61,8 @@ interface Expense {
   checkNumber?: string;
   paymentMethod?: string;
 }
+interface ViviendaCatastro { id: string; codigo: string; activa: boolean }
+interface RubroFinanciero { id: number; codigo: string; nombre: string; tipo: string; activo: boolean }
 
 export const FinancesView: React.FC = () => {
   const { user } = useAuth();
@@ -76,7 +79,10 @@ export const FinancesView: React.FC = () => {
   const [payments, setPayments] = useState<PaymentProof[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [budgets, setBudgets] = useState<Record<string, unknown>[]>([]);
+  const [viviendas, setViviendas] = useState<ViviendaCatastro[]>([]);
+  const [rubros, setRubros] = useState<RubroFinanciero[]>([]);
   const [periodicReport, setPeriodicReport] = useState<Record<string, number> | null>(null);
+  const [datosIncompletos, setDatosIncompletos] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -89,12 +95,13 @@ export const FinancesView: React.FC = () => {
   // Modal Nueva Alícuota
   const [createAliModalOpen, setCreateAliModalOpen] = useState(false);
   const [newAli, setNewAli] = useState({
-    unitId: 1,
-    unitCode: 'MZ1-V01',
-    residentName: 'Carlos Residente',
-    period: '2026-11',
-    dueDate: '2026-11-15',
-    baseAmount: 50.00
+    viviendaId: '',
+    unitId: 0,
+    unitCode: '',
+    residentName: '',
+    period: new Date().toISOString().slice(0, 7),
+    dueDate: '',
+    baseAmount: 0
   });
 
   // Modal Nuevo Gasto
@@ -105,7 +112,8 @@ export const FinancesView: React.FC = () => {
     amount: 100.00,
     supplier: '',
     invoiceNumber: '',
-    paymentMethod: 'TRANSFERENCIA'
+    paymentMethod: 'TRANSFERENCIA',
+    rubroId: ''
   });
 
   useEffect(() => {
@@ -118,13 +126,16 @@ export const FinancesView: React.FC = () => {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [sumRes, aliRes, payRes, expRes, budgetRes, reportRes] = await Promise.all([
+      const [sumRes, aliRes, payRes, expRes, budgetRes, reportRes, integrityRes, viviendaRes, rubroRes] = await Promise.all([
         apiClient.get('/finances/summary'),
         apiClient.get('/alicuotas'),
         apiClient.get('/payments'),
         apiClient.get('/expenses'),
         apiClient.get('/sprint2/presupuestos'),
         apiClient.get('/sprint2/reportes/periodico', { params: { desde: `${new Date().getFullYear()}-01-01`, hasta: `${new Date().getFullYear()}-12-31` } }),
+        apiClient.get<{ obligacionesSinIdentificar: boolean }>('/sprint2/integridad'),
+        apiClient.get<ViviendaCatastro[]>('/catastro/viviendas'),
+        apiClient.get<RubroFinanciero[]>('/sprint2/rubros'),
       ]);
       setSummary(sumRes.data);
       setAlicuotas(aliRes.data);
@@ -132,6 +143,9 @@ export const FinancesView: React.FC = () => {
       setExpenses(expRes.data);
       setBudgets(budgetRes.data);
       setPeriodicReport(reportRes.data);
+      setDatosIncompletos(integrityRes.data.obligacionesSinIdentificar);
+      setViviendas(viviendaRes.data.filter(v => v.activa));
+      setRubros(rubroRes.data.filter(r => r.activo && ['EGRESO', 'FONDO_RESERVA'].includes(r.tipo)));
     } catch {
       setActionError('Error al sincronizar datos financieros');
     } finally {
@@ -207,7 +221,7 @@ export const FinancesView: React.FC = () => {
     e.preventDefault();
     try {
       await apiClient.post('/expenses', {
-        ...newExpense,
+        ...newExpense, rubroId: Number(newExpense.rubroId),
         authorizedBy: user?.username || 'Administrador',
       });
       setActionSuccess('Gasto registrado exitosamente');
@@ -258,16 +272,16 @@ export const FinancesView: React.FC = () => {
             <i className="bi bi-percent"></i>
             <span>Aplicar mora configurada</span>
           </button>
-          <button
+          {user?.roles.includes('ADMIN') && <button
             onClick={() => setCreateAliModalOpen(true)}
             className="btn btn-primary btn-sm fw-medium d-flex align-items-center gap-1.5"
             type="button"
           >
             <i className="bi bi-plus-circle"></i>
             <span>Nueva Alícuota</span>
-          </button>
+          </button>}
           <button
-            onClick={() => setCreateExpenseModalOpen(true)}
+            onClick={() => { setCreateExpenseModalOpen(true); void apiClient.get<RubroFinanciero[]>('/sprint2/rubros').then(({ data }) => setRubros(data.filter(r => r.activo && ['EGRESO', 'FONDO_RESERVA'].includes(r.tipo)))).catch(() => setActionError('No se pudo cargar el catálogo de rubros.')); }}
             className="btn btn-outline-danger btn-sm fw-medium d-flex align-items-center gap-1.5"
             type="button"
           >
@@ -278,6 +292,7 @@ export const FinancesView: React.FC = () => {
       </div>
 
       {/* Alertas */}
+      {datosIncompletos && <div className="alert alert-warning" role="status">Existen obligaciones heredadas sin conjunto o vivienda verificados. Los totales pueden estar incompletos y no certifican que una vivienda esté al día.</div>}
       {actionSuccess && (
         <div className="alert alert-success alert-dismissible fade show small py-2.5 px-3 mb-3 d-flex align-items-center gap-2 border-0 shadow-xs" role="alert">
           <i className="bi bi-check-circle-fill text-success fs-5"></i>
@@ -616,6 +631,7 @@ export const FinancesView: React.FC = () => {
                   </table>
                 </div>
               </div>
+              <CarteraGestion viviendas={viviendas} />
             </div>
           )}
 
@@ -744,16 +760,13 @@ export const FinancesView: React.FC = () => {
                 </div>
                 <div className="modal-body">
                   <div className="mb-2">
-                    <label className="form-label small fw-semibold">Código de Unidad</label>
+                    <label className="form-label small fw-semibold">Vivienda del catastro</label>
                     <div className="input-group input-group-sm">
                       <span className="input-group-text"><i className="bi bi-house"></i></span>
-                      <input
-                        type="text"
-                        className="form-control"
-                        value={newAli.unitCode}
-                        onChange={(e) => setNewAli({ ...newAli, unitCode: e.target.value })}
-                        required
-                      />
+                      <select className="form-select" value={newAli.viviendaId} required onChange={(e) => {
+                        const vivienda = viviendas.find(v => v.id === e.target.value);
+                        setNewAli({ ...newAli, viviendaId: e.target.value, unitCode: vivienda?.codigo || '' });
+                      }}><option value="">Seleccione una vivienda</option>{viviendas.map(v => <option key={v.id} value={v.id}>{v.codigo}</option>)}</select>
                     </div>
                   </div>
                   <div className="mb-2">
@@ -765,7 +778,6 @@ export const FinancesView: React.FC = () => {
                         className="form-control"
                         value={newAli.residentName}
                         onChange={(e) => setNewAli({ ...newAli, residentName: e.target.value })}
-                        required
                       />
                     </div>
                   </div>
@@ -790,15 +802,6 @@ export const FinancesView: React.FC = () => {
                         required
                       />
                     </div>
-                  </div>
-                  <div className="mb-2">
-                    <label className="form-label small fw-semibold">Forma de pago</label>
-                    <select className="form-select form-select-sm" value={newExpense.paymentMethod} onChange={(e) => setNewExpense({ ...newExpense, paymentMethod: e.target.value })}>
-                      <option value="TRANSFERENCIA">Transferencia</option>
-                      <option value="DEPOSITO">Depósito</option>
-                      <option value="CHEQUE">Cheque</option>
-                      <option value="EFECTIVO">Efectivo</option>
-                    </select>
                   </div>
                   <div className="mb-2">
                     <label className="form-label small fw-semibold">Monto Base ($ USD)</label>
@@ -883,6 +886,8 @@ export const FinancesView: React.FC = () => {
                       />
                     </div>
                   </div>
+                  <label className="form-label w-100">Rubro de egreso<select required className="form-select form-select-sm" value={newExpense.rubroId} onChange={e => setNewExpense({ ...newExpense, rubroId: e.target.value })}><option value="">Seleccione un rubro activo</option>{rubros.map(r => <option key={r.id} value={r.id}>{r.codigo} · {r.nombre}</option>)}</select></label>
+                  <label className="form-label w-100">Forma de pago<select className="form-select form-select-sm" value={newExpense.paymentMethod} onChange={e => setNewExpense({ ...newExpense, paymentMethod: e.target.value })}><option value="TRANSFERENCIA">Transferencia</option><option value="DEPOSITO">Depósito</option><option value="CHEQUE">Cheque</option><option value="EFECTIVO">Efectivo</option></select></label>
                   <div className="row g-2 mb-2">
                     <div className="col-6">
                       <label className="form-label small fw-semibold">Proveedor</label>

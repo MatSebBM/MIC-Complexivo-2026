@@ -286,8 +286,12 @@ public class Sprint2FinanceService {
     }
 
     private void requireVerifiedLegacyObligations() {
-        Boolean exists = jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM alicuota_obligations WHERE conjunto_id IS NULL OR vivienda_id IS NULL)", Boolean.class);
-        if (Boolean.TRUE.equals(exists)) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Existen obligaciones heredadas sin vivienda o conjunto verificados");
+        if (hasUnidentifiedObligations()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Existen obligaciones heredadas sin vivienda o conjunto verificados");
+    }
+
+    @Transactional(readOnly = true)
+    public boolean hasUnidentifiedObligations() {
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM alicuota_obligations WHERE conjunto_id IS NULL OR vivienda_id IS NULL)", Boolean.class));
     }
 
     public Map<String, Object> createRestriction(int conjunto, Map<String, Object> body) {

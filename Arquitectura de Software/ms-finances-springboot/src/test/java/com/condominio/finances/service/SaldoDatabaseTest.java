@@ -45,6 +45,8 @@ class SaldoDatabaseTest {
         UUID vivienda = UUID.randomUUID();
         when(authorization.verify(anyString(), eq(vivienda))).thenReturn(7);
         when(authorization.verifyActiveAdmin(anyString())).thenReturn(7);
+        when(authorization.verifyActiveUser(anyString(), any(String[].class)))
+                .thenReturn(new ConjuntoAuthorization.ActiveUser(7, java.util.Set.of("ADMIN"), "admin"));
         when(maintenance.export(anyString(), eq(7))).thenReturn(new ObjectMapper().readTree("{\"amenities\":[],\"daily_logs\":[],\"incidents\":[],\"incident_comments\":[],\"reservations\":[],\"work_orders\":[]}"));
         AlicuotaObligation obligation = new AlicuotaObligation(1L, "CASA-1", null, null, "2026-01", "ORDINARIA",
                 LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 10), new BigDecimal("100.00"));

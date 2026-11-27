@@ -202,7 +202,7 @@ export const MainLayout: React.FC = () => {
         {/* Vista del Módulo */}
         <main className="p-2 flex-grow-1">
           <div className="container-fluid p-0">
-            <Outlet />
+            <Outlet key={user?.activeConjunto?.id ?? 'sin-conjunto'} />
           </div>
         </main>
       </div>

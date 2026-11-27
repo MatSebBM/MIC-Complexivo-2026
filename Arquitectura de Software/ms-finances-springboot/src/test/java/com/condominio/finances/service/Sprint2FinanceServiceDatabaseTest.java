@@ -30,6 +30,18 @@ class Sprint2FinanceServiceDatabaseTest {
     @MockBean MaintenanceBackupClient maintenance;
 
     @Test
+    void obligacionesSinIdentificarImpidenDeclararSaldoCero() {
+        jdbc.update("""
+            INSERT INTO alicuota_obligations(unit_id,unit_code,period,type,issue_date,due_date,base_amount,late_fee,total_amount,status,created_at)
+            VALUES (0,'LEGADO-PRUEBA','2026-01','ORDINARIA',CURRENT_DATE,CURRENT_DATE,10,0,10,'PENDIENTE',CURRENT_TIMESTAMP)
+            """);
+        assertTrue(sprint2.hasUnidentifiedObligations());
+        var error = assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> sprint2.statement(904, UUID.randomUUID(), null));
+        assertEquals(503, error.getStatusCode().value());
+        assertEquals(503, assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> sprint2.goodStanding(904, UUID.randomUUID())).getStatusCode().value());
+    }
+
+    @Test
     void generaExpensaConLaAlicuotaDeCatastro() {
         UUID vivienda = UUID.randomUUID();
         Map<String, Object> home = new LinkedHashMap<>();

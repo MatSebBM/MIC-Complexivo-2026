@@ -13,6 +13,7 @@ import { BackupsView } from './views/BackupsView';
 import { PropertyExtrasView } from './views/PropertyExtrasView';
 import { FinancesView } from './views/FinancesView';
 import { moduleAccess } from './config/moduleAccess';
+import { ConjuntoDashboardView } from './views/ConjuntoDashboardView';
 
 // Redirección inteligente al iniciar sesión según el rol activo del usuario
 const RoleBasedRedirect: React.FC = () => {
@@ -44,6 +45,10 @@ export function App() {
           <Route element={<ProtectedRoute />}>
             <Route element={<MainLayout />}>
               <Route path="/" element={<RoleBasedRedirect />} />
+
+              <Route element={<ProtectedRoute allowedRoles={moduleAccess.dashboard.roles} />}>
+                <Route path="/dashboard" element={<ConjuntoDashboardView />} />
+              </Route>
 
               <Route element={<ProtectedRoute allowedRoles={moduleAccess.configuracion.roles} />}>
                 <Route path="/configuracion" element={<ConfiguracionView />} />

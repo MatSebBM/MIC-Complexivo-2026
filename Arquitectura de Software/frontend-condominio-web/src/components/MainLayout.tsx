@@ -19,6 +19,7 @@ export const MainLayout: React.FC = () => {
   const [switchingConjunto, setSwitchingConjunto] = useState(false);
 
   const allNavItems: NavItem[] = [
+    { to: '/dashboard', label: 'Mapa del conjunto', icon: 'bi-map', allowedRoles: moduleAccess.dashboard.roles, category: 'ADMINISTRACIÓN' },
     { to: '/configuracion', label: 'Configuración', icon: 'bi-gear', allowedRoles: moduleAccess.configuracion.roles, category: 'ADMINISTRACIÓN' },
     {
       to: '/units',

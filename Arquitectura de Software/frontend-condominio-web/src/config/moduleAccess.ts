@@ -3,6 +3,7 @@ import type { RoleType } from '../types/auth';
 const roles = (...items: RoleType[]): RoleType[] => items;
 
 export const moduleAccess = {
+  dashboard: { roles: roles('ADMIN', 'PRESIDENTE', 'SECRETARIO', 'TESORERO', 'RESIDENTE', 'CLIENTE') },
   configuracion: {
     roles: roles('ADMIN', 'PRESIDENTE', 'SECRETARIO', 'TESORERO'),
     tabs: {

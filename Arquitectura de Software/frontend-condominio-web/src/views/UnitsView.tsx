@@ -40,6 +40,7 @@ export function UnitsView() {
   const [error, setError] = useState('');
   const [mensaje, setMensaje] = useState('');
   const [busqueda, setBusqueda] = useState('');
+  const [mapaSeleccion, setMapaSeleccion] = useState<string | null>(null);
 
   const cargar = useCallback(async () => {
     setLoading(true); setError(''); setHistorial(null); setSeleccion('');
@@ -128,6 +129,16 @@ export function UnitsView() {
   return <div className="container-fluid p-0">
     <h1 className="h3">Viviendas y copropietarios</h1>
     <p className="text-secondary">Conjunto: {user?.activeConjunto?.nombre}. Alícuotas registradas: {total.toFixed(4)} %.</p>
+    <section className="card mb-4" aria-label="Mapa esquemático del conjunto"><div className="card-body">
+      <h2 className="h5">Mapa del conjunto</h2><p className="text-secondary small">Vista esquemática por sector; seleccione una vivienda para consultar sus datos. La posición no representa un plano geográfico.</p>
+      {loading ? <p>Cargando mapa…</p> : !viviendas.length ? <p>No hay viviendas registradas para mostrar.</p> : <div className="row g-3">
+        <div className="col-lg-8"><div className="d-flex flex-wrap gap-3">{[...sectores, ...(viviendas.some(v => !v.sector_id) ? [{id:'sin-sector', nombre:'Sin sector asignado', codigo:'', tipo:'MANZANA' as const, padre_id:null}] : [])].map(s => {
+          const unidades = viviendas.filter(v => (v.sector_id || 'sin-sector') === s.id);
+          if (!unidades.length) return null;
+          return <section key={s.id} className="border rounded-4 p-3 bg-light flex-grow-1" style={{minWidth:220}}><h3 className="h6">{s.tipo === 'BLOQUE' ? '🏢' : '🏘️'} {s.nombre}</h3><div className="d-flex flex-wrap gap-2">{unidades.map(v => <button key={v.id} type="button" className={`btn btn-sm ${mapaSeleccion === v.id ? 'btn-primary' : 'btn-outline-primary'}`} onClick={() => setMapaSeleccion(v.id)} aria-pressed={mapaSeleccion === v.id}>{v.tipo === 'CASA' ? '⌂' : '▦'} {v.codigo}</button>)}</div></section>;
+        })}</div></div><div className="col-lg-4">{(() => { const v = viviendas.find(item => item.id === mapaSeleccion); return v ? <div className="border rounded-4 p-3"><h3 className="h5">{v.tipo === 'CASA' ? 'Casa' : 'Departamento'} {v.codigo}</h3><p className="mb-1">Sector: {nombreSector(v.sector_id)}</p><p className="mb-1">Ubicación: {v.ubicacion}</p><p className="mb-1">Área: {v.area_m2} m²</p><p className="mb-1">Alícuota: {v.alicuota_pct} %</p><p className="mb-0">Estado: {v.activa ? 'Activa' : 'Inactiva'}</p></div> : <p className="text-secondary">Seleccione una vivienda para ver su información.</p>; })()}</div>
+      </div>}
+    </div></section>
     {error && <div className="alert alert-danger" role="alert">{error}</div>}
     {mensaje && <div className="alert alert-success" role="status">{mensaje}</div>}
     {loading ? <p>Cargando…</p> : <>

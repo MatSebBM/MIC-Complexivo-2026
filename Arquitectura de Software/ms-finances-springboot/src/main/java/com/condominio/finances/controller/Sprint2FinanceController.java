@@ -165,6 +165,11 @@ public class Sprint2FinanceController {
         return ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=informe-rubros.csv").contentType(MediaType.parseMediaType("text/csv")).body(csv.toString());
     }
 
+    @GetMapping("/reportes/rubros/resumen")
+    public List<Map<String, Object>> rubroSummary(@RequestParam String desde, @RequestParam String hasta, @RequestHeader("Authorization") String token) {
+        return service.byRubro(user(token, "ADMIN", "PRESIDENTE", "TESORERO").conjuntoId(), LocalDate.parse(desde), LocalDate.parse(hasta));
+    }
+
     @GetMapping("/reportes/presupuesto")
     public List<Map<String, Object>> budgetReport(@RequestParam int anio, @RequestHeader("Authorization") String token) {
         return service.budgetVsExecuted(user(token, "ADMIN", "PRESIDENTE", "TESORERO").conjuntoId(), anio);
@@ -198,6 +203,6 @@ public class Sprint2FinanceController {
     private String csv(Object value) {
         if (value == null) return "";
         String text = value.toString().replace("\"", "\"\"");
-        return text.contains(",") ? "\"" + text + "\"" : text;
+        return text.contains(",") || text.contains("\"") || text.contains("\n") || text.contains("\r") ? "\"" + text + "\"" : text;
     }
 }

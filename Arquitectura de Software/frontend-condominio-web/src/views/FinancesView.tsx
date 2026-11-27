@@ -673,14 +673,14 @@ export const FinancesView: React.FC = () => {
               <div className="card-header bg-white py-3"><h6 className="mb-0 fw-bold">Presupuesto anual y catálogo de rubros</h6></div>
               <div className="card-body">
                 {budgets.length === 0 ? <p className="text-secondary small mb-0">No hay un presupuesto vigente registrado.</p> : budgets.map((budget) => <div className="border rounded p-3 mb-2" key={String(budget.id)}><div className="fw-semibold">Año {String(budget.anio)} · ${Number(budget.monto_aprobado || 0).toFixed(2)}</div><small className="text-secondary">Acta: {String(budget.acta_aprobacion || '—')}</small></div>)}
-                <PresupuestoGestion />
+                <PresupuestoGestion key={user?.activeConjunto?.id} />
               </div>
             </div>
           )}
           {activeTab === 'reports' && (
             <div className="card shadow-xs border-0 rounded-3">
               <div className="card-header bg-white py-3"><h6 className="mb-0 fw-bold">Informe económico del año en curso</h6></div>
-              <div className="card-body">{periodicReport ? <div className="row g-3 small"><div className="col-md-3"><span className="text-secondary d-block">Ingresos</span><strong>${Number(periodicReport.ingresos).toFixed(2)}</strong></div><div className="col-md-3"><span className="text-secondary d-block">Pagos de expensas</span><strong>${Number(periodicReport.pagosExpensas).toFixed(2)}</strong></div><div className="col-md-3"><span className="text-secondary d-block">Egresos aprobados</span><strong className="text-danger">${Number(periodicReport.egresosAprobados).toFixed(2)}</strong></div><div className="col-md-3"><span className="text-secondary d-block">Cartera</span><strong className="text-warning">${Number(periodicReport.cartera).toFixed(2)}</strong></div></div> : <p className="text-secondary">Resumen no disponible.</p>}<InformesGestion /></div>
+              <div className="card-body">{periodicReport ? <div className="row g-3 small"><div className="col-md-3"><span className="text-secondary d-block">Ingresos</span><strong>${Number(periodicReport.ingresos).toFixed(2)}</strong></div><div className="col-md-3"><span className="text-secondary d-block">Pagos de expensas</span><strong>${Number(periodicReport.pagosExpensas).toFixed(2)}</strong></div><div className="col-md-3"><span className="text-secondary d-block">Egresos aprobados</span><strong className="text-danger">${Number(periodicReport.egresosAprobados).toFixed(2)}</strong></div><div className="col-md-3"><span className="text-secondary d-block">Cartera</span><strong className="text-warning">${Number(periodicReport.cartera).toFixed(2)}</strong></div></div> : <p className="text-secondary">Resumen no disponible.</p>}<InformesGestion key={user?.activeConjunto?.id} /></div>
             </div>
           )}
         </>

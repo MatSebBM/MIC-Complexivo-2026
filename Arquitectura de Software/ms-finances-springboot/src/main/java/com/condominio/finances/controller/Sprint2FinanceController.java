@@ -177,6 +177,11 @@ public class Sprint2FinanceController {
         return service.createAgreement(actor.conjuntoId(), body, actor.username());
     }
 
+    @GetMapping("/cartera/{viviendaId}/acuerdos")
+    public List<Map<String, Object>> agreements(@PathVariable UUID viviendaId, @RequestHeader("Authorization") String token) {
+        return service.agreements(authorization.verifyFinancialHome(token, viviendaId), viviendaId);
+    }
+
     @PostMapping("/ingresos")
     public Map<String, Object> income(@RequestBody Map<String, Object> body, @RequestHeader("Authorization") String token) {
         var actor = user(token, "ADMIN", "PRESIDENTE", "TESORERO");

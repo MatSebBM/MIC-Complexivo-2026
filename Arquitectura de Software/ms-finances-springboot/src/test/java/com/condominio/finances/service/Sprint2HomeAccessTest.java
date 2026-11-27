@@ -65,6 +65,7 @@ class Sprint2HomeAccessTest {
         var body = Map.<String, Object>of("viviendaId", vivienda.toString());
         assertEquals(404, assertThrows(ResponseStatusException.class, () -> controller.restriction(body, "Bearer test")).getStatusCode().value());
         assertEquals(404, assertThrows(ResponseStatusException.class, () -> controller.agreement(body, "Bearer test")).getStatusCode().value());
+        assertEquals(404, assertThrows(ResponseStatusException.class, () -> controller.agreements(vivienda, "Bearer test")).getStatusCode().value());
         verifyNoInteractions(service);
     }
 }

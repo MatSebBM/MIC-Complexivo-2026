@@ -4,7 +4,7 @@ Rama: `feat/sprint-2` · historias HU-03, HU-04, HU-05 y HU-06 · RF-17 a RF-46.
 
 **Estado de revisión:** esta matriz identifica código y pruebas, pero no acredita por sí sola la aceptación completa. En particular, muchos endpoints aún no tienen recorrido completo en la interfaz, y deben verificarse los criterios de las historias, los permisos y la ejecución con datos reales antes de cerrar el sprint. Las referencias a `mvn test` no sustituyen pruebas individuales para cada requisito.
 
-Brechas confirmadas al contrastar las historias: RF-21 aún requiere verificar todos los cambios que afectan a períodos cerrados; RF-22 y RF-39 requieren aceptación en navegador y conciliación de los registros históricos que no permiten certificar el saldo; RF-28 rechaza un pago superior a las obligaciones ya generadas, por lo que aún no cubre meses futuros; RF-31 y RF-32 no integran restricciones con reservas/votaciones ni restauran restricciones por incumplimiento; RF-32 aún requiere seguimiento de las cuotas y pantalla. RF-40 tiene filtros y reimpresión en pantalla, pendientes de validar con un egreso real. Estas brechas permanecen abiertas aunque la tabla siguiente identifique endpoints o tablas relacionadas.
+Brechas confirmadas al contrastar las historias: RF-21 aún requiere verificar todos los cambios que afectan a períodos cerrados; RF-22 y RF-39 requieren aceptación en navegador y conciliación de los registros históricos que no permiten certificar el saldo; RF-28 rechaza un pago superior a las obligaciones ya generadas, por lo que aún no cubre meses futuros; RF-31 aún no integra restricciones con reservas/votaciones; RF-32 necesita aceptación integral y verificación de la asignación automática de pagos. RF-40 tiene filtros y reimpresión en pantalla, pendientes de validar con un egreso real. Estas brechas permanecen abiertas aunque la tabla siguiente identifique endpoints o tablas relacionadas.
 
 Los informes por rubro y diario incluyen ahora pagos de expensas aprobados y no anulados; el presupuesto contra ejecutado incluye variación porcentual. `Sprint2FinanceServiceDatabaseTest` comprueba estos valores contra PostgreSQL aislado.
 RF-43 tiene vista y descarga CSV basadas en la misma consulta; `Sprint2ReportsControllerTest` comprueba la correspondencia de datos. Aún falta un recorrido de aceptación en navegador.
@@ -31,7 +31,7 @@ La migración `ms-finances-springboot/migrations/005_sprint2_finanzas.sql` es in
 | RF-29 | Estado de cuenta con generado, pagado y saldo por vivienda/período | `GET /cartera/{viviendaId}/estado` |
 | RF-30 | Cartera agrupada por vivienda con saldo y días de mora | `GET /cartera` |
 | RF-31 | Restricciones parametrizadas por vivienda y tipo | `POST /cartera/restricciones`, `restricciones_mora` |
-| RF-32 | Acuerdo con cronograma validado y vínculo a restricciones levantadas; falta seguimiento de pagos, reactivación por incumplimiento y pantalla | `POST /cartera/acuerdos`, migración 007 y `Sprint2FinanceServiceDatabaseTest` |
+| RF-32 | Acuerdo con cronograma, pantalla y conciliación periódica; resta verificar recorridos y reglas de asignación de pagos | `POST/GET /cartera/.../acuerdos`, `AgreementScheduleTest`, `Sprint2FinanceServiceDatabaseTest`, migración 007 |
 | RF-33 | Certificado habilitado únicamente con saldo cero y sin restricciones | `GET /cartera/{viviendaId}/certificado` |
 | RF-34 | Anulación de comprobante/ingreso con motivo y responsable; no se elimina historial | `POST /pagos/{id}/anular`, `POST /ingresos/{id}/anular` |
 | RF-35 | Historial conserva recibos anulados identificados | `GET /cartera/{viviendaId}/historial` |
@@ -49,6 +49,7 @@ La migración `ms-finances-springboot/migrations/005_sprint2_finanzas.sql` es in
 
 ## Reglas y decisiones
 
+- Los acuerdos consideran abonos aprobados de la vivienda con fecha de pago y validación posteriores a la firma y anteriores al siguiente acuerdo. Las cuotas se concilian por importe acumulado y fecha de vencimiento; un proceso periódico revisa los acuerdos vigentes. Esta asignación automática aún requiere aceptación del equipo y no sustituye el control de reservas ni votaciones.
 - La mora `INTERES` aplica interés simple anual prorrateado por días vencidos sobre el saldo pendiente, con divisor 365 y tasa configurada para el conjunto.
 - El documento de Alison menciona 30% para Los Pinos y una pantalla antigua del sprint 1 mencionaba 20%. La implementación no fija ninguno de los dos valores: usa el parámetro vigente de cada conjunto y la pantalla ahora lo presenta como “mora configurada”.
 - `valorBase` de generación se recibe explícitamente porque el SRS exige el cálculo por alícuota, pero el modelo de configuración existente no tenía un importe monetario base. La alícuota se aplica como `valorBase × porcentaje / 100`.

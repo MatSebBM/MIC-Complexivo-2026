@@ -32,6 +32,46 @@ class Sprint2FinanceServiceDatabaseTest {
     @MockBean MaintenanceBackupClient maintenance;
 
     @Test
+    void cuotaVencidaReactivaRestriccionSinAlterarOtroConjunto() {
+        int conjunto = 931;
+        UUID vivienda = UUID.randomUUID();
+        long agreement = jdbc.queryForObject("INSERT INTO acuerdos_pago(conjunto_id,vivienda_id,firmado_por,firmado_at) VALUES (?,?, 'admin', CURRENT_TIMESTAMP - INTERVAL '60 days') RETURNING id", Long.class, conjunto, vivienda);
+        jdbc.update("INSERT INTO acuerdo_cuotas(acuerdo_id,monto,fecha_limite) VALUES (?,100,CURRENT_DATE - 10)", agreement);
+        jdbc.update("INSERT INTO restricciones_mora(conjunto_id,vivienda_id,tipo,motivo,activa,acuerdo_id) VALUES (?,?,'SERVICIOS','Mora',false,?)", conjunto, vivienda, agreement);
+        jdbc.update("INSERT INTO restricciones_mora(conjunto_id,vivienda_id,tipo,motivo,activa) VALUES (932,?,'SERVICIOS','Otro',false)", vivienda);
+        sprint2.reconcileAgreements(conjunto, LocalDate.now());
+        assertEquals("INCUMPLIDO", jdbc.queryForObject("SELECT estado FROM acuerdos_pago WHERE id=?", String.class, agreement));
+        assertEquals("VENCIDA", jdbc.queryForObject("SELECT estado FROM acuerdo_cuotas WHERE acuerdo_id=?", String.class, agreement));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM restricciones_mora WHERE conjunto_id=? AND vivienda_id=? AND activa", Integer.class, conjunto, vivienda));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM restricciones_mora WHERE conjunto_id=932 AND activa", Integer.class));
+    }
+
+    @Test
+    void anularAbonoReabreAcuerdoCumplidoAntesDelVencimiento() {
+        int conjunto = 933;
+        UUID vivienda = UUID.randomUUID();
+        long agreement = jdbc.queryForObject("INSERT INTO acuerdos_pago(conjunto_id,vivienda_id,firmado_por,firmado_at) VALUES (?,?, 'admin', CURRENT_TIMESTAMP - INTERVAL '5 days') RETURNING id", Long.class, conjunto, vivienda);
+        jdbc.update("INSERT INTO acuerdo_cuotas(acuerdo_id,monto,fecha_limite) VALUES (?,100,CURRENT_DATE + 10)", agreement);
+        long obligation = jdbc.queryForObject("INSERT INTO alicuota_obligations(unit_id,unit_code,period,type,issue_date,due_date,base_amount,late_fee,total_amount,status,created_at,conjunto_id,vivienda_id) VALUES (0,'CASA-933','2026-11','ORDINARIA',CURRENT_DATE,CURRENT_DATE,100,0,100,'PAGADO',CURRENT_TIMESTAMP,?,?) RETURNING id", Long.class, conjunto, vivienda);
+        long payment = jdbc.queryForObject("INSERT INTO payment_proofs(alicuota_id,amount,bank_name,created_at,payment_date,reference_number,status,reviewed_at) VALUES (?,100,'Banco',CURRENT_TIMESTAMP,CURRENT_DATE,'ACUERDO-933','APROBADO',CURRENT_TIMESTAMP) RETURNING id", Long.class, obligation);
+        sprint2.reconcileAgreements(conjunto, LocalDate.now());
+        assertEquals("CUMPLIDO", jdbc.queryForObject("SELECT estado FROM acuerdos_pago WHERE id=?", String.class, agreement));
+        sprint2.voidPayment(conjunto, payment, "Corrección", "admin");
+        assertEquals("VIGENTE", jdbc.queryForObject("SELECT estado FROM acuerdos_pago WHERE id=?", String.class, agreement));
+        assertEquals("PENDIENTE", jdbc.queryForObject("SELECT estado FROM acuerdo_cuotas WHERE acuerdo_id=?", String.class, agreement));
+    }
+
+    @Test
+    void noAnulaPagoDeAcuerdoCumplidoCuandoHayUnoPosterior() {
+        int conjunto = 934; UUID vivienda = UUID.randomUUID();
+        jdbc.update("INSERT INTO acuerdos_pago(conjunto_id,vivienda_id,firmado_por,firmado_at,estado) VALUES (?,?,'admin',CURRENT_TIMESTAMP - INTERVAL '10 days','CUMPLIDO'),(?,?,'admin',CURRENT_TIMESTAMP - INTERVAL '1 day','VIGENTE')", conjunto, vivienda, conjunto, vivienda);
+        long obligation = jdbc.queryForObject("INSERT INTO alicuota_obligations(unit_id,unit_code,period,type,issue_date,due_date,base_amount,late_fee,total_amount,status,created_at,conjunto_id,vivienda_id) VALUES (0,'CASA-934','2026-11','ORDINARIA',CURRENT_DATE,CURRENT_DATE,100,0,100,'PAGADO',CURRENT_TIMESTAMP,?,?) RETURNING id", Long.class, conjunto, vivienda);
+        long payment = jdbc.queryForObject("INSERT INTO payment_proofs(alicuota_id,amount,bank_name,created_at,payment_date,reference_number,status,reviewed_at) VALUES (?,100,'Banco',CURRENT_TIMESTAMP,CURRENT_DATE - 5,'ACUERDO-934','APROBADO',CURRENT_TIMESTAMP - INTERVAL '5 days') RETURNING id", Long.class, obligation);
+        assertEquals(409, assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> sprint2.voidPayment(conjunto, payment, "Corrección", "admin")).getStatusCode().value());
+        assertFalse(jdbc.queryForObject("SELECT anulada FROM payment_proofs WHERE id=?", Boolean.class, payment));
+    }
+
+    @Test
     void acuerdoRegistraCuotasYLigaRestriccionesSinAfectarOtrosConjuntos() {
         int conjunto = 929;
         UUID vivienda = UUID.randomUUID();

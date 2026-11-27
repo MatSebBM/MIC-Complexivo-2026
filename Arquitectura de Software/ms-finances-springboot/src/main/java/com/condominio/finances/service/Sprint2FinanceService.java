@@ -268,6 +268,15 @@ public class Sprint2FinanceService {
         List<Date> paymentDates = jdbc.queryForList("SELECT p.payment_date FROM payment_proofs p JOIN alicuota_obligations a ON a.id=p.alicuota_id WHERE p.id=? AND a.conjunto_id=? AND NOT p.anulada", Date.class, id, conjunto);
         if (paymentDates.isEmpty()) throw notFound("Comprobante no encontrado o ya anulado");
         FinancialPeriodGuard.requireOpen(jdbc, conjunto, paymentDates.get(0).toLocalDate());
+        Boolean superseded = jdbc.queryForObject("""
+            SELECT EXISTS(SELECT 1 FROM payment_proofs p JOIN alicuota_obligations h ON h.id=p.alicuota_id
+              JOIN acuerdos_pago a ON a.conjunto_id=h.conjunto_id AND a.vivienda_id=h.vivienda_id AND a.estado='CUMPLIDO'
+                AND p.reviewed_at>=a.firmado_at AND p.payment_date>=a.firmado_at::date
+              WHERE p.id=? AND h.conjunto_id=? AND EXISTS(SELECT 1 FROM acuerdos_pago n
+                WHERE n.conjunto_id=a.conjunto_id AND n.vivienda_id=a.vivienda_id AND n.firmado_at>a.firmado_at
+                  AND n.firmado_at>p.reviewed_at))
+            """, Boolean.class, id, conjunto);
+        if (Boolean.TRUE.equals(superseded)) throw conflict("El pago pertenece a un acuerdo anterior con un acuerdo posterior; requiere revisión", null);
         List<Long> obligationIds = jdbc.queryForList("""
             SELECT a.id FROM alicuota_obligations a JOIN payment_proofs p ON p.alicuota_id=a.id
             WHERE p.id=? AND a.conjunto_id=? AND NOT p.anulada FOR UPDATE OF p
@@ -288,6 +297,7 @@ public class Sprint2FinanceService {
               updated_at=CURRENT_TIMESTAMP
             WHERE a.id=? AND a.conjunto_id=?
             """, obligationId, conjunto);
+        reconcileAgreements(conjunto, LocalDate.now());
         return one("""
             SELECT p.*, a.conjunto_id, a.vivienda_id, a.period FROM payment_proofs p JOIN alicuota_obligations a ON a.id=p.alicuota_id
             WHERE p.id=? AND a.conjunto_id=?
@@ -334,9 +344,9 @@ public class Sprint2FinanceService {
         return result("saldoConocido", known, "saldoCompleto", !hasUnidentifiedObligations());
     }
 
-    @Transactional(readOnly = true)
     public Map<String, Object> goodStanding(int conjunto, UUID vivienda) {
         requireVerifiedLegacyObligations();
+        reconcileAgreements(conjunto, LocalDate.now());
         BigDecimal balance = jdbc.queryForObject("""
             SELECT COALESCE(SUM(a.total_amount-COALESCE((SELECT SUM(p.amount) FROM payment_proofs p WHERE p.alicuota_id=a.id AND p.status='APROBADO' AND NOT p.anulada),0)),0)
             FROM alicuota_obligations a WHERE a.conjunto_id=? AND a.vivienda_id=?
@@ -383,6 +393,50 @@ public class Sprint2FinanceService {
         Map<String, Object> agreement = one("SELECT * FROM acuerdos_pago WHERE id=? AND conjunto_id=?", id, conjunto);
         agreement.put("cuotas", jdbc.queryForList("SELECT id,monto,fecha_limite,estado FROM acuerdo_cuotas WHERE acuerdo_id=? ORDER BY fecha_limite,id", id));
         return agreement;
+    }
+
+    public void reconcileAgreements(int conjunto, LocalDate today) {
+        FinancialPeriodGuard.lock(jdbc, conjunto);
+        List<Map<String, Object>> agreements = jdbc.queryForList("SELECT id,vivienda_id,firmado_at FROM acuerdos_pago WHERE conjunto_id=? AND estado IN ('VIGENTE','CUMPLIDO') FOR UPDATE", conjunto);
+        for (Map<String, Object> agreement : agreements) {
+            long id = ((Number) agreement.get("id")).longValue();
+            UUID vivienda = (UUID) agreement.get("vivienda_id");
+            LocalDateTime signed = ((java.sql.Timestamp) agreement.get("firmado_at")).toLocalDateTime();
+            var installments = jdbc.query("SELECT id,fecha_limite,monto FROM acuerdo_cuotas WHERE acuerdo_id=? ORDER BY fecha_limite,id",
+                    (rs, n) -> new AgreementSchedule.Installment(rs.getLong(1), rs.getDate(2).toLocalDate(), rs.getBigDecimal(3)), id);
+            if (installments.isEmpty()) continue; // Acuerdos heredados requieren revisión manual.
+            var payments = jdbc.query("""
+                SELECT p.payment_date,p.amount FROM payment_proofs p JOIN alicuota_obligations a ON a.id=p.alicuota_id
+                WHERE a.conjunto_id=? AND a.vivienda_id=? AND p.status='APROBADO' AND NOT p.anulada
+                  AND p.reviewed_at>=? AND p.payment_date>=? AND p.payment_date<=?
+                  AND p.reviewed_at < COALESCE((SELECT MIN(next.firmado_at) FROM acuerdos_pago next
+                    WHERE next.conjunto_id=a.conjunto_id AND next.vivienda_id=a.vivienda_id AND next.firmado_at>?), 'infinity'::timestamp)
+                ORDER BY p.payment_date,p.id
+                """, (rs, n) -> new AgreementSchedule.Payment(rs.getDate(1).toLocalDate(), rs.getBigDecimal(2)),
+                    conjunto, vivienda, java.sql.Timestamp.valueOf(signed), Date.valueOf(signed.toLocalDate()), Date.valueOf(today), java.sql.Timestamp.valueOf(signed));
+            var evaluation = AgreementSchedule.evaluate(installments, payments, today);
+            for (var cuota : evaluation) jdbc.update("UPDATE acuerdo_cuotas SET estado=? WHERE id=? AND acuerdo_id=?", cuota.status(), cuota.id(), id);
+            if (evaluation.stream().anyMatch(c -> "VENCIDA".equals(c.status()))) {
+                jdbc.update("UPDATE acuerdos_pago SET estado='INCUMPLIDO' WHERE id=? AND conjunto_id=?", id, conjunto);
+                jdbc.update("""
+                    INSERT INTO restricciones_mora(conjunto_id,vivienda_id,tipo,motivo,acuerdo_id)
+                    SELECT conjunto_id,vivienda_id,tipo,'Incumplimiento del acuerdo de pago',acuerdo_id
+                    FROM restricciones_mora WHERE acuerdo_id=? AND conjunto_id=? AND NOT activa
+                    ON CONFLICT (conjunto_id,vivienda_id,tipo) WHERE activa DO NOTHING
+                    """, id, conjunto);
+            } else if (evaluation.stream().allMatch(c -> "PAGADA".equals(c.status()))) {
+                jdbc.update("UPDATE acuerdos_pago SET estado='CUMPLIDO' WHERE id=? AND conjunto_id=?", id, conjunto);
+            } else {
+                jdbc.update("UPDATE acuerdos_pago SET estado='VIGENTE' WHERE id=? AND conjunto_id=?", id, conjunto);
+            }
+        }
+    }
+
+    public List<Map<String, Object>> agreements(int conjunto, UUID vivienda) {
+        reconcileAgreements(conjunto, LocalDate.now());
+        var agreements = jdbc.queryForList("SELECT id,vivienda_id,firmado_por,firmado_at,estado,observacion FROM acuerdos_pago WHERE conjunto_id=? AND vivienda_id=? ORDER BY firmado_at DESC,id DESC", conjunto, vivienda);
+        for (var agreement : agreements) agreement.put("cuotas", jdbc.queryForList("SELECT id,monto,fecha_limite,estado FROM acuerdo_cuotas WHERE acuerdo_id=? ORDER BY fecha_limite,id", agreement.get("id")));
+        return agreements;
     }
 
     private void requireVerifiedLegacyObligations() {

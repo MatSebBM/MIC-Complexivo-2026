@@ -210,6 +210,22 @@ export const FinancesView: React.FC = () => {
     }
   };
 
+  const handleApproveExpense = async (expenseId: number) => {
+    try {
+      await apiClient.post(`/expenses/${expenseId}/approve`, { comment: 'Aprobación registrada desde el módulo financiero' });
+      setActionSuccess('Egreso aprobado; todavía requiere las firmas conjuntas configuradas.');
+      fetchData();
+    } catch { setActionError('El egreso requiere el cargo autorizado por la configuración.'); }
+  };
+
+  const handleSignExpense = async (expenseId: number) => {
+    try {
+      await apiClient.post(`/expenses/${expenseId}/sign`, { signer: user?.username || 'Usuario autorizado' });
+      setActionSuccess('Firma registrada en el egreso.');
+      fetchData();
+    } catch { setActionError('No se pudo registrar la firma del egreso.'); }
+  };
+
   return (
     <div className="container-fluid p-0">
       {/* Encabezado con Iconos de Bootstrap */}
@@ -606,6 +622,7 @@ export const FinancesView: React.FC = () => {
                         <th>N° Factura / Egreso</th>
                         <th>Monto</th>
                         <th>Estado / Firmas</th>
+                        <th>Acciones</th>
                       </tr>
                     </thead>
                     <tbody className="small">
@@ -622,6 +639,9 @@ export const FinancesView: React.FC = () => {
                           <td><code>{e.invoiceNumber || 'S/N'}</code><br /><small>{e.expenseNumber || 'sin número'}</small></td>
                           <td className="fw-bold text-danger">-${e.amount.toFixed(2)}</td>
                           <td className="text-secondary"><span className={`badge ${e.approvalStatus === 'APROBADO' ? 'bg-success' : 'bg-warning text-dark'}`}>{e.approvalStatus}</span><br /><small>{e.requiredApprovalRole || 'Pendiente de cargo'}</small></td>
+                          <td className="text-nowrap">
+                            {e.approvalStatus === 'PENDIENTE' && <><button type="button" className="btn btn-sm btn-outline-primary me-1" onClick={() => handleApproveExpense(e.id)}>Aprobar</button><button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => handleSignExpense(e.id)}>Firmar</button></>}
+                          </td>
                         </tr>
                       ))}
                     </tbody>

@@ -12,6 +12,7 @@ const ordenPropiedades = [
   'vehiculo_sprint1', 'autorizacion_visita_sprint1',
 ];
 const ordenFinanzas = ['alicuota_obligations', 'payment_proofs', 'expenses'];
+const ordenMantenimiento = ['amenities', 'daily_logs', 'incidents', 'incident_comments', 'reservations', 'work_orders'];
 const legacyUsuarios = ['user_roles'];
 const legacyPropiedades = ['blocks', 'housing_units', 'occupancies', 'vehicles', 'legacy_occupancies', 'legacy_vehicles'];
 const canon = value => {
@@ -21,14 +22,16 @@ const canon = value => {
 };
 function validarPaquete(pkg) {
   const { manifest, data } = pkg ?? {};
-  if (!manifest || ![2, 3, 4].includes(manifest.version) || !data || !Number.isInteger(data.conjunto_id) || data.conjunto_id !== manifest.conjunto_id ||
+  if (!manifest || ![2, 3, 4, 5].includes(manifest.version) || !data || !Number.isInteger(data.conjunto_id) || data.conjunto_id !== manifest.conjunto_id ||
       !data.usuarios || !data.propiedades || checksum(data) !== manifest.sha256_checksum) throw new Error('Paquete inválido o checksum incorrecto');
   const expectedProperties = manifest.version < 4 ? tablasPropiedades.filter(name => name !== 'sector_sprint1') : tablasPropiedades;
   if (Object.keys(data.usuarios).sort().join(',') !== [...ordenUsuarios].sort().join(',') ||
       Object.keys(data.propiedades).sort().join(',') !== [...expectedProperties].sort().join(',')) throw new Error('Faltan tablas o existen tablas desconocidas');
   if (manifest.version >= 3 && (!data.finanzas || Object.keys(data.finanzas).sort().join(',') !== [...ordenFinanzas].sort().join(','))) throw new Error('Faltan tablas financieras o existen tablas desconocidas');
+  if (manifest.version >= 5 && (!data.mantenimiento || Object.keys(data.mantenimiento).sort().join(',') !== [...ordenMantenimiento].sort().join(','))) throw new Error('Faltan tablas de mantenimiento o existen tablas desconocidas');
+  if (manifest.version < 5 && data.mantenimiento !== undefined) throw new Error('Este paquete no admite tablas de mantenimiento');
   if (manifest.version === 2 && data.finanzas !== undefined) throw new Error('El paquete versión 2 no admite tablas financieras');
-  for (const [name, rows] of Object.entries({ ...data.usuarios, ...data.propiedades, ...(data.finanzas ?? {}) })) {
+  for (const [name, rows] of Object.entries({ ...data.usuarios, ...data.propiedades, ...(data.finanzas ?? {}), ...(data.mantenimiento ?? {}) })) {
     if (!Array.isArray(rows) || rows.some(row => !row || typeof row !== 'object' || Array.isArray(row)) || manifest.conteo_registros?.[name] !== rows.length) throw new Error(`Conteo o formato inválido: ${name}`);
   }
   if (data.usuarios.conjuntos.length !== 1 || data.usuarios.conjuntos[0].id !== data.conjunto_id ||
@@ -37,6 +40,9 @@ function validarPaquete(pkg) {
   if (manifest.version >= 3 && (data.finanzas.alicuota_obligations.some(row => row.conjunto_id !== data.conjunto_id) ||
       data.finanzas.expenses.some(row => row.conjunto_id !== data.conjunto_id) ||
       data.finanzas.payment_proofs.some(row => !data.finanzas.alicuota_obligations.some(a => a.id === row.alicuota_id)))) throw new Error('El ámbito financiero no coincide');
+  if (manifest.version >= 5 && (['amenities','daily_logs','incidents','reservations','work_orders'].some(name => data.mantenimiento[name].some(row => row.conjunto_id !== data.conjunto_id)) ||
+      data.mantenimiento.incident_comments.some(row => !data.mantenimiento.incidents.some(incident => incident.Id === row.IncidentId)) ||
+      data.mantenimiento.reservations.some(row => !data.mantenimiento.amenities.some(amenity => amenity.Id === row.AmenityId)))) throw new Error('El ámbito de mantenimiento no coincide');
   if (manifest.version < 4) {
     data.propiedades.sector_sprint1 = [];
     for (const vivienda of data.propiedades.vivienda_sprint1) if (!Object.hasOwn(vivienda, 'sector_id')) vivienda.sector_id = null;
@@ -86,27 +92,37 @@ async function main() {
   if (usersUrl.href === propsUrl.href || usersUrl.pathname === propsUrl.pathname && usersUrl.host === propsUrl.host) throw new Error('Las bases de destino deben ser diferentes');
   const data = validarPaquete(JSON.parse(await readFile(file, 'utf8')));
   const financeUrl = data.finanzas && process.env.RESTORE_FINANCES_URL ? new URL(process.env.RESTORE_FINANCES_URL) : null;
-  if (data.finanzas && !financeUrl) throw new Error('Los paquetes versión 3 o 4 requieren RESTORE_FINANCES_URL');
+  if (data.finanzas && !financeUrl) throw new Error('Los paquetes versión 3, 4 o 5 requieren RESTORE_FINANCES_URL');
   if (financeUrl && [usersUrl, propsUrl].some(url => url.pathname === financeUrl.pathname && url.host === financeUrl.host)) throw new Error('Las bases de destino deben ser diferentes');
+  const maintenanceUrl = data.mantenimiento && process.env.RESTORE_MAINTENANCE_URL ? new URL(process.env.RESTORE_MAINTENANCE_URL) : null;
+  if (data.mantenimiento && !maintenanceUrl) throw new Error('Los paquetes versión 5 requieren RESTORE_MAINTENANCE_URL');
+  if (maintenanceUrl && [usersUrl, propsUrl, financeUrl].filter(Boolean).some(url => url.pathname === maintenanceUrl.pathname && url.host === maintenanceUrl.host)) throw new Error('Las bases de destino deben ser diferentes');
   const users = new Client({ connectionString: usersUrl.href });
   const props = new Client({ connectionString: propsUrl.href });
   const finance = financeUrl ? new Client({ connectionString: financeUrl.href }) : null;
-  let usersConnected = false, propsConnected = false, financeConnected = false;
+  const maintenance = maintenanceUrl ? new Client({ connectionString: maintenanceUrl.href }) : null;
+  let usersConnected = false, propsConnected = false, financeConnected = false, maintenanceConnected = false;
   try {
     await users.connect(); usersConnected = true;
     await props.connect(); propsConnected = true;
     if (finance) { await finance.connect(); financeConnected = true; }
+    if (maintenance) { await maintenance.connect(); maintenanceConnected = true; }
     await users.query('BEGIN'); await props.query('BEGIN');
     if (finance) await finance.query('BEGIN');
+    if (maintenance) await maintenance.query('BEGIN');
     await users.query("SET LOCAL TIME ZONE 'UTC'"); await props.query("SET LOCAL TIME ZONE 'UTC'");
     if (finance) await finance.query("SET LOCAL TIME ZONE 'UTC'");
+    if (maintenance) await maintenance.query("SET LOCAL TIME ZONE 'UTC'");
     await comprobarDestino(users, [...ordenUsuarios.filter(t => t !== 'roles'), ...legacyUsuarios], true);
     await comprobarDestino(props, [...ordenPropiedades, ...legacyPropiedades], false);
     if (finance) await comprobarDestino(finance, ordenFinanzas, false);
+    if (maintenance) await comprobarDestino(maintenance, ordenMantenimiento, false);
     await users.query('DELETE FROM roles');
     await insertarYVerificar(users, ordenUsuarios, data.usuarios);
     await insertarYVerificar(props, ordenPropiedades, data.propiedades);
     if (finance) await insertarYVerificar(finance, ordenFinanzas, data.finanzas);
+    if (maintenance) await insertarYVerificar(maintenance, ordenMantenimiento, data.mantenimiento);
+    if (maintenance) await maintenance.query('COMMIT');
     if (finance) await finance.query('COMMIT');
     await props.query('COMMIT'); await users.query('COMMIT');
     console.log('Restauración aislada completada; contenido y conteos coinciden.');
@@ -114,11 +130,13 @@ async function main() {
     if (usersConnected) await users.query('ROLLBACK').catch(() => {});
     if (propsConnected) await props.query('ROLLBACK').catch(() => {});
     if (financeConnected) await finance.query('ROLLBACK').catch(() => {});
+    if (maintenanceConnected) await maintenance.query('ROLLBACK').catch(() => {});
     throw error;
   } finally {
     if (usersConnected) await users.end();
     if (propsConnected) await props.end();
     if (financeConnected) await finance.end();
+    if (maintenanceConnected) await maintenance.end();
   }
 }
 main().catch(error => { console.error(`Error de restauración: ${error.message}. Si hubo un fallo de conexión, descarte todas las bases sandbox.`); process.exitCode = 1; });

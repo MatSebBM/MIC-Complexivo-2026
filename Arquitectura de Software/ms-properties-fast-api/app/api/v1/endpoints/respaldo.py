@@ -58,7 +58,7 @@ async def exportar_respaldo(request: Request, db: Session = Depends(get_db), use
             raise HTTPException(status_code=401, detail='Se requiere autenticación')
         try:
             response = await request.app.state.finances_service_client.post(
-                '/api/v1/interno/exportar-respaldo', headers={'Authorization': authorization}, timeout=20.0)
+                '/api/v1/interno/exportar-respaldo', headers={'Authorization': authorization}, timeout=40.0)
         except httpx.RequestError:
             raise HTTPException(status_code=503, detail='No se pudo obtener el respaldo financiero')
         if response.status_code == 409:
@@ -67,14 +67,17 @@ async def exportar_respaldo(request: Request, db: Session = Depends(get_db), use
             raise HTTPException(status_code=503, detail='No se pudo obtener el respaldo financiero')
         try:
             finances = response.json()
-            if (finances.get('version') != 1 or finances.get('conjunto_id') != proyecto
+            if (finances.get('version') != 2 or finances.get('conjunto_id') != proyecto
                     or not isinstance(finances.get('tablas'), dict)
                     or any(not isinstance(finances['tablas'].get(name), list)
-                           for name in ('alicuota_obligations', 'payment_proofs', 'expenses'))):
+                           for name in ('alicuota_obligations', 'payment_proofs', 'expenses'))
+                    or not isinstance(finances.get('mantenimiento'), dict)
+                    or any(not isinstance(finances['mantenimiento'].get(name), list)
+                           for name in ('amenities', 'daily_logs', 'incidents', 'incident_comments', 'reservations', 'work_orders'))):
                 raise ValueError('Exportación financiera incompleta')
         except (ValueError, TypeError, AttributeError):
             raise HTTPException(status_code=503, detail='Respuesta financiera inválida')
-        return {'version':3, 'proyecto_id':proyecto, 'tablas':datos, 'finanzas':finances['tablas']}
+        return {'version':4, 'proyecto_id':proyecto, 'tablas':datos, 'finanzas':finances['tablas'], 'mantenimiento':finances['mantenimiento']}
     except HTTPException:
         raise
     except SQLAlchemyError:

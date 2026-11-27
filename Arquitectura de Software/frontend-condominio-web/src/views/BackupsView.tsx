@@ -81,7 +81,7 @@ export const BackupsView: React.FC = () => {
       setSuccess(null);
       const { data } = await apiClient.post<BackupPackage>('/backups/export', {
         conjuntoId: activeConjuntoId,
-      });
+      }, { timeout: 60000 });
       setLastBackup(data);
       setSuccess('Copia completa generada. Descárguela y trátela como información sensible.');
       await checkStatus();

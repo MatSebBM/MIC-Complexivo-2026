@@ -84,9 +84,9 @@ La creación financiera de alícuotas exige el UUID `viviendaId` y autentica al 
 - `GET /api/v1/backups/status/:conjuntoId` — solo `ADMIN` y únicamente para el conjunto activo.
 - `POST /api/v1/backups/verify-restore` — valida checksum, tablas y conteos del paquete del conjunto activo; no restaura.
 
-La exportación toma bloqueos advisory exclusivos en usuarios, propiedades y finanzas. Los servicios rechazan nuevas escrituras con `503`, esperan las operaciones en curso y liberan las conexiones. El paquete versión 4 contiene manifiesto UTC, solicitante, conteos y SHA-256 canónico, y registros de usuarios, propiedades (incluidos sectores) y finanzas. Los errores de una exportación obligatoria hacen fallar la copia. No incluye mantenimiento ni módulos futuros.
+La exportación toma bloqueos advisory exclusivos en usuarios, propiedades, finanzas y mantenimiento. Los servicios rechazan nuevas escrituras con `503`, esperan las operaciones en curso y liberan las conexiones. El paquete versión 5 contiene manifiesto UTC, solicitante, conteos y SHA-256 canónico, y registros de los cuatro servicios. Los errores de una exportación obligatoria hacen fallar la copia; los datos heredados de mantenimiento sin conjunto verificable impiden exportar.
 
-La restauración real solo existe como `npm run restore:sandbox -- <paquete.json>` en `ms-users-nestjs/scripts/restore-sandbox.mjs`. Las versiones 3 y 4 exigen tres bases nuevas con nombre `restore_*`, un marcador explícito, migraciones aplicadas y tablas vacías; restaura en transacciones separadas y verifica filas y secuencias. Si falla la confirmación entre bases, se deben descartar todas las sandboxes. La versión 2 anterior sigue siendo restaurable en dos bases, sin datos financieros.
+La restauración real solo existe como `npm run restore:sandbox -- <paquete.json>` en `ms-users-nestjs/scripts/restore-sandbox.mjs`. La versión 5 exige cuatro bases nuevas con nombre `restore_*`, un marcador explícito, migraciones aplicadas y tablas vacías; restaura en transacciones separadas y verifica filas y secuencias. Si falla la confirmación entre bases, se deben descartar todas las sandboxes. Las versiones anteriores siguen siendo restaurables con sus respectivos servicios.
 
 ## Modelo y migraciones
 
@@ -108,4 +108,4 @@ Las migraciones se registran con SHA-256 en `schema_migrations`; usuarios tiene 
 
 1. Revisar las obligaciones financieras heredadas antes de habilitar la consulta en instalaciones con datos previos; no se infieren correspondencias.
 2. Revisar y ejecutar el mapeo de `housing_units`, `occupancies` y `vehicles` heredados hacia las tablas incrementales; ninguna equivalencia de rol o vivienda se supone automáticamente.
-3. Integrar por conjunto los servicios financiero y de mantenimiento antes de volver a publicar sus rutas en Kong. Actualmente sus rutas no se exponen por el gateway y sus módulos no forman parte del alcance verificable de HU-13.
+3. Integrar por conjunto las rutas operativas heredadas de finanzas y mantenimiento antes de publicarlas en Kong. El respaldo de mantenimiento rechaza datos sin conjunto verificado; su migración no asigna registros automáticamente.

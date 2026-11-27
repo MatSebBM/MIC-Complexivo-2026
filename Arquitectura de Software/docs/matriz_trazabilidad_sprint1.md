@@ -22,13 +22,13 @@ Fuente: historias SGC-HU-01, SGC-HU-02 y SGC-HU-13 y sus criterios de aceptació
 | RF-16 | Ruta de historial y pantalla `UnitsView` | Pendiente de prueba integral de registros desactivados |
 | RF-82 | Guardas de roles en usuarios y propiedades; rutas protegidas en frontend | Pendiente de prueba integral por rol y conjunto |
 | RF-83 | Cambio de contraseña en autenticación y modal de cuenta | Pendiente de prueba integral con contraseña actual |
-| RF-84 | Exportación y verificación en `BackupsView`; restauración aislada de usuarios, propiedades y finanzas mediante CLI | Parcial: recorrido real completado para estos servicios; mantenimiento y futuros módulos no están incluidos |
+| RF-84 | Exportación y verificación en `BackupsView`; restauración aislada de usuarios, propiedades, finanzas y mantenimiento mediante CLI | Recorrido real completado; datos heredados sin conjunto requieren revisión antes de exportar |
 
 ## Dependencias y riesgos identificados
 
 - El identificador de vivienda de `vivienda_sprint1` es UUID; `AlicuotaObligation.unitId` es numérico y no identifica el conjunto. No se puede inferir una correspondencia ni considerar la ausencia de coincidencia como saldo cero.
 - El contrato financiero calcula el saldo sumando pagos aprobados; conserva el bloqueo de consulta si hay obligaciones heredadas sin identificar. La creación de obligaciones comparte el bloqueo de la vivienda con las operaciones de propiedades; existe una prueba concurrente con PostgreSQL.
-- La restauración está limitada a bases aisladas. El respaldo cubre usuarios, propiedades y finanzas; mantenimiento y futuros módulos todavía requieren incorporación para cubrir todos los registros del sistema.
+- La restauración está limitada a bases aisladas. El respaldo cubre los cuatro servicios existentes; los módulos futuros requerirán incorporarse al contrato.
 - Las reglas RN-02, RN-06 y RN-09 dependen de que finanzas o asambleas consuman los parámetros; RN-04, RN-13, RN-14, RN-15 y RN-17 requieren comprobación adicional en sus flujos correspondientes.
 - La tasa de interés anual se introduce en la configuración del conjunto. El interés simple usa base de 365 días, se calcula por tramos según la fecha de aprobación de cada pago, aplica los abonos primero al capital y no capitaliza el interés. La actualización automática de la tasa del Banco Central aún no está implementada.
 

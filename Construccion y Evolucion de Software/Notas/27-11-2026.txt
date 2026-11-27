@@ -1,0 +1,4 @@
+Dev - Develop = Desarrollo
+Ops - Operations = Produccion
+
+El concepto de DevOps busca reducir la brecha entre desarrollo y produccion.

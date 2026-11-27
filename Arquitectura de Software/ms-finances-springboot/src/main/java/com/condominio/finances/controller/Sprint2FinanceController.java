@@ -116,6 +116,25 @@ public class Sprint2FinanceController {
         return (List<Map<String, Object>>) service.registerPayment(authorization.verifyFinancialHome(token, viviendaId), body).get("comprobantes");
     }
 
+    @PostMapping("/anticipos")
+    public Map<String, Object> createAdvance(@RequestBody Map<String, Object> body, @RequestHeader("Authorization") String token) {
+        UUID vivienda = requiredHome(body);
+        return service.createAdvance(authorization.verifyFinancialHome(token, vivienda), body);
+    }
+
+    @GetMapping("/cartera/{viviendaId}/anticipos")
+    public List<Map<String, Object>> advances(@PathVariable UUID viviendaId, @RequestHeader("Authorization") String token) {
+        return service.advances(authorization.verifyFinancialHome(token, viviendaId), viviendaId);
+    }
+
+    @PostMapping("/anticipos/{id}/revisar")
+    public Map<String, Object> reviewAdvance(@PathVariable long id, @RequestBody Map<String, Object> body, @RequestHeader("Authorization") String token) {
+        var actor = user(token, "ADMIN", "PRESIDENTE", "TESORERO");
+        Object decision = body.get("aprobado");
+        if (!(decision instanceof Boolean approved)) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Indique si se aprueba el anticipo");
+        return service.reviewAdvance(actor.conjuntoId(), id, approved, actor.username(), String.valueOf(body.getOrDefault("motivo", "")), authorization.configuracion(token));
+    }
+
     @PostMapping("/pagos/{id}/anular")
     public Map<String, Object> voidPayment(@PathVariable long id, @RequestBody Map<String, Object> body, @RequestHeader("Authorization") String token) {
         var actor = user(token, "ADMIN", "PRESIDENTE", "TESORERO");

@@ -35,6 +35,7 @@ public class BackupController {
         if (Boolean.TRUE.equals(legacy)) throw new ResponseStatusException(HttpStatus.CONFLICT, "Hay registros financieros sin ámbito verificado");
         var tables = Map.ofEntries(
                 Map.entry("alicuota_obligations", rows("SELECT to_jsonb(a)::text FROM alicuota_obligations a WHERE conjunto_id=?", conjunto)),
+                Map.entry("anticipos", rows("SELECT to_jsonb(t)::text FROM anticipos t WHERE conjunto_id=?", conjunto)),
                 Map.entry("payment_proofs", rows("SELECT to_jsonb(p)::text FROM payment_proofs p JOIN alicuota_obligations a ON a.id=p.alicuota_id WHERE a.conjunto_id=?", conjunto)),
                 Map.entry("expenses", rows("SELECT to_jsonb(e)::text FROM expenses e WHERE conjunto_id=?", conjunto)),
                 Map.entry("comprobante_secuencias", rows("SELECT to_jsonb(s)::text FROM comprobante_secuencias s WHERE conjunto_id=?", conjunto)),
@@ -50,7 +51,7 @@ public class BackupController {
                 Map.entry("restricciones_mora", rows("SELECT to_jsonb(r)::text FROM restricciones_mora r WHERE conjunto_id=?", conjunto)),
                 Map.entry("fondo_reserva_movimientos", rows("SELECT to_jsonb(f)::text FROM fondo_reserva_movimientos f WHERE conjunto_id=?", conjunto)));
         JsonNode maintenanceTables = maintenance.export(token, conjunto);
-        return Map.of("version", 4, "conjunto_id", conjunto, "tablas", tables, "mantenimiento", maintenanceTables);
+        return Map.of("version", 5, "conjunto_id", conjunto, "tablas", tables, "mantenimiento", maintenanceTables);
     }
 
     private List<JsonNode> rows(String sql, int conjunto) {

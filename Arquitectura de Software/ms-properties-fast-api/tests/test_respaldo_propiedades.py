@@ -21,7 +21,7 @@ class RespaldoPropiedadesTests(unittest.TestCase):
         cls.sessions = sessionmaker(bind=cls.engine)
         cls.app = FastAPI(); cls.app.include_router(router)
         cls.app.state.finances_service_client = httpx.AsyncClient(transport=httpx.MockTransport(
-            lambda request: httpx.Response(200, json={'version':4, 'conjunto_id':201,
+            lambda request: httpx.Response(200, json={'version':5, 'conjunto_id':201,
                 'tablas':{name:[] for name in FINANCE_TABLES},
                 'mantenimiento':{name:[] for name in ('amenities','daily_logs','incidents','incident_comments','reservations','work_orders')}})), base_url='http://finances')
         def db_override():

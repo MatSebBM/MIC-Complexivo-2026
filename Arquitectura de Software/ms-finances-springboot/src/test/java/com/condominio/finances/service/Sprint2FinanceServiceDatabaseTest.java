@@ -32,6 +32,31 @@ class Sprint2FinanceServiceDatabaseTest {
     @MockBean MaintenanceBackupClient maintenance;
 
     @Test
+    void anticipoAprobadoCubrePeriodosFuturosSinDuplicarCredito() {
+        int conjunto = 935; UUID vivienda = UUID.randomUUID();
+        var config = new ObjectMapper().valueToTree(List.of(Map.of("vigente_desde", "2000-01-01", "datos", Map.of("numero_inicial_recibo", 1, "cobro", Map.of("fondo_reserva_pct", 0)))));
+        var body = new LinkedHashMap<String, Object>(Map.of("viviendaId", vivienda, "monto", 150, "referencia", "ANT-935", "banco", "Banco"));
+        long advance = ((Number) sprint2.createAdvance(conjunto, body).get("id")).longValue();
+        assertEquals(404, assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> sprint2.reviewAdvance(936, advance, true, "admin", null, config)).getStatusCode().value());
+        sprint2.reviewAdvance(conjunto, advance, true, "admin", null, config);
+        var period = java.time.YearMonth.now();
+        sprint2.closeMonth(conjunto, period.toString(), "admin", config);
+        var home = new LinkedHashMap<String, Object>(Map.of("id", vivienda, "codigo", "CASA-935", "alicuota_pct", "100"));
+        sprint2.generateExpensas(conjunto, new LinkedHashMap<>(Map.of("periodo", period.plusMonths(1).toString(), "valorBase", 100)), List.of(home), "admin");
+        assertEquals("PAGADO", jdbc.queryForObject("SELECT status FROM alicuota_obligations WHERE conjunto_id=? AND vivienda_id=? AND period=?", String.class, conjunto, vivienda, period.plusMonths(1).toString()));
+        assertEquals(0, new BigDecimal("50.00").compareTo((BigDecimal) sprint2.advances(conjunto, vivienda).get(0).get("disponible")));
+        sprint2.closeMonth(conjunto, period.plusMonths(1).toString(), "admin", config);
+        sprint2.generateExpensas(conjunto, new LinkedHashMap<>(Map.of("periodo", period.plusMonths(2).toString(), "valorBase", 100)), List.of(home), "admin");
+        assertEquals("PENDIENTE", jdbc.queryForObject("SELECT status FROM alicuota_obligations WHERE conjunto_id=? AND vivienda_id=? AND period=?", String.class, conjunto, vivienda, period.plusMonths(2).toString()));
+        assertEquals(0, BigDecimal.ZERO.compareTo((BigDecimal) sprint2.advances(conjunto, vivienda).get(0).get("disponible")));
+        assertEquals(0, new BigDecimal("150.00").compareTo(jdbc.queryForObject("SELECT SUM(amount) FROM payment_proofs WHERE anticipo_id=?", BigDecimal.class, advance)));
+        var report = sprint2.periodicReport(conjunto, period.atDay(1), period.plusMonths(2).atEndOfMonth());
+        assertEquals(0, new BigDecimal("150.00").compareTo((BigDecimal) report.get("pagosExpensas")));
+        assertEquals(1, sprint2.journal(conjunto, period.atDay(1), period.plusMonths(2).atEndOfMonth()).stream().filter(row -> "ANTICIPO".equals(row.get("tipo"))).count());
+        assertEquals(1, sprint2.journal(conjunto, period.atDay(1), period.plusMonths(2).atEndOfMonth()).size());
+    }
+
+    @Test
     void cuotaVencidaReactivaRestriccionSinAlterarOtroConjunto() {
         int conjunto = 931;
         UUID vivienda = UUID.randomUUID();

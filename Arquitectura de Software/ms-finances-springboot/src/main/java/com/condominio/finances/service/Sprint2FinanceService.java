@@ -139,6 +139,7 @@ public class Sprint2FinanceService {
                     """, Long.class, longValue(home, "unitId", 0), conjunto, vivienda,
                     home.getOrDefault("codigo", home.getOrDefault("unitCode", "VIVIENDA")).toString(), null, home.get("residentName"), period,
                     "ORDINARIA", Date.valueOf(issue), Date.valueOf(due), amount, BigDecimal.ZERO, amount, rubro);
+                applyAdvance(conjunto, vivienda, id, issue);
                 generated.add(one("SELECT * FROM alicuota_obligations WHERE id=? AND conjunto_id=?", id, conjunto));
             } catch (DataAccessException ex) {
                 throw conflict("Ya existe una expensa para la vivienda y período indicados", ex);
@@ -182,7 +183,9 @@ public class Sprint2FinanceService {
             SELECT EXISTS (SELECT 1 FROM payment_proofs p JOIN alicuota_obligations a ON a.id=p.alicuota_id
                 WHERE a.conjunto_id=? AND p.payment_date>=? AND p.payment_date<? AND p.status='PENDIENTE_VALIDACION' AND NOT p.anulada)
               OR EXISTS (SELECT 1 FROM expenses WHERE conjunto_id=? AND expense_date>=? AND expense_date<? AND approval_status='PENDIENTE')
+              OR EXISTS (SELECT 1 FROM anticipos WHERE conjunto_id=? AND fecha_pago>=? AND fecha_pago<? AND estado='PENDIENTE')
             """, Boolean.class, conjunto, Date.valueOf(month), Date.valueOf(billingPeriod.plusMonths(1).atDay(1)),
+            conjunto, Date.valueOf(month), Date.valueOf(billingPeriod.plusMonths(1).atDay(1)),
             conjunto, Date.valueOf(month), Date.valueOf(billingPeriod.plusMonths(1).atDay(1)));
         if (Boolean.TRUE.equals(pending)) throw conflict("Revise los pagos y egresos pendientes del mes antes de cerrarlo", null);
         BigDecimal reserveBase = jdbc.queryForObject("""
@@ -262,12 +265,92 @@ public class Sprint2FinanceService {
         return result("monto", amount, "comprobantes", created);
     }
 
+    public Map<String, Object> createAdvance(int conjunto, Map<String, Object> body) {
+        UUID vivienda = uuid(body.get("viviendaId"));
+        if (vivienda == null) throw badRequest("viviendaId es obligatorio");
+        BigDecimal amount = money(body, "monto");
+        LocalDate date = date(body, "fechaPago", LocalDate.now());
+        if (date.isAfter(LocalDate.now())) throw badRequest("La fecha de pago no puede ser futura");
+        FinancialPeriodGuard.lock(jdbc, conjunto);
+        FinancialPeriodGuard.requireOpen(jdbc, conjunto, date);
+        try {
+            Long id = jdbc.queryForObject("""
+                INSERT INTO anticipos(conjunto_id,vivienda_id,monto,fecha_pago,referencia,banco,forma_pago)
+                VALUES (?,?,?,?,?,?,?) RETURNING id
+                """, Long.class, conjunto, vivienda, amount, Date.valueOf(date), required(body, "referencia"),
+                required(body, "banco"), body.getOrDefault("formaPago", "TRANSFERENCIA"));
+            return one("SELECT * FROM anticipos WHERE id=? AND conjunto_id=?", id, conjunto);
+        } catch (org.springframework.dao.DuplicateKeyException ex) { throw conflict("La referencia ya existe en el conjunto", ex); }
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> advances(int conjunto, UUID vivienda) {
+        return jdbc.queryForList("""
+            SELECT t.id,t.monto,t.fecha_pago,t.referencia,t.banco,t.forma_pago,t.estado,t.recibo,t.revisado_at,t.motivo,
+              CASE WHEN t.estado='APROBADO' THEN t.monto-COALESCE((SELECT SUM(p.amount) FROM payment_proofs p
+                WHERE p.anticipo_id=t.id AND NOT p.anulada),0) ELSE 0 END disponible
+            FROM anticipos t WHERE t.conjunto_id=? AND t.vivienda_id=? ORDER BY t.fecha_pago DESC,t.id DESC
+            """, conjunto, vivienda);
+    }
+
+    public Map<String, Object> reviewAdvance(int conjunto, long id, boolean approved, String actor, String reason, JsonNode config) {
+        FinancialPeriodGuard.lock(jdbc, conjunto);
+        var rows = jdbc.queryForList("SELECT * FROM anticipos WHERE id=? AND conjunto_id=? FOR UPDATE", id, conjunto);
+        if (rows.isEmpty()) throw notFound("Anticipo no encontrado");
+        var advance = rows.get(0);
+        if (!"PENDIENTE".equals(advance.get("estado"))) throw conflict("El anticipo ya fue revisado", null);
+        LocalDate date = ((Date) advance.get("fecha_pago")).toLocalDate();
+        FinancialPeriodGuard.requireOpen(jdbc, conjunto, date);
+        if (!approved && (reason == null || reason.isBlank())) throw badRequest("El motivo de rechazo es obligatorio");
+        String receipt = approved ? receiptNumbers.next(conjunto, config, date) : null;
+        jdbc.update("UPDATE anticipos SET estado=?,recibo=?,revisado_por=?,revisado_at=CURRENT_TIMESTAMP,motivo=? WHERE id=? AND conjunto_id=?",
+                approved ? "APROBADO" : "RECHAZADO", receipt, actor, approved ? null : reason, id, conjunto);
+        if (approved) {
+            UUID vivienda = (UUID) advance.get("vivienda_id");
+            var obligations = jdbc.queryForList("SELECT id,issue_date FROM alicuota_obligations WHERE conjunto_id=? AND vivienda_id=? AND type='ORDINARIA' AND issue_date>=? AND status<>'PAGADO' ORDER BY issue_date,id FOR UPDATE", conjunto, vivienda, Date.valueOf(date.withDayOfMonth(1)));
+            for (var obligation : obligations) {
+                LocalDate issue = ((Date) obligation.get("issue_date")).toLocalDate();
+                if (!FinancialPeriodGuard.closed(jdbc, conjunto, YearMonth.from(issue))) applyAdvance(conjunto, vivienda, ((Number) obligation.get("id")).longValue(), issue);
+            }
+        }
+        return one("SELECT * FROM anticipos WHERE id=? AND conjunto_id=?", id, conjunto);
+    }
+
+    private void applyAdvance(int conjunto, UUID vivienda, long obligation, LocalDate issue) {
+        BigDecimal balance = jdbc.queryForObject("SELECT a.total_amount-COALESCE((SELECT SUM(p.amount) FROM payment_proofs p WHERE p.alicuota_id=a.id AND p.status='APROBADO' AND NOT p.anulada),0) FROM alicuota_obligations a WHERE a.id=? AND a.conjunto_id=? AND a.vivienda_id=? FOR UPDATE", BigDecimal.class, obligation, conjunto, vivienda);
+        var advances = jdbc.queryForList("""
+            SELECT t.*, t.monto-COALESCE((SELECT SUM(p.amount) FROM payment_proofs p WHERE p.anticipo_id=t.id AND NOT p.anulada),0) disponible
+            FROM anticipos t WHERE t.conjunto_id=? AND t.vivienda_id=? AND t.estado='APROBADO' AND t.fecha_pago<=?
+            ORDER BY t.fecha_pago,t.id FOR UPDATE
+            """, conjunto, vivienda, Date.valueOf(issue.withDayOfMonth(1).plusMonths(1).minusDays(1)));
+        for (var advance : advances) {
+            BigDecimal available = (BigDecimal) advance.get("disponible");
+            if (balance.signum() <= 0) break;
+            if (available.signum() <= 0) continue;
+            BigDecimal allocated = available.min(balance);
+            long advanceId = ((Number) advance.get("id")).longValue();
+            LocalDate paidOn = ((Date) advance.get("fecha_pago")).toLocalDate();
+            LocalDate appliedOn = issue.isAfter(paidOn) ? issue : paidOn;
+            Long proof = jdbc.queryForObject("""
+                INSERT INTO payment_proofs(alicuota_id,amount,reference_number,bank_name,payment_date,status,payment_method,
+                    concepto,reviewed_by,reviewed_at,created_at,updated_at,anticipo_id)
+                VALUES (?,?,?,?,?,'APROBADO',?,'Aplicación de anticipo',?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,?) RETURNING id
+                """, Long.class, obligation, allocated, "ANT-" + advanceId + "-" + obligation, advance.get("banco"), Date.valueOf(appliedOn),
+                advance.get("forma_pago"), advance.get("revisado_por"), advanceId);
+            jdbc.update("INSERT INTO payment_allocations(payment_id,alicuota_id,monto) VALUES (?,?,?)", proof, obligation, allocated);
+            balance = balance.subtract(allocated);
+        }
+        if (balance.signum() == 0) jdbc.update("UPDATE alicuota_obligations SET status='PAGADO',updated_at=CURRENT_TIMESTAMP WHERE id=? AND conjunto_id=?", obligation, conjunto);
+    }
+
     public Map<String, Object> voidPayment(int conjunto, long id, String reason, String actor) {
         if (reason == null || reason.isBlank()) throw badRequest("El motivo de anulación es obligatorio");
         FinancialPeriodGuard.lock(jdbc, conjunto);
         List<Date> paymentDates = jdbc.queryForList("SELECT p.payment_date FROM payment_proofs p JOIN alicuota_obligations a ON a.id=p.alicuota_id WHERE p.id=? AND a.conjunto_id=? AND NOT p.anulada", Date.class, id, conjunto);
         if (paymentDates.isEmpty()) throw notFound("Comprobante no encontrado o ya anulado");
         FinancialPeriodGuard.requireOpen(jdbc, conjunto, paymentDates.get(0).toLocalDate());
+        Boolean appliedAdvance = jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM payment_proofs p JOIN alicuota_obligations a ON a.id=p.alicuota_id WHERE p.id=? AND a.conjunto_id=? AND p.anticipo_id IS NOT NULL)", Boolean.class, id, conjunto);
+        if (Boolean.TRUE.equals(appliedAdvance)) throw conflict("La aplicación de un anticipo no puede anularse por separado", null);
         Boolean superseded = jdbc.queryForObject("""
             SELECT EXISTS(SELECT 1 FROM payment_proofs p JOIN alicuota_obligations h ON h.id=p.alicuota_id
               JOIN acuerdos_pago a ON a.conjunto_id=h.conjunto_id AND a.vivienda_id=h.vivienda_id AND a.estado='CUMPLIDO'
@@ -408,6 +491,7 @@ public class Sprint2FinanceService {
             var payments = jdbc.query("""
                 SELECT p.payment_date,p.amount FROM payment_proofs p JOIN alicuota_obligations a ON a.id=p.alicuota_id
                 WHERE a.conjunto_id=? AND a.vivienda_id=? AND p.status='APROBADO' AND NOT p.anulada
+                  AND p.anticipo_id IS NULL
                   AND p.reviewed_at>=? AND p.payment_date>=? AND p.payment_date<=?
                   AND p.reviewed_at < COALESCE((SELECT MIN(next.firmado_at) FROM acuerdos_pago next
                     WHERE next.conjunto_id=a.conjunto_id AND next.vivienda_id=a.vivienda_id AND next.firmado_at>?), 'infinity'::timestamp)
@@ -529,9 +613,11 @@ public class Sprint2FinanceService {
     public Map<String, Object> periodicReport(int conjunto, LocalDate from, LocalDate to) {
         BigDecimal income = scalar("SELECT COALESCE(SUM(monto),0) FROM ingresos WHERE conjunto_id=? AND NOT anulada AND fecha_ingreso BETWEEN ? AND ?", conjunto, Date.valueOf(from), Date.valueOf(to));
         BigDecimal expenses = scalar("SELECT COALESCE(SUM(amount),0) FROM expenses WHERE conjunto_id=? AND approval_status='APROBADO' AND expense_date BETWEEN ? AND ?", conjunto, Date.valueOf(from), Date.valueOf(to));
-        BigDecimal collected = scalar("SELECT COALESCE(SUM(p.amount),0) FROM payment_proofs p JOIN alicuota_obligations a ON a.id=p.alicuota_id WHERE a.conjunto_id=? AND p.status='APROBADO' AND NOT p.anulada AND p.payment_date BETWEEN ? AND ?", conjunto, Date.valueOf(from), Date.valueOf(to));
+        BigDecimal direct = scalar("SELECT COALESCE(SUM(p.amount),0) FROM payment_proofs p JOIN alicuota_obligations a ON a.id=p.alicuota_id WHERE a.conjunto_id=? AND p.status='APROBADO' AND NOT p.anulada AND p.anticipo_id IS NULL AND p.payment_date BETWEEN ? AND ?", conjunto, Date.valueOf(from), Date.valueOf(to));
+        BigDecimal advances = scalar("SELECT COALESCE(SUM(monto),0) FROM anticipos WHERE conjunto_id=? AND estado='APROBADO' AND fecha_pago BETWEEN ? AND ?", conjunto, Date.valueOf(from), Date.valueOf(to));
+        BigDecimal collected = direct.add(advances);
         BigDecimal portfolio = scalar("SELECT COALESCE(SUM(a.total_amount-COALESCE((SELECT SUM(p.amount) FROM payment_proofs p WHERE p.alicuota_id=a.id AND p.status='APROBADO' AND NOT p.anulada),0)),0) FROM alicuota_obligations a WHERE a.conjunto_id=? AND a.status <> 'PAGADO'", conjunto);
-        return result("desde", from, "hasta", to, "ingresos", income, "pagosExpensas", collected, "egresosAprobados", expenses, "balance", income.add(collected).subtract(expenses), "cartera", portfolio);
+        return result("desde", from, "hasta", to, "ingresos", income, "pagosExpensas", collected, "anticipos", advances, "egresosAprobados", expenses, "balance", income.add(collected).subtract(expenses), "cartera", portfolio);
     }
 
     @Transactional(readOnly = true)
@@ -550,10 +636,14 @@ public class Sprint2FinanceService {
           SELECT r.id,r.codigo,r.nombre,r.tipo,
             COALESCE((SELECT SUM(i.monto) FROM ingresos i WHERE i.rubro_id=r.id AND i.conjunto_id=? AND NOT i.anulada AND i.fecha_ingreso BETWEEN ? AND ?),0)
             + COALESCE((SELECT SUM(p.amount) FROM payment_proofs p JOIN alicuota_obligations a ON a.id=p.alicuota_id
-                WHERE a.rubro_id=r.id AND a.conjunto_id=? AND p.status='APROBADO' AND NOT p.anulada AND p.payment_date BETWEEN ? AND ?),0) ingresos,
+                WHERE a.rubro_id=r.id AND a.conjunto_id=? AND p.status='APROBADO' AND NOT p.anulada AND p.anticipo_id IS NULL AND p.payment_date BETWEEN ? AND ?),0) ingresos,
             COALESCE((SELECT SUM(e.amount) FROM expenses e WHERE e.rubro_id=r.id AND e.conjunto_id=? AND e.approval_status='APROBADO' AND e.expense_date BETWEEN ? AND ?),0) egresos
-          FROM rubros r WHERE r.conjunto_id=? ORDER BY r.codigo
-          """, conjunto, Date.valueOf(from), Date.valueOf(to), conjunto, Date.valueOf(from), Date.valueOf(to), conjunto, Date.valueOf(from), Date.valueOf(to), conjunto);
+          FROM rubros r WHERE r.conjunto_id=?
+          UNION ALL
+          SELECT NULL::bigint,'ANTICIPOS','Anticipos recibidos sin rubro','INGRESO',SUM(t.monto),0::numeric
+          FROM anticipos t WHERE t.conjunto_id=? AND t.estado='APROBADO' AND t.fecha_pago BETWEEN ? AND ? HAVING COUNT(*)>0
+          ORDER BY codigo
+          """, conjunto, Date.valueOf(from), Date.valueOf(to), conjunto, Date.valueOf(from), Date.valueOf(to), conjunto, Date.valueOf(from), Date.valueOf(to), conjunto, conjunto, Date.valueOf(from), Date.valueOf(to));
     }
 
     @Transactional(readOnly = true)
@@ -574,11 +664,13 @@ public class Sprint2FinanceService {
           SELECT fecha, tipo, concepto, monto, rubro_id, referencia FROM (
             SELECT i.fecha_ingreso fecha,'INGRESO' tipo,i.concepto,i.monto,i.rubro_id,i.numero_recibo referencia FROM ingresos i WHERE i.conjunto_id=? AND NOT i.anulada AND i.fecha_ingreso BETWEEN ? AND ?
             UNION ALL
-            SELECT p.payment_date,'COBRO_EXPENSA',COALESCE(p.concepto,'Pago de expensa'),p.amount,a.rubro_id,p.official_receipt_number FROM payment_proofs p JOIN alicuota_obligations a ON a.id=p.alicuota_id WHERE a.conjunto_id=? AND p.status='APROBADO' AND NOT p.anulada AND p.payment_date BETWEEN ? AND ?
+            SELECT p.payment_date,'COBRO_EXPENSA',COALESCE(p.concepto,'Pago de expensa'),p.amount,a.rubro_id,p.official_receipt_number FROM payment_proofs p JOIN alicuota_obligations a ON a.id=p.alicuota_id WHERE a.conjunto_id=? AND p.status='APROBADO' AND NOT p.anulada AND p.anticipo_id IS NULL AND p.payment_date BETWEEN ? AND ?
+            UNION ALL
+            SELECT t.fecha_pago,'ANTICIPO','Pago anticipado',t.monto,NULL::bigint,t.recibo FROM anticipos t WHERE t.conjunto_id=? AND t.estado='APROBADO' AND t.fecha_pago BETWEEN ? AND ?
             UNION ALL
             SELECT e.expense_date,'EGRESO',e.description,e.amount,e.rubro_id,COALESCE(e.expense_number,e.invoice_number) FROM expenses e WHERE e.conjunto_id=? AND e.approval_status='APROBADO' AND e.expense_date BETWEEN ? AND ?
           ) x ORDER BY fecha,tipo
-          """, conjunto, Date.valueOf(from), Date.valueOf(to), conjunto, Date.valueOf(from), Date.valueOf(to), conjunto, Date.valueOf(from), Date.valueOf(to));
+          """, conjunto, Date.valueOf(from), Date.valueOf(to), conjunto, Date.valueOf(from), Date.valueOf(to), conjunto, Date.valueOf(from), Date.valueOf(to), conjunto, Date.valueOf(from), Date.valueOf(to));
     }
 
     @Transactional(readOnly = true)

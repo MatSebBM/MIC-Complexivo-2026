@@ -15,7 +15,7 @@ FINANCE_TABLES = (
     'alicuota_obligations', 'payment_proofs', 'expenses', 'comprobante_secuencias',
     'presupuestos_anuales', 'rubros', 'presupuesto_lineas', 'cierres_mensuales',
     'cuotas_extraordinarias', 'ingresos', 'payment_allocations', 'acuerdos_pago',
-    'acuerdo_cuotas', 'restricciones_mora', 'fondo_reserva_movimientos',
+    'acuerdo_cuotas', 'restricciones_mora', 'fondo_reserva_movimientos', 'anticipos',
 )
 
 # Consultas estáticas: las relaciones heredadas siguen sus claves compuestas.
@@ -73,7 +73,7 @@ async def exportar_respaldo(request: Request, db: Session = Depends(get_db), use
             raise HTTPException(status_code=503, detail='No se pudo obtener el respaldo financiero')
         try:
             finances = response.json()
-            if (finances.get('version') != 4 or finances.get('conjunto_id') != proyecto
+            if (finances.get('version') != 5 or finances.get('conjunto_id') != proyecto
                     or not isinstance(finances.get('tablas'), dict)
                     or any(not isinstance(finances['tablas'].get(name), list) for name in FINANCE_TABLES)
                     or not isinstance(finances.get('mantenimiento'), dict)
@@ -82,7 +82,7 @@ async def exportar_respaldo(request: Request, db: Session = Depends(get_db), use
                 raise ValueError('Exportación financiera incompleta')
         except (ValueError, TypeError, AttributeError):
             raise HTTPException(status_code=503, detail='Respuesta financiera inválida')
-        return {'version':5, 'proyecto_id':proyecto, 'tablas':datos, 'finanzas':finances['tablas'], 'mantenimiento':finances['mantenimiento']}
+        return {'version':6, 'proyecto_id':proyecto, 'tablas':datos, 'finanzas':finances['tablas'], 'mantenimiento':finances['mantenimiento']}
     except HTTPException:
         raise
     except SQLAlchemyError:

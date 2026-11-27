@@ -484,7 +484,13 @@ public class FinancesServiceImpl implements FinancesService {
         FinancialSummaryDTO summary = summarize(alicuotaRepo.findByConjuntoIdOrderByDueDateDesc(conjuntoId),
                 expenseRepo.findByConjuntoIdOrderByExpenseDateDesc(conjuntoId),
                 paymentRepo.findByConjuntoIdAndStatusOrderByCreatedAtDesc(conjuntoId, PaymentStatus.PENDIENTE_VALIDACION));
-        return new FinancialSummaryDTO(summary.totalCollected(), summary.totalPending(), summary.totalOverdue(), summary.totalExpenses(),
+        BigDecimal collected = summary.totalCollected();
+        if (jdbc != null) {
+            BigDecimal applications = jdbc.queryForObject("SELECT COALESCE(SUM(p.amount),0) FROM payment_proofs p JOIN alicuota_obligations a ON a.id=p.alicuota_id WHERE a.conjunto_id=? AND p.status='APROBADO' AND NOT p.anulada AND p.anticipo_id IS NOT NULL", BigDecimal.class, conjuntoId);
+            BigDecimal advances = jdbc.queryForObject("SELECT COALESCE(SUM(monto),0) FROM anticipos WHERE conjunto_id=? AND estado='APROBADO'", BigDecimal.class, conjuntoId);
+            collected = collected.subtract(applications).add(advances);
+        }
+        return new FinancialSummaryDTO(collected, summary.totalPending(), summary.totalOverdue(), summary.totalExpenses(),
                 jdbc == null ? null : ReserveFund.balance(jdbc, conjuntoId), summary.pendingValidationCount());
     }
 

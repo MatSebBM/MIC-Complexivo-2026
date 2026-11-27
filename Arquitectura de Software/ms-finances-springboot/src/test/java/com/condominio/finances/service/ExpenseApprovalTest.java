@@ -43,7 +43,7 @@ class ExpenseApprovalTest {
         assertEquals("Presidente", expense.getRequiredApprovalRole());
         assertEquals("EGR-0000000010", expense.getExpenseNumber());
         assertEquals("CHQ-0000000020", expense.getCheckNumber());
-        when(expenses.findByIdAndConjuntoId(1L, 7)).thenReturn(Optional.of(expense));
+        when(expenses.findForUpdate(1L, 7)).thenReturn(Optional.of(expense));
         assertThrows(org.springframework.web.server.ResponseStatusException.class,
                 () -> service.approveExpense(1L, 7, "TESORERO", "tesorero", "no corresponde", config));
         service.approveExpense(1L, 7, "PRESIDENTE", "presidente", "aprobado", config);
@@ -51,6 +51,22 @@ class ExpenseApprovalTest {
         assertEquals(ExpenseApprovalStatus.PENDIENTE, expense.getApprovalStatus());
         service.signExpense(1L, 7, "TESORERO", "tesorero");
         assertEquals(ExpenseApprovalStatus.APROBADO, expense.getApprovalStatus());
+    }
+
+    @Test
+    void apruebaDespuesDeAmbasFirmasYExcluyePendientesDelResumen() {
+        Expense expense = new Expense();
+        expense.setAmount(new BigDecimal("50"));
+        expense.setRequiredApprovalRole("Presidente");
+        when(expenses.findForUpdate(2L, 7)).thenReturn(Optional.of(expense));
+        when(expenses.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(expenses.findByConjuntoIdOrderByExpenseDateDesc(7)).thenReturn(java.util.List.of(expense));
+        service.signExpense(2L, 7, "PRESIDENTE", "presidente");
+        service.signExpense(2L, 7, "TESORERO", "tesorero");
+        assertEquals(0, service.getFinancialSummary(7).totalExpenses().compareTo(BigDecimal.ZERO));
+        service.approveExpense(2L, 7, "PRESIDENTE", "presidente", "aprobado", config);
+        assertEquals(ExpenseApprovalStatus.APROBADO, expense.getApprovalStatus());
+        assertEquals(0, service.getFinancialSummary(7).totalExpenses().compareTo(new BigDecimal("50")));
     }
 
     private static com.fasterxml.jackson.databind.JsonNode read(String value) {

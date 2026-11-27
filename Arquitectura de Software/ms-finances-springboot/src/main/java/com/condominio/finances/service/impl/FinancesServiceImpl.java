@@ -335,7 +335,7 @@ public class FinancesServiceImpl implements FinancesService {
 
     @Override
     public Expense approveExpense(Long id, int conjuntoId, String actorRole, String actorName, String comment, JsonNode versiones) {
-        Expense expense = expenseRepo.findByIdAndConjuntoId(id, conjuntoId)
+        Expense expense = expenseRepo.findForUpdate(id, conjuntoId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Egreso no encontrado en el conjunto activo"));
         if (expense.getApprovalStatus() == ExpenseApprovalStatus.RECHAZADO) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El egreso ya fue rechazado");
@@ -346,20 +346,26 @@ public class FinancesServiceImpl implements FinancesService {
         }
         expense.setApprovedBy(actorName);
         expense.setApprovedAt(LocalDateTime.now());
+        actualizarEstadoEgreso(expense);
         return expenseRepo.save(expense);
     }
 
     @Override
     public Expense signExpense(Long id, int conjuntoId, String role, String signer) {
-        Expense expense = expenseRepo.findByIdAndConjuntoId(id, conjuntoId)
+        Expense expense = expenseRepo.findForUpdate(id, conjuntoId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Egreso no encontrado en el conjunto activo"));
+        if (expense.getApprovalStatus() != ExpenseApprovalStatus.PENDIENTE) throw new ResponseStatusException(HttpStatus.CONFLICT, "El egreso ya fue finalizado");
         if ("PRESIDENTE".equals(role)) expense.setPresidentSignedBy(signer);
         else if ("TESORERO".equals(role) || "ADMIN".equals(role)) expense.setTreasurerOrAdminSignedBy(signer);
         else throw new ResponseStatusException(HttpStatus.FORBIDDEN, "El rol no puede firmar egresos");
+        actualizarEstadoEgreso(expense);
+        return expenseRepo.save(expense);
+    }
+
+    private void actualizarEstadoEgreso(Expense expense) {
         if (expense.getApprovedBy() != null && expense.getPresidentSignedBy() != null && expense.getTreasurerOrAdminSignedBy() != null) {
             expense.setApprovalStatus(ExpenseApprovalStatus.APROBADO);
         }
-        return expenseRepo.save(expense);
     }
 
     private String requiredApprovalRole(BigDecimal amount, JsonNode versiones, LocalDate date) {
@@ -445,7 +451,7 @@ public class FinancesServiceImpl implements FinancesService {
 
         BigDecimal totalExpenses = BigDecimal.ZERO;
         for (Expense e : allExpenses) {
-            totalExpenses = totalExpenses.add(e.getAmount());
+            if (e.getApprovalStatus() == ExpenseApprovalStatus.APROBADO) totalExpenses = totalExpenses.add(e.getAmount());
         }
 
         // Fondo de reserva estimado: total cobrado menos egresos

@@ -52,7 +52,7 @@ public class ExpenseController {
             @RequestHeader(value = "Authorization", required = false) String token) {
         var actor = authorization.verifyActiveUser(token, "ADMIN", "PRESIDENTE", "TESORERO");
         String role = actor.roles().contains("PRESIDENTE") ? "PRESIDENTE" : actor.roles().contains("TESORERO") ? "TESORERO" : "ADMIN";
-        return ResponseEntity.ok(financesService.signExpense(id, actor.conjuntoId(), role, dto.signer()));
+        return ResponseEntity.ok(financesService.signExpense(id, actor.conjuntoId(), role, actor.username()));
     }
 }
 

@@ -12,6 +12,10 @@ import java.util.List;
 public interface ExpenseRepository extends JpaRepository<Expense, Long> {
     List<Expense> findByConjuntoIdOrderByExpenseDateDesc(Integer conjuntoId);
     java.util.Optional<Expense> findByIdAndConjuntoId(Long id, Integer conjuntoId);
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("select e from Expense e where e.id = :id and e.conjuntoId = :conjunto")
+    java.util.Optional<Expense> findForUpdate(@org.springframework.data.repository.query.Param("id") Long id,
+                                              @org.springframework.data.repository.query.Param("conjunto") Integer conjuntoId);
     List<Expense> findByCategoryOrderByExpenseDateDesc(ExpenseCategory category);
     List<Expense> findByExpenseDateBetweenOrderByExpenseDateDesc(LocalDate start, LocalDate end);
 }

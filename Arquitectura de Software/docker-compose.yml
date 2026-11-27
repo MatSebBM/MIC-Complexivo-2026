@@ -154,6 +154,7 @@ services:
       ENABLE_SEED: "false"
       APP_USERS_URL: http://users-service:3001
       APP_PROPERTIES_URL: http://properties-service:8080
+      APP_MAINTENANCE_URL: http://maintenance-service:5000
       APP_PROPERTIES_DB_URL: jdbc:postgresql://properties-postgres:5432/properties_db?connectTimeout=3&socketTimeout=8
       APP_PROPERTIES_DB_USER: property_user
       APP_PROPERTIES_DB_PASSWORD: Property_DB_2026.Change.This.Password
@@ -198,7 +199,8 @@ services:
     environment:
       ConnectionStrings__DefaultConnection: Host=maintenance-postgres;Port=5432;Database=maintenance_db;Username=maintenance_user;Password=Maintenance_DB_2026.Change.This.Password
       ASPNETCORE_URLS: http://+:5000
-      AppConfig__EnableSeed: "true"
+      AppConfig__EnableSeed: "false"
+      UsersServiceUrl: http://users-service:3001
     depends_on:
       maintenance-postgres:
         condition: service_healthy

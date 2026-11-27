@@ -32,6 +32,25 @@ class Sprint2FinanceServiceDatabaseTest {
     @MockBean MaintenanceBackupClient maintenance;
 
     @Test
+    void acuerdoRegistraCuotasYLigaRestriccionesSinAfectarOtrosConjuntos() {
+        int conjunto = 929;
+        UUID vivienda = UUID.randomUUID();
+        var home = new LinkedHashMap<String, Object>(Map.of("id", vivienda, "codigo", "CASA-929", "alicuota_pct", "100"));
+        sprint2.generateExpensas(conjunto, new LinkedHashMap<>(Map.of("periodo", "2026-11", "valorBase", 100)), List.of(home), "admin");
+        sprint2.createRestriction(conjunto, new LinkedHashMap<>(Map.of("viviendaId", vivienda, "tipo", "SERVICIOS")));
+        sprint2.createRestriction(930, new LinkedHashMap<>(Map.of("viviendaId", vivienda, "tipo", "SERVICIOS")));
+        var body = new LinkedHashMap<String, Object>();
+        body.put("viviendaId", vivienda);
+        body.put("cuotas", List.of(Map.of("monto", 40, "fechaLimite", LocalDate.now().plusDays(10)), Map.of("monto", 60, "fechaLimite", LocalDate.now().plusDays(40))));
+        var agreement = sprint2.createAgreement(conjunto, body, "admin");
+        long id = ((Number) agreement.get("id")).longValue();
+        assertEquals(2, ((List<?>) agreement.get("cuotas")).size());
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM restricciones_mora WHERE conjunto_id=? AND acuerdo_id=? AND NOT activa", Integer.class, conjunto, id));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM restricciones_mora WHERE conjunto_id=930 AND activa", Integer.class));
+        assertEquals(409, assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> sprint2.createAgreement(conjunto, body, "admin")).getStatusCode().value());
+    }
+
+    @Test
     void reservaMensualUsaSoloCapitalCobradoYPorcentajeVigente() {
         int conjunto = 922;
         UUID vivienda = UUID.randomUUID();

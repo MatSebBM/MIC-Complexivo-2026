@@ -351,9 +351,38 @@ public class Sprint2FinanceService {
     public Map<String, Object> createAgreement(int conjunto, Map<String, Object> body, String actor) {
         UUID vivienda = uuid(body.get("viviendaId"));
         if (vivienda == null) throw badRequest("viviendaId es obligatorio");
+        FinancialPeriodGuard.lock(jdbc, conjunto);
+        requireVerifiedLegacyObligations();
+        if (!(body.get("cuotas") instanceof List<?> cuotas) || cuotas.isEmpty()) throw badRequest("Debe registrar el cronograma de cuotas");
+        if (Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM acuerdos_pago WHERE conjunto_id=? AND vivienda_id=? AND estado='VIGENTE')", Boolean.class, conjunto, vivienda)))
+            throw conflict("La vivienda ya tiene un acuerdo vigente", null);
+        BigDecimal total = BigDecimal.ZERO;
+        LocalDate anterior = null;
+        for (Object item : cuotas) {
+            if (!(item instanceof Map<?, ?> cuota)) throw badRequest("Cuota inválida");
+            BigDecimal monto = decimal(cuota.get("monto"));
+            LocalDate fecha;
+            try { fecha = LocalDate.parse(String.valueOf(cuota.get("fechaLimite"))); }
+            catch (RuntimeException ex) { throw badRequest("Fecha de cuota inválida"); }
+            if (monto == null || monto.signum() <= 0 || monto.stripTrailingZeros().scale() > 2 || fecha.isBefore(LocalDate.now()) || (anterior != null && !fecha.isAfter(anterior)))
+                throw badRequest("Las cuotas requieren montos positivos y fechas futuras en orden");
+            total = total.add(monto); anterior = fecha;
+        }
+        BigDecimal saldo = jdbc.queryForObject("""
+            SELECT COALESCE(SUM(a.total_amount-COALESCE((SELECT SUM(p.amount) FROM payment_proofs p
+              WHERE p.alicuota_id=a.id AND p.status='APROBADO' AND NOT p.anulada),0)),0)
+            FROM alicuota_obligations a WHERE a.conjunto_id=? AND a.vivienda_id=?
+            """, BigDecimal.class, conjunto, vivienda);
+        if (saldo.signum() <= 0 || total.compareTo(saldo) > 0) throw conflict("El cronograma supera la deuda verificable de la vivienda", null);
         Long id = jdbc.queryForObject("INSERT INTO acuerdos_pago(conjunto_id,vivienda_id,firmado_por,observacion) VALUES (?,?,?,?) RETURNING id", Long.class, conjunto, vivienda, actor, body.get("observacion"));
-        jdbc.update("UPDATE restricciones_mora SET activa=false,levantada_at=CURRENT_TIMESTAMP WHERE conjunto_id=? AND vivienda_id=? AND activa", conjunto, vivienda);
-        return one("SELECT * FROM acuerdos_pago WHERE id=? AND conjunto_id=?", id, conjunto);
+        for (Object item : cuotas) {
+            Map<?, ?> cuota = (Map<?, ?>) item;
+            jdbc.update("INSERT INTO acuerdo_cuotas(acuerdo_id,monto,fecha_limite) VALUES (?,?,?)", id, decimal(cuota.get("monto")), Date.valueOf(LocalDate.parse(cuota.get("fechaLimite").toString())));
+        }
+        jdbc.update("UPDATE restricciones_mora SET activa=false,levantada_at=CURRENT_TIMESTAMP,acuerdo_id=? WHERE conjunto_id=? AND vivienda_id=? AND activa", id, conjunto, vivienda);
+        Map<String, Object> agreement = one("SELECT * FROM acuerdos_pago WHERE id=? AND conjunto_id=?", id, conjunto);
+        agreement.put("cuotas", jdbc.queryForList("SELECT id,monto,fecha_limite,estado FROM acuerdo_cuotas WHERE acuerdo_id=? ORDER BY fecha_limite,id", id));
+        return agreement;
     }
 
     private void requireVerifiedLegacyObligations() {
@@ -372,7 +401,7 @@ public class Sprint2FinanceService {
         String reason = body.getOrDefault("motivo", "Mora pendiente").toString();
         jdbc.update("""
             INSERT INTO restricciones_mora(conjunto_id,vivienda_id,tipo,motivo)
-            VALUES (?,?,?,?) ON CONFLICT (conjunto_id,vivienda_id,tipo,activa) DO UPDATE SET motivo=EXCLUDED.motivo
+            VALUES (?,?,?,?) ON CONFLICT (conjunto_id,vivienda_id,tipo) WHERE activa DO UPDATE SET motivo=EXCLUDED.motivo
             """, conjunto, vivienda, type, reason);
         return one("SELECT * FROM restricciones_mora WHERE conjunto_id=? AND vivienda_id=? AND tipo=? AND activa", conjunto, vivienda, type);
     }

@@ -1,0 +1,435 @@
+package com.condominio.finances.service;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import org.springframework.dao.DataAccessException;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.sql.Date;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Casos de uso añadidos por HU-03 a HU-06. Usa SQL explícito para que la
+ * migración sea compatible con instalaciones que ya contienen las entidades
+ * JPA del sprint 1 y para que cada consulta mantenga el conjunto en el WHERE.
+ */
+@Service
+@Transactional
+public class Sprint2FinanceService {
+    private final JdbcTemplate jdbc;
+    private final ReceiptNumbers receiptNumbers;
+
+    public Sprint2FinanceService(JdbcTemplate jdbc, ReceiptNumbers receiptNumbers) {
+        this.jdbc = jdbc;
+        this.receiptNumbers = receiptNumbers;
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> budgets(int conjunto) {
+        return jdbc.queryForList("""
+            SELECT p.*, COALESCE(json_agg(json_build_object('id',l.id,'rubroId',l.rubro_id,'monto',l.monto))
+                FILTER (WHERE l.id IS NOT NULL), '[]') AS lineas
+            FROM presupuestos_anuales p LEFT JOIN presupuesto_lineas l ON l.presupuesto_id=p.id
+            WHERE p.conjunto_id=? GROUP BY p.id ORDER BY p.anio DESC
+            """, conjunto);
+    }
+
+    public Map<String, Object> createBudget(int conjunto, Map<String, Object> body, String actor) {
+        int year = integer(body, "anio", LocalDate.now().getYear());
+        BigDecimal amount = money(body, "montoAprobado");
+        String acta = required(body, "actaAprobacion");
+        try {
+            Long id = jdbc.queryForObject("""
+                INSERT INTO presupuestos_anuales(conjunto_id,anio,monto_aprobado,acta_aprobacion,creado_por)
+                VALUES (?,?,?,?,?) RETURNING id
+                """, Long.class, conjunto, year, amount, acta, actor);
+            return one("SELECT * FROM presupuestos_anuales WHERE id=? AND conjunto_id=?", id, conjunto);
+        } catch (DataAccessException ex) {
+            throw conflict("Ya existe un presupuesto para el año del conjunto", ex);
+        }
+    }
+
+    public Map<String, Object> addBudgetLine(int conjunto, long budgetId, Map<String, Object> body) {
+        requireExists("SELECT 1 FROM presupuestos_anuales WHERE id=? AND conjunto_id=?", budgetId, conjunto, "Presupuesto no encontrado");
+        long rubro = longValue(body, "rubroId");
+        requireExists("SELECT 1 FROM rubros WHERE id=? AND conjunto_id=? AND activo", rubro, conjunto, "Rubro activo no encontrado");
+        BigDecimal amount = money(body, "monto");
+        jdbc.update("""
+            INSERT INTO presupuesto_lineas(presupuesto_id,rubro_id,monto) VALUES (?,?,?)
+            ON CONFLICT (presupuesto_id,rubro_id) DO UPDATE SET monto=EXCLUDED.monto
+            """, budgetId, rubro, amount);
+        return one("""
+            SELECT l.*, r.codigo, r.nombre FROM presupuesto_lineas l JOIN rubros r ON r.id=l.rubro_id
+            WHERE l.presupuesto_id=? AND r.conjunto_id=? AND l.rubro_id=?
+            """, budgetId, conjunto, rubro);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> rubros(int conjunto) {
+        return jdbc.queryForList("SELECT * FROM rubros WHERE conjunto_id=? ORDER BY activo DESC,codigo", conjunto);
+    }
+
+    public Map<String, Object> createRubro(int conjunto, Map<String, Object> body) {
+        String code = required(body, "codigo");
+        String name = required(body, "nombre");
+        String type = body.getOrDefault("tipo", "EGRESO").toString().toUpperCase();
+        if (!List.of("INGRESO", "EGRESO", "FONDO_RESERVA").contains(type)) throw conflict("Tipo de rubro inválido", null);
+        try {
+            Long id = jdbc.queryForObject("""
+                INSERT INTO rubros(conjunto_id,codigo,nombre,tipo,base_reglamentaria)
+                VALUES (?,?,?,?,?) RETURNING id
+                """, Long.class, conjunto, code, name, type, body.get("baseReglamentaria"));
+            return one("SELECT * FROM rubros WHERE id=? AND conjunto_id=?", id, conjunto);
+        } catch (DataAccessException ex) {
+            throw conflict("El código de rubro ya existe en el conjunto", ex);
+        }
+    }
+
+    public Map<String, Object> setRubroActive(int conjunto, long id, boolean active) {
+        if (jdbc.update("UPDATE rubros SET activo=? WHERE id=? AND conjunto_id=?", active, id, conjunto) == 0)
+            throw notFound("Rubro no encontrado");
+        return one("SELECT * FROM rubros WHERE id=? AND conjunto_id=?", id, conjunto);
+    }
+
+    public Map<String, Object> generateExpensas(int conjunto, Map<String, Object> body,
+                                                List<Map<String, Object>> homes, String actor) {
+        String period = required(body, "periodo");
+        try { YearMonth.parse(period); } catch (RuntimeException ex) { throw conflict("El período debe tener formato YYYY-MM", ex); }
+        LocalDate issue = date(body, "fechaEmision", YearMonth.parse(period).atDay(1));
+        LocalDate due = date(body, "fechaVencimiento", issue.plusDays(10));
+        BigDecimal base = money(body, "valorBase");
+        Long rubro = optionalLong(body, "rubroId");
+        if (rubro != null) requireExists("SELECT 1 FROM rubros WHERE id=? AND conjunto_id=? AND activo AND tipo IN ('INGRESO','FONDO_RESERVA')", rubro, conjunto, "Rubro de cobro activo no encontrado");
+        if (homes == null || homes.isEmpty()) {
+            Map<String, Object> one = new LinkedHashMap<>();
+            one.put("id", body.get("viviendaId")); one.put("unitId", body.getOrDefault("unitId", 0));
+            one.put("unitCode", body.getOrDefault("unitCode", "VIVIENDA")); one.put("residentName", body.get("residentName"));
+            one.put("alicuotaPct", body.getOrDefault("alicuotaPct", 100)); homes = List.of(one);
+        }
+        List<Map<String, Object>> generated = new ArrayList<>();
+        for (Map<String, Object> home : homes) {
+            if (home.get("id") == null && body.get("viviendaId") == null) continue;
+            if (isClosed(conjunto, issue.withDayOfMonth(1))) throw conflict("El período está cerrado y no admite nuevas expensas", null);
+            BigDecimal percent = decimal(home.getOrDefault("alicuotaPct", home.getOrDefault("alicuota", 100)));
+            if (percent == null || percent.signum() <= 0) percent = BigDecimal.valueOf(100);
+            BigDecimal amount = base.multiply(percent).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+            UUID vivienda = uuid(home.get("id"));
+            try {
+                Long id = jdbc.queryForObject("""
+                    INSERT INTO alicuota_obligations(unit_id,conjunto_id,vivienda_id,unit_code,resident_id,resident_name,
+                        period,type,issue_date,due_date,base_amount,late_fee,total_amount,status,created_at,updated_at,rubro_id)
+                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'PENDIENTE',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,?) RETURNING id
+                    """, Long.class, longValue(home, "unitId", 0), conjunto, vivienda,
+                    home.getOrDefault("unitCode", "VIVIENDA").toString(), null, home.get("residentName"), period,
+                    "ORDINARIA", Date.valueOf(issue), Date.valueOf(due), amount, BigDecimal.ZERO, amount, rubro);
+                generated.add(one("SELECT * FROM alicuota_obligations WHERE id=? AND conjunto_id=?", id, conjunto));
+            } catch (DataAccessException ex) {
+                throw conflict("Ya existe una expensa para la vivienda y período indicados", ex);
+            }
+        }
+        return result("periodo", period, "generadas", generated, "generadoPor", actor);
+    }
+
+    public Map<String, Object> createExtraordinary(int conjunto, Map<String, Object> body, String actor) {
+        String period = required(body, "periodo");
+        String acta = required(body, "actaAprobacion");
+        String destination = required(body, "destino");
+        BigDecimal amount = money(body, "monto");
+        LocalDate due = date(body, "fechaLimite", LocalDate.now().plusDays(10));
+        UUID vivienda = uuid(body.get("viviendaId"));
+        if (isClosed(conjunto, due.withDayOfMonth(1))) throw conflict("El período está cerrado", null);
+        Long id = jdbc.queryForObject("""
+            INSERT INTO cuotas_extraordinarias(conjunto_id,vivienda_id,periodo,monto,acta_aprobacion,destino,fecha_limite,created_by)
+            VALUES (?,?,?,?,?,?,?,?) RETURNING id
+            """, Long.class, conjunto, vivienda, period, amount, acta, destination, Date.valueOf(due), actor);
+        if (vivienda != null) {
+            Long obligation = jdbc.queryForObject("""
+                INSERT INTO alicuota_obligations(unit_id,conjunto_id,vivienda_id,unit_code,period,type,issue_date,due_date,
+                    base_amount,late_fee,total_amount,status,created_at,updated_at)
+                VALUES (0,?,?,? ,?,'EXTRAORDINARIA',CURRENT_DATE,?,?,0,?,'PENDIENTE',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP) RETURNING id
+                """, Long.class, conjunto, vivienda, body.getOrDefault("unitCode", "VIVIENDA"), period, Date.valueOf(due), amount, amount);
+            jdbc.update("UPDATE cuotas_extraordinarias SET alicuota_id=? WHERE id=? AND conjunto_id=?", obligation, id, conjunto);
+        }
+        return one("SELECT * FROM cuotas_extraordinarias WHERE id=? AND conjunto_id=?", id, conjunto);
+    }
+
+    public Map<String, Object> closeMonth(int conjunto, String period, String actor) {
+        LocalDate month;
+        try { month = YearMonth.parse(period).atDay(1); } catch (RuntimeException ex) { throw conflict("Período inválido", ex); }
+        try {
+            Long id = jdbc.queryForObject("""
+                INSERT INTO cierres_mensuales(conjunto_id,periodo,cerrado_por) VALUES (?,?,?) RETURNING id
+                """, Long.class, conjunto, Date.valueOf(month), actor);
+            return one("SELECT * FROM cierres_mensuales WHERE id=? AND conjunto_id=?", id, conjunto);
+        } catch (DataAccessException ex) { throw conflict("El mes ya está cerrado", ex); }
+    }
+
+    public Map<String, Object> registerPayment(int conjunto, Map<String, Object> body) {
+        UUID vivienda = uuid(body.get("viviendaId"));
+        if (vivienda == null) throw badRequest("viviendaId es obligatorio para distribuir un pago");
+        BigDecimal amount = money(body, "monto");
+        List<Map<String, Object>> obligations = jdbc.queryForList("""
+            SELECT a.*, a.total_amount - COALESCE((SELECT SUM(p.amount) FROM payment_proofs p
+                WHERE p.alicuota_id=a.id AND p.status='APROBADO' AND NOT p.anulada),0) saldo
+            FROM alicuota_obligations a WHERE a.conjunto_id=? AND a.vivienda_id=? AND a.status <> 'PAGADO'
+            ORDER BY a.due_date,a.id FOR UPDATE
+            """, conjunto, vivienda);
+        BigDecimal remaining = amount; List<Map<String, Object>> created = new ArrayList<>();
+        String reference = required(body, "referencia");
+        for (Map<String, Object> row : obligations) {
+            BigDecimal balance = decimal(row.get("saldo"));
+            if (balance == null || balance.signum() <= 0) continue;
+            BigDecimal allocation = remaining.min(balance);
+            Long paymentId = jdbc.queryForObject("""
+                INSERT INTO payment_proofs(alicuota_id,resident_id,resident_name,amount,reference_number,bank_name,
+                    proof_file_url,payment_date,status,payment_method,concepto,created_at,updated_at)
+                VALUES (?,?,?,?,?,?,?,?,'PENDIENTE_VALIDACION',?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP) RETURNING id
+                """, Long.class, ((Number) row.get("id")).longValue(), body.get("residentId"), body.get("residentName"),
+                allocation, reference + "-" + row.get("period"), body.getOrDefault("banco", "N/D"), body.get("comprobanteUrl"),
+                Date.valueOf(date(body, "fechaPago", LocalDate.now())), body.getOrDefault("formaPago", "TRANSFERENCIA"), body.getOrDefault("concepto", "Pago anticipado"));
+            jdbc.update("INSERT INTO payment_allocations(payment_id,alicuota_id,monto) VALUES (?,?,?)", paymentId, row.get("id"), allocation);
+            created.add(one("SELECT * FROM payment_proofs WHERE id=?", paymentId));
+            remaining = remaining.subtract(allocation);
+            if (remaining.signum() == 0) break;
+        }
+        if (remaining.signum() > 0) throw conflict("El pago supera la cartera pendiente de la vivienda", null);
+        return result("monto", amount, "comprobantes", created);
+    }
+
+    public Map<String, Object> voidPayment(int conjunto, long id, String reason, String actor) {
+        if (reason == null || reason.isBlank()) throw badRequest("El motivo de anulación es obligatorio");
+        int updated = jdbc.update("""
+            UPDATE payment_proofs p SET anulada=true,motivo_anulacion=?,anulada_por=?,anulada_at=CURRENT_TIMESTAMP,status='RECHAZADO'
+            FROM alicuota_obligations a WHERE p.id=? AND p.alicuota_id=a.id AND a.conjunto_id=? AND p.anulada=false
+            """, reason, actor, id, conjunto);
+        if (updated == 0) throw notFound("Comprobante no encontrado o ya anulado");
+        return one("""
+            SELECT p.*, a.conjunto_id, a.vivienda_id, a.period FROM payment_proofs p JOIN alicuota_obligations a ON a.id=p.alicuota_id
+            WHERE p.id=? AND a.conjunto_id=?
+            """, id, conjunto);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> receivables(int conjunto) {
+        return jdbc.queryForList("""
+            SELECT vivienda_id, MIN(due_date) primer_vencimiento,
+              SUM(total_amount - COALESCE((SELECT SUM(p.amount) FROM payment_proofs p WHERE p.alicuota_id=a.id AND p.status='APROBADO' AND NOT p.anulada),0)) saldo,
+              GREATEST(0, CURRENT_DATE-MIN(due_date)) dias_mora
+            FROM alicuota_obligations a WHERE conjunto_id=? AND status <> 'PAGADO'
+            GROUP BY vivienda_id HAVING SUM(total_amount - COALESCE((SELECT SUM(p.amount) FROM payment_proofs p WHERE p.alicuota_id=a.id AND p.status='APROBADO' AND NOT p.anulada),0)) > 0
+            ORDER BY saldo DESC
+            """, conjunto);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> statement(int conjunto, UUID vivienda, String period) {
+        List<Map<String, Object>> rows = jdbc.queryForList("""
+            SELECT a.id,a.period,a.type,a.issue_date,a.due_date,a.base_amount,a.late_fee,a.total_amount,a.status,
+              COALESCE((SELECT SUM(p.amount) FROM payment_proofs p WHERE p.alicuota_id=a.id AND p.status='APROBADO' AND NOT p.anulada),0) pagado,
+              a.total_amount-COALESCE((SELECT SUM(p.amount) FROM payment_proofs p WHERE p.alicuota_id=a.id AND p.status='APROBADO' AND NOT p.anulada),0) saldo
+            FROM alicuota_obligations a WHERE a.conjunto_id=? AND a.vivienda_id=? AND (?::varchar IS NULL OR a.period=?) ORDER BY a.period,a.id
+            """, conjunto, vivienda, period, period);
+        BigDecimal balance = rows.stream().map(r -> decimal(r.get("saldo"))).reduce(BigDecimal.ZERO, BigDecimal::add);
+        return result("viviendaId", vivienda, "periodo", period, "saldo", balance, "obligaciones", rows);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> goodStanding(int conjunto, UUID vivienda) {
+        BigDecimal balance = jdbc.queryForObject("""
+            SELECT COALESCE(SUM(a.total_amount-COALESCE((SELECT SUM(p.amount) FROM payment_proofs p WHERE p.alicuota_id=a.id AND p.status='APROBADO' AND NOT p.anulada),0)),0)
+            FROM alicuota_obligations a WHERE a.conjunto_id=? AND a.vivienda_id=?
+            """, BigDecimal.class, conjunto, vivienda);
+        Integer restrictions = jdbc.queryForObject("SELECT COUNT(*) FROM restricciones_mora WHERE conjunto_id=? AND vivienda_id=? AND activa", Integer.class, conjunto, vivienda);
+        boolean clear = balance == null || balance.signum() == 0;
+        return result("viviendaId", vivienda, "saldoPendiente", balance == null ? BigDecimal.ZERO : balance,
+            "restriccionesActivas", restrictions == null ? 0 : restrictions, "habilitado", clear && restrictions == 0,
+            "certificado", clear && restrictions == 0 ? "CERTIFICADO DE NO ADEUDAR" : null);
+    }
+
+    public Map<String, Object> createAgreement(int conjunto, Map<String, Object> body, String actor) {
+        UUID vivienda = uuid(body.get("viviendaId"));
+        if (vivienda == null) throw badRequest("viviendaId es obligatorio");
+        Long id = jdbc.queryForObject("INSERT INTO acuerdos_pago(conjunto_id,vivienda_id,firmado_por,observacion) VALUES (?,?,?,?) RETURNING id", Long.class, conjunto, vivienda, actor, body.get("observacion"));
+        jdbc.update("UPDATE restricciones_mora SET activa=false,levantada_at=CURRENT_TIMESTAMP WHERE conjunto_id=? AND vivienda_id=? AND activa", conjunto, vivienda);
+        return one("SELECT * FROM acuerdos_pago WHERE id=? AND conjunto_id=?", id, conjunto);
+    }
+
+    public Map<String, Object> createRestriction(int conjunto, Map<String, Object> body) {
+        UUID vivienda = uuid(body.get("viviendaId"));
+        if (vivienda == null) throw badRequest("viviendaId es obligatorio");
+        String type = body.getOrDefault("tipo", "SERVICIOS").toString();
+        String reason = body.getOrDefault("motivo", "Mora pendiente").toString();
+        jdbc.update("""
+            INSERT INTO restricciones_mora(conjunto_id,vivienda_id,tipo,motivo)
+            VALUES (?,?,?,?) ON CONFLICT (conjunto_id,vivienda_id,tipo,activa) DO UPDATE SET motivo=EXCLUDED.motivo
+            """, conjunto, vivienda, type, reason);
+        return one("SELECT * FROM restricciones_mora WHERE conjunto_id=? AND vivienda_id=? AND tipo=? AND activa", conjunto, vivienda, type);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> collectionNotice(int conjunto, UUID vivienda) {
+        return jdbc.queryForList("""
+            SELECT a.period,a.type,a.due_date,a.total_amount,
+              COALESCE((SELECT SUM(p.amount) FROM payment_proofs p WHERE p.alicuota_id=a.id AND p.status='APROBADO' AND NOT p.anulada),0) pagado,
+              a.total_amount-COALESCE((SELECT SUM(p.amount) FROM payment_proofs p WHERE p.alicuota_id=a.id AND p.status='APROBADO' AND NOT p.anulada),0) saldo,
+              CASE WHEN a.period=TO_CHAR(CURRENT_DATE,'YYYY-MM') THEN 'MES_ACTUAL' ELSE 'DEUDA_ANTERIOR' END clasificacion
+            FROM alicuota_obligations a WHERE a.conjunto_id=? AND a.vivienda_id=?
+            AND a.total_amount-COALESCE((SELECT SUM(p.amount) FROM payment_proofs p WHERE p.alicuota_id=a.id AND p.status='APROBADO' AND NOT p.anulada),0) > 0
+            ORDER BY a.period
+            """, conjunto, vivienda);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> paymentHistory(int conjunto, UUID vivienda) {
+        return jdbc.queryForList("""
+            SELECT p.id,p.payment_date,p.amount,p.reference_number,p.payment_method,p.official_receipt_number,p.status,
+              p.anulada,p.motivo_anulacion,a.period,a.vivienda_id
+            FROM payment_proofs p JOIN alicuota_obligations a ON a.id=p.alicuota_id
+            WHERE a.conjunto_id=? AND a.vivienda_id=? ORDER BY p.payment_date DESC,p.id DESC
+            """, conjunto, vivienda);
+    }
+
+    public Map<String, Object> createIncome(int conjunto, Map<String, Object> body, String actor, JsonNode config) {
+        long rubro = longValue(body, "rubroId");
+        requireExists("SELECT 1 FROM rubros WHERE id=? AND conjunto_id=? AND activo AND tipo IN ('INGRESO','FONDO_RESERVA')", rubro, conjunto, "Rubro de ingreso activo no encontrado");
+        LocalDate date = date(body, "fecha", LocalDate.now());
+        if (isClosed(conjunto, date.withDayOfMonth(1))) throw conflict("El período está cerrado", null);
+        String receipt = receiptNumbers.next(conjunto, config, date);
+        Long id = jdbc.queryForObject("""
+            INSERT INTO ingresos(conjunto_id,rubro_id,monto,concepto,fecha_ingreso,forma_pago,numero_recibo)
+            VALUES (?,?,?,?,?,?,?) RETURNING id
+            """, Long.class, conjunto, rubro, money(body, "monto"), required(body, "concepto"), Date.valueOf(date),
+            body.getOrDefault("formaPago", "TRANSFERENCIA"), receipt);
+        return one("SELECT * FROM ingresos WHERE id=? AND conjunto_id=?", id, conjunto);
+    }
+
+    public Map<String, Object> voidIncome(int conjunto, long id, String reason, String actor) {
+        if (reason == null || reason.isBlank()) throw badRequest("El motivo de anulación es obligatorio");
+        if (jdbc.update("UPDATE ingresos SET anulada=true,motivo_anulacion=?,anulada_por=?,anulada_at=CURRENT_TIMESTAMP WHERE id=? AND conjunto_id=? AND NOT anulada", reason, actor, id, conjunto) == 0)
+            throw notFound("Ingreso no encontrado o ya anulado");
+        return one("SELECT * FROM ingresos WHERE id=? AND conjunto_id=?", id, conjunto);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> periodicReport(int conjunto, LocalDate from, LocalDate to) {
+        BigDecimal income = scalar("SELECT COALESCE(SUM(monto),0) FROM ingresos WHERE conjunto_id=? AND NOT anulada AND fecha_ingreso BETWEEN ? AND ?", conjunto, Date.valueOf(from), Date.valueOf(to));
+        BigDecimal expenses = scalar("SELECT COALESCE(SUM(amount),0) FROM expenses WHERE conjunto_id=? AND approval_status='APROBADO' AND expense_date BETWEEN ? AND ?", conjunto, Date.valueOf(from), Date.valueOf(to));
+        BigDecimal collected = scalar("SELECT COALESCE(SUM(p.amount),0) FROM payment_proofs p JOIN alicuota_obligations a ON a.id=p.alicuota_id WHERE a.conjunto_id=? AND p.status='APROBADO' AND NOT p.anulada AND p.payment_date BETWEEN ? AND ?", conjunto, Date.valueOf(from), Date.valueOf(to));
+        BigDecimal portfolio = scalar("SELECT COALESCE(SUM(a.total_amount-COALESCE((SELECT SUM(p.amount) FROM payment_proofs p WHERE p.alicuota_id=a.id AND p.status='APROBADO' AND NOT p.anulada),0)),0) FROM alicuota_obligations a WHERE a.conjunto_id=? AND a.status <> 'PAGADO'", conjunto);
+        return result("desde", from, "hasta", to, "ingresos", income, "pagosExpensas", collected, "egresosAprobados", expenses, "balance", income.add(collected).subtract(expenses), "cartera", portfolio);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> byHome(int conjunto, String period) {
+        return jdbc.queryForList("""
+          SELECT a.vivienda_id,a.period,COUNT(*) obligaciones,SUM(a.total_amount) generado,
+            SUM(COALESCE((SELECT SUM(p.amount) FROM payment_proofs p WHERE p.alicuota_id=a.id AND p.status='APROBADO' AND NOT p.anulada),0)) pagado,
+            SUM(a.total_amount-COALESCE((SELECT SUM(p.amount) FROM payment_proofs p WHERE p.alicuota_id=a.id AND p.status='APROBADO' AND NOT p.anulada),0)) pendiente
+          FROM alicuota_obligations a WHERE a.conjunto_id=? AND (?::varchar IS NULL OR a.period=?) GROUP BY a.vivienda_id,a.period ORDER BY a.period,a.vivienda_id
+          """, conjunto, period, period);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> byRubro(int conjunto, LocalDate from, LocalDate to) {
+        return jdbc.queryForList("""
+          SELECT r.id,r.codigo,r.nombre,r.tipo,
+            COALESCE((SELECT SUM(i.monto) FROM ingresos i WHERE i.rubro_id=r.id AND i.conjunto_id=? AND NOT i.anulada AND i.fecha_ingreso BETWEEN ? AND ?),0) ingresos,
+            COALESCE((SELECT SUM(e.amount) FROM expenses e WHERE e.rubro_id=r.id AND e.conjunto_id=? AND e.approval_status='APROBADO' AND e.expense_date BETWEEN ? AND ?),0) egresos
+          FROM rubros r WHERE r.conjunto_id=? ORDER BY r.codigo
+          """, conjunto, Date.valueOf(from), Date.valueOf(to), conjunto, Date.valueOf(from), Date.valueOf(to), conjunto);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> budgetVsExecuted(int conjunto, int year) {
+        return jdbc.queryForList("""
+          SELECT r.codigo,r.nombre,l.monto presupuesto,
+            COALESCE((SELECT SUM(e.amount) FROM expenses e WHERE e.rubro_id=r.id AND e.conjunto_id=? AND e.approval_status='APROBADO' AND EXTRACT(YEAR FROM e.expense_date)=?),0) ejecutado,
+            l.monto-COALESCE((SELECT SUM(e.amount) FROM expenses e WHERE e.rubro_id=r.id AND e.conjunto_id=? AND e.approval_status='APROBADO' AND EXTRACT(YEAR FROM e.expense_date)=?),0) variacion
+          FROM presupuesto_lineas l JOIN presupuestos_anuales p ON p.id=l.presupuesto_id JOIN rubros r ON r.id=l.rubro_id
+          WHERE p.conjunto_id=? AND p.anio=? ORDER BY r.codigo
+          """, conjunto, year, conjunto, year, conjunto, year);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> journal(int conjunto, LocalDate from, LocalDate to) {
+        return jdbc.queryForList("""
+          SELECT fecha, tipo, concepto, monto, rubro_id, referencia FROM (
+            SELECT i.fecha_ingreso fecha,'INGRESO' tipo,i.concepto,i.monto,i.rubro_id,i.numero_recibo referencia FROM ingresos i WHERE i.conjunto_id=? AND NOT i.anulada AND i.fecha_ingreso BETWEEN ? AND ?
+            UNION ALL
+            SELECT e.expense_date,'EGRESO',e.description,e.amount,e.rubro_id,COALESCE(e.expense_number,e.invoice_number) FROM expenses e WHERE e.conjunto_id=? AND e.approval_status='APROBADO' AND e.expense_date BETWEEN ? AND ?
+          ) x ORDER BY fecha,tipo
+          """, conjunto, Date.valueOf(from), Date.valueOf(to), conjunto, Date.valueOf(from), Date.valueOf(to));
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> annualReport(int conjunto, int year) {
+        return periodicReport(conjunto, LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31));
+    }
+
+    private boolean isClosed(int conjunto, LocalDate month) {
+        Integer count = jdbc.queryForObject("SELECT COUNT(*) FROM cierres_mensuales WHERE conjunto_id=? AND periodo=?", Integer.class, conjunto, Date.valueOf(month.withDayOfMonth(1)));
+        return count != null && count > 0;
+    }
+
+    private Map<String, Object> one(String sql, Object... args) {
+        try { return jdbc.queryForMap(sql, args); } catch (DataAccessException ex) { throw notFound("Registro no encontrado"); }
+    }
+
+    private void requireExists(String sql, Object a, Object b, String message) {
+        Integer count = jdbc.queryForObject("SELECT COUNT(*) FROM (" + sql + ") x", Integer.class, a, b);
+        if (count == null || count == 0) throw notFound(message);
+    }
+
+    private BigDecimal scalar(String sql, Object... args) {
+        BigDecimal value = jdbc.queryForObject(sql, BigDecimal.class, args);
+        return value == null ? BigDecimal.ZERO : value;
+    }
+
+    private Map<String, Object> result(Object... values) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        for (int i = 0; i + 1 < values.length; i += 2) result.put(values[i].toString(), values[i + 1]);
+        return result;
+    }
+
+    private String required(Map<String, Object> body, String key) {
+        Object value = body.get(key);
+        if (value == null || value.toString().isBlank()) throw badRequest(key + " es obligatorio");
+        return value.toString();
+    }
+
+    private BigDecimal money(Map<String, Object> body, String key) {
+        BigDecimal value = decimal(body.get(key));
+        if (value == null || value.signum() <= 0) throw badRequest(key + " debe ser mayor que cero");
+        return value.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private BigDecimal decimal(Object value) {
+        if (value == null) return null;
+        try { return new BigDecimal(value.toString()); } catch (RuntimeException ex) { throw badRequest("Valor numérico inválido"); }
+    }
+
+    private int integer(Map<String, Object> body, String key, int fallback) {
+        Object value = body.get(key); return value == null ? fallback : Integer.parseInt(value.toString());
+    }
+    private long longValue(Map<String, Object> body, String key) { return longValue(body, key, 0); }
+    private long longValue(Map<String, Object> body, String key, long fallback) { Object value = body.get(key); return value == null ? fallback : Long.parseLong(value.toString()); }
+    private Long optionalLong(Map<String, Object> body, String key) { Object value = body.get(key); return value == null ? null : Long.valueOf(value.toString()); }
+    private LocalDate date(Map<String, Object> body, String key, LocalDate fallback) { Object value = body.get(key); return value == null ? fallback : LocalDate.parse(value.toString()); }
+    private UUID uuid(Object value) { if (value == null || value.toString().isBlank()) return null; try { return UUID.fromString(value.toString()); } catch (RuntimeException ex) { throw badRequest("viviendaId inválido"); } }
+    private ResponseStatusException badRequest(String message) { return new ResponseStatusException(HttpStatus.BAD_REQUEST, message); }
+    private ResponseStatusException notFound(String message) { return new ResponseStatusException(HttpStatus.NOT_FOUND, message); }
+    private ResponseStatusException conflict(String message, Throwable cause) { return cause == null ? new ResponseStatusException(HttpStatus.CONFLICT, message) : new ResponseStatusException(HttpStatus.CONFLICT, message, cause); }
+}

@@ -62,6 +62,8 @@ public class Expense {
     private String expenseNumber;
     @Column(name = "check_number", length = 50)
     private String checkNumber;
+    @Column(name = "rubro_id")
+    private Long rubroId;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
@@ -130,6 +132,8 @@ public class Expense {
     public void setExpenseNumber(String expenseNumber) { this.expenseNumber = expenseNumber; }
     public String getCheckNumber() { return checkNumber; }
     public void setCheckNumber(String checkNumber) { this.checkNumber = checkNumber; }
+    public Long getRubroId() { return rubroId; }
+    public void setRubroId(Long rubroId) { this.rubroId = rubroId; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

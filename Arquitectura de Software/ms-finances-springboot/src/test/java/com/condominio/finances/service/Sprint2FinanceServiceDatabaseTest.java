@@ -1,0 +1,67 @@
+package com.condominio.finances.service;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** Recorrido de aceptación aislado de HU-03/HU-04/HU-06 contra PostgreSQL. */
+@EnabledIfEnvironmentVariable(named = "SGC_FINANCE_DATABASE_TEST", matches = "true")
+@SpringBootTest(properties = {"app.seed-enabled=false", "spring.jpa.hibernate.ddl-auto=validate"})
+@Transactional
+class Sprint2FinanceServiceDatabaseTest {
+    @Autowired Sprint2FinanceService sprint2;
+    @Autowired JdbcTemplate jdbc;
+    @MockBean ConjuntoAuthorization authorization;
+    @MockBean MaintenanceBackupClient maintenance;
+
+    @Test
+    void presupuestoExpensasAnticipoCierreCarteraYReportes() {
+        int conjunto = 901;
+        String actor = "admin-sprint2";
+        Map<String, Object> rubroBody = new LinkedHashMap<>(Map.of("codigo", "ORD-901", "nombre", "Expensas ordinarias", "tipo", "INGRESO"));
+        Map<String, Object> rubro = sprint2.createRubro(conjunto, rubroBody);
+        assertEquals("ORD-901", rubro.get("codigo"));
+
+        Map<String, Object> budget = sprint2.createBudget(conjunto, new LinkedHashMap<>(Map.of(
+                "anio", 2026, "montoAprobado", 12000, "actaAprobacion", "ACTA-901")), actor);
+        sprint2.addBudgetLine(conjunto, ((Number) budget.get("id")).longValue(), new LinkedHashMap<>(Map.of(
+                "rubroId", ((Number) rubro.get("id")).longValue(), "monto", 12000)));
+
+        UUID vivienda = UUID.randomUUID();
+        Map<String, Object> home = new LinkedHashMap<>();
+        home.put("id", vivienda); home.put("unitId", 1); home.put("unitCode", "901-A"); home.put("alicuotaPct", 100); home.put("residentName", "Residente");
+        Map<String, Object> first = new LinkedHashMap<>(Map.of("periodo", "2026-03", "valorBase", 100, "rubroId", rubro.get("id")));
+        sprint2.generateExpensas(conjunto, first, List.of(home), actor);
+        Map<String, Object> second = new LinkedHashMap<>(Map.of("periodo", "2026-04", "valorBase", 100, "rubroId", rubro.get("id")));
+        sprint2.generateExpensas(conjunto, second, List.of(home), actor);
+
+        Map<String, Object> payment = new LinkedHashMap<>(Map.of("viviendaId", vivienda, "monto", 150, "referencia", "ADV-901", "banco", "Banco", "formaPago", "TRANSFERENCIA"));
+        Map<String, Object> distributed = sprint2.registerPayment(conjunto, payment);
+        assertEquals(2, ((List<?>) distributed.get("comprobantes")).size());
+        jdbc.update("UPDATE payment_proofs SET status='APROBADO',reviewed_at=CURRENT_TIMESTAMP WHERE reference_number LIKE 'ADV-901%'");
+        Map<String, Object> statement = sprint2.statement(conjunto, vivienda, null);
+        assertEquals(0, new BigDecimal(statement.get("saldo").toString()).compareTo(new BigDecimal("50.00")));
+
+        Map<String, Object> report = sprint2.periodicReport(conjunto, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31));
+        assertEquals(0, new BigDecimal(report.get("cartera").toString()).compareTo(new BigDecimal("50.00")));
+        assertEquals(2, sprint2.byHome(conjunto, null).size());
+        sprint2.closeMonth(conjunto, "2026-04", actor);
+        assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                () -> sprint2.generateExpensas(conjunto, second, List.of(home), actor));
+    }
+}

@@ -74,6 +74,20 @@ public class ConjuntoAuthorization {
         }
     }
 
+    /** Viviendas verificadas por Catastro para generar expensas de todo el conjunto. */
+    public JsonNode viviendas(String authorization) {
+        try {
+            JsonNode response = properties.get().uri("/api/v1/catastro/viviendas")
+                    .header("Authorization", authorization).retrieve().body(JsonNode.class);
+            if (response == null || !response.isArray()) {
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Viviendas no verificables");
+            }
+            return response;
+        } catch (RestClientException ex) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "No se pudo consultar las viviendas", ex);
+        }
+    }
+
     private int activeConjunto(String authorization, boolean adminRequired) {
         if (authorization == null || !authorization.regionMatches(true, 0, "Bearer ", 0, 7)) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Se requiere autenticación");

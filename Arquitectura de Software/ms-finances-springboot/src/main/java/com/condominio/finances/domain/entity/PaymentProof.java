@@ -62,6 +62,14 @@ public class PaymentProof {
 
     @Column(name = "updated_at")
     private LocalDateTime updatedAt = LocalDateTime.now();
+    @Column(name = "payment_method", nullable = false, length = 30)
+    private String paymentMethod = "TRANSFERENCIA";
+    @Column(name = "concepto", length = 250)
+    private String concept;
+    @Column(nullable = false)
+    private boolean anulada = false;
+    @Column(name = "motivo_anulacion", length = 500)
+    private String voidReason;
 
     public PaymentProof() {
     }
@@ -135,5 +143,13 @@ public class PaymentProof {
 
     public LocalDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
+    public String getPaymentMethod() { return paymentMethod; }
+    public void setPaymentMethod(String paymentMethod) { this.paymentMethod = paymentMethod; }
+    public String getConcept() { return concept; }
+    public void setConcept(String concept) { this.concept = concept; }
+    public boolean isAnulada() { return anulada; }
+    public void setAnulada(boolean anulada) { this.anulada = anulada; }
+    public String getVoidReason() { return voidReason; }
+    public void setVoidReason(String voidReason) { this.voidReason = voidReason; }
 }
 

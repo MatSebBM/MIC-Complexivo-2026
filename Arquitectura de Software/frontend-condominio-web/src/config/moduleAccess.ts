@@ -30,7 +30,7 @@ export const moduleAccess = {
   },
   finances: {
     roles: roles('ADMIN', 'PRESIDENTE', 'TESORERO'),
-    tabs: { validations: roles('ADMIN', 'PRESIDENTE', 'TESORERO'), obligations: roles('ADMIN', 'PRESIDENTE', 'TESORERO'), expenses: roles('ADMIN', 'PRESIDENTE', 'TESORERO') },
+    tabs: { validations: roles('ADMIN', 'PRESIDENTE', 'TESORERO'), obligations: roles('ADMIN', 'PRESIDENTE', 'TESORERO'), expenses: roles('ADMIN', 'PRESIDENTE', 'TESORERO'), budget: roles('ADMIN', 'PRESIDENTE', 'TESORERO'), reports: roles('ADMIN', 'PRESIDENTE', 'TESORERO') },
   },
   propertyExtras: {
     roles: roles('ADMIN'),

@@ -14,6 +14,8 @@ import com.condominio.finances.service.FinancesService;
 import com.condominio.finances.service.ReceiptNumbers;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.http.HttpStatus;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,6 +37,8 @@ public class FinancesServiceImpl implements FinancesService {
     private final PaymentProofRepository paymentRepo;
     private final ExpenseRepository expenseRepo;
     private final ReceiptNumbers receiptNumbers;
+    @Autowired(required = false)
+    private JdbcTemplate jdbc;
 
     public FinancesServiceImpl(AlicuotaObligationRepository alicuotaRepo,
                                PaymentProofRepository paymentRepo,
@@ -243,6 +247,8 @@ public class FinancesServiceImpl implements FinancesService {
                 dto.proofFileUrl(),
                 paymentDate
         );
+        proof.setPaymentMethod(dto.paymentMethod() == null || dto.paymentMethod().isBlank() ? "TRANSFERENCIA" : dto.paymentMethod().toUpperCase());
+        proof.setConcept(dto.concept());
 
         return paymentRepo.save(proof);
     }
@@ -325,12 +331,26 @@ public class FinancesServiceImpl implements FinancesService {
         expense.setConjuntoId(conjuntoId);
         expense.setPaymentMethod(dto.paymentMethod() == null || dto.paymentMethod().isBlank() ? "TRANSFERENCIA" : dto.paymentMethod().toUpperCase());
         expense.setAuthorizedBy(actorName);
+        expense.setRubroId(resolveExpenseRubro(dto.rubroId(), dto.category().name(), conjuntoId));
         expense.setRequiredApprovalRole(requiredApprovalRole(dto.amount(), versiones, expenseDate));
         expense.setExpenseNumber(receiptNumbers.next(conjuntoId, versiones, expenseDate, "EGRESO", "numero_inicial_egreso", "EGR-"));
         if ("CHEQUE".equals(expense.getPaymentMethod())) {
             expense.setCheckNumber(receiptNumbers.next(conjuntoId, versiones, expenseDate, "CHEQUE", "numero_inicial_cheque", "CHQ-"));
         }
         return expenseRepo.save(expense);
+    }
+
+    /** Los clientes antiguos no enviaban rubro: se les asigna uno heredado activo. */
+    private Long resolveExpenseRubro(Long requested, String category, int conjuntoId) {
+        if (jdbc == null) return requested;
+        if (requested != null) {
+            Integer exists = jdbc.queryForObject("SELECT COUNT(*) FROM rubros WHERE id=? AND conjunto_id=? AND activo AND tipo IN ('EGRESO','FONDO_RESERVA')", Integer.class, requested, conjuntoId);
+            if (exists == null || exists == 0) throw new ResponseStatusException(HttpStatus.CONFLICT, "El rubro de egreso no existe o está inactivo");
+            return requested;
+        }
+        String code = "LEGACY_" + category;
+        jdbc.update("INSERT INTO rubros(conjunto_id,codigo,nombre,tipo,base_reglamentaria) VALUES (?,?,?,'EGRESO',?) ON CONFLICT (conjunto_id,codigo) DO NOTHING", conjuntoId, code, category, "Categoría heredada del sprint 1");
+        return jdbc.queryForObject("SELECT id FROM rubros WHERE conjunto_id=? AND codigo=? AND activo", Long.class, conjuntoId, code);
     }
 
     @Override

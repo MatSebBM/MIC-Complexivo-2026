@@ -63,8 +63,8 @@ export const FinancesView: React.FC = () => {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get('tab');
-  const activeTab: 'validations' | 'obligations' | 'expenses' = requestedTab === 'obligations' || requestedTab === 'expenses' ? requestedTab : 'validations';
-  const setActiveTab = (tab: 'validations' | 'obligations' | 'expenses') => {
+  const activeTab: 'validations' | 'obligations' | 'expenses' | 'budget' | 'reports' = ['obligations', 'expenses', 'budget', 'reports'].includes(requestedTab || '') ? requestedTab as 'obligations' | 'expenses' | 'budget' | 'reports' : 'validations';
+  const setActiveTab = (tab: 'validations' | 'obligations' | 'expenses' | 'budget' | 'reports') => {
     const next = new URLSearchParams(searchParams);
     next.set('tab', tab);
     setSearchParams(next);
@@ -73,6 +73,8 @@ export const FinancesView: React.FC = () => {
   const [alicuotas, setAlicuotas] = useState<Alicuota[]>([]);
   const [payments, setPayments] = useState<PaymentProof[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [budgets, setBudgets] = useState<Record<string, unknown>[]>([]);
+  const [periodicReport, setPeriodicReport] = useState<Record<string, number> | null>(null);
   const [loading, setLoading] = useState(true);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -114,16 +116,20 @@ export const FinancesView: React.FC = () => {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [sumRes, aliRes, payRes, expRes] = await Promise.all([
+      const [sumRes, aliRes, payRes, expRes, budgetRes, reportRes] = await Promise.all([
         apiClient.get('/finances/summary'),
         apiClient.get('/alicuotas'),
         apiClient.get('/payments'),
         apiClient.get('/expenses'),
+        apiClient.get('/sprint2/presupuestos'),
+        apiClient.get('/sprint2/reportes/periodico', { params: { desde: `${new Date().getFullYear()}-01-01`, hasta: `${new Date().getFullYear()}-12-31` } }),
       ]);
       setSummary(sumRes.data);
       setAlicuotas(aliRes.data);
       setPayments(payRes.data);
       setExpenses(expRes.data);
+      setBudgets(budgetRes.data);
+      setPeriodicReport(reportRes.data);
     } catch {
       setActionError('Error al sincronizar datos financieros');
     } finally {
@@ -136,12 +142,12 @@ export const FinancesView: React.FC = () => {
   }, []);
 
   const handleApplyLateFees = async () => {
-    if (!window.confirm('¿Desea aplicar automáticamente el 20% de recargo por mora a todas las alícuotas vencidas impagas?')) {
+    if (!window.confirm('¿Desea aplicar la mora configurada para este conjunto a todas las alícuotas vencidas impagas?')) {
       return;
     }
     try {
       const res = await apiClient.post('/alicuotas/apply-late-fees');
-      setActionSuccess(res.data.message || 'Mora del 20% aplicada correctamente');
+      setActionSuccess(res.data.message || 'Mora configurada aplicada correctamente');
       fetchData();
     } catch {
       setActionError('No se pudo aplicar la mora estatutaria');
@@ -248,7 +254,7 @@ export const FinancesView: React.FC = () => {
             type="button"
           >
             <i className="bi bi-percent"></i>
-            <span>Aplicar Mora 20%</span>
+            <span>Aplicar mora configurada</span>
           </button>
           <button
             onClick={() => setCreateAliModalOpen(true)}
@@ -351,7 +357,7 @@ export const FinancesView: React.FC = () => {
         onKeyDown={(event) => {
           if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
           event.preventDefault();
-          const tabs = ['validations', 'obligations', 'expenses'] as const;
+          const tabs = ['validations', 'obligations', 'expenses', 'budget', 'reports'] as const;
           const index = tabs.indexOf(activeTab);
           const nextIndex = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
           setActiveTab(tabs[nextIndex]);
@@ -376,6 +382,16 @@ export const FinancesView: React.FC = () => {
             {summary && summary.pendingValidationCount > 0 && (
               <span className="badge bg-danger ms-1">{summary.pendingValidationCount}</span>
             )}
+          </button>
+        </li>
+        <li className="nav-item">
+          <button className={`nav-link small fw-semibold d-flex align-items-center gap-2 ${activeTab === 'budget' ? 'active bg-primary text-white' : 'text-secondary'}`} onClick={() => setActiveTab('budget')} type="button" role="tab" aria-selected={activeTab === 'budget'}>
+            <i className="bi bi-clipboard2-data"></i><span>Presupuesto y rubros ({budgets.length})</span>
+          </button>
+        </li>
+        <li className="nav-item">
+          <button className={`nav-link small fw-semibold d-flex align-items-center gap-2 ${activeTab === 'reports' ? 'active bg-primary text-white' : 'text-secondary'}`} onClick={() => setActiveTab('reports')} type="button" role="tab" aria-selected={activeTab === 'reports'}>
+            <i className="bi bi-bar-chart-line"></i><span>Informes económicos</span>
           </button>
         </li>
         <li className="nav-item">
@@ -648,6 +664,20 @@ export const FinancesView: React.FC = () => {
                   </table>
                 </div>
               </div>
+            </div>
+          )}
+          {activeTab === 'budget' && (
+            <div className="card shadow-xs border-0 rounded-3">
+              <div className="card-header bg-white py-3"><h6 className="mb-0 fw-bold">Presupuesto anual y catálogo de rubros</h6></div>
+              <div className="card-body">
+                {budgets.length === 0 ? <p className="text-secondary small mb-0">No hay un presupuesto vigente registrado.</p> : budgets.map((budget) => <div className="border rounded p-3 mb-2" key={String(budget.id)}><div className="fw-semibold">Año {String(budget.anio)} · ${Number(budget.monto_aprobado || 0).toFixed(2)}</div><small className="text-secondary">Acta: {String(budget.acta_aprobacion || '—')}</small></div>)}
+              </div>
+            </div>
+          )}
+          {activeTab === 'reports' && (
+            <div className="card shadow-xs border-0 rounded-3">
+              <div className="card-header bg-white py-3"><h6 className="mb-0 fw-bold">Informe económico del año en curso</h6></div>
+              <div className="card-body"><div className="row g-3 small"><div className="col-md-3"><span className="text-secondary d-block">Ingresos</span><strong>${Number(periodicReport?.ingresos || 0).toFixed(2)}</strong></div><div className="col-md-3"><span className="text-secondary d-block">Pagos de expensas</span><strong>${Number(periodicReport?.pagosExpensas || 0).toFixed(2)}</strong></div><div className="col-md-3"><span className="text-secondary d-block">Egresos aprobados</span><strong className="text-danger">${Number(periodicReport?.egresosAprobados || 0).toFixed(2)}</strong></div><div className="col-md-3"><span className="text-secondary d-block">Cartera</span><strong className="text-warning">${Number(periodicReport?.cartera || 0).toFixed(2)}</strong></div></div><p className="text-secondary small mt-3 mb-0">El informe detallado por rubro se puede exportar desde <code>/api/v1/sprint2/reportes/rubros</code>.</p></div>
             </div>
           )}
         </>

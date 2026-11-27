@@ -33,13 +33,24 @@ public class BackupController {
         jdbc.queryForObject("SELECT pg_advisory_xact_lock(hashtext('sgc_backup_write_gate'))", Object.class);
         Boolean legacy = jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM alicuota_obligations WHERE conjunto_id IS NULL OR vivienda_id IS NULL) OR EXISTS (SELECT 1 FROM expenses WHERE conjunto_id IS NULL)", Boolean.class);
         if (Boolean.TRUE.equals(legacy)) throw new ResponseStatusException(HttpStatus.CONFLICT, "Hay registros financieros sin ámbito verificado");
-        var tables = Map.of(
-                "alicuota_obligations", rows("SELECT to_jsonb(a)::text FROM alicuota_obligations a WHERE conjunto_id=?", conjunto),
-                "payment_proofs", rows("SELECT to_jsonb(p)::text FROM payment_proofs p JOIN alicuota_obligations a ON a.id=p.alicuota_id WHERE a.conjunto_id=?", conjunto),
-                "expenses", rows("SELECT to_jsonb(e)::text FROM expenses e WHERE conjunto_id=?", conjunto),
-                "comprobante_secuencias", rows("SELECT to_jsonb(s)::text FROM comprobante_secuencias s WHERE conjunto_id=?", conjunto));
+        var tables = Map.ofEntries(
+                Map.entry("alicuota_obligations", rows("SELECT to_jsonb(a)::text FROM alicuota_obligations a WHERE conjunto_id=?", conjunto)),
+                Map.entry("payment_proofs", rows("SELECT to_jsonb(p)::text FROM payment_proofs p JOIN alicuota_obligations a ON a.id=p.alicuota_id WHERE a.conjunto_id=?", conjunto)),
+                Map.entry("expenses", rows("SELECT to_jsonb(e)::text FROM expenses e WHERE conjunto_id=?", conjunto)),
+                Map.entry("comprobante_secuencias", rows("SELECT to_jsonb(s)::text FROM comprobante_secuencias s WHERE conjunto_id=?", conjunto)),
+                Map.entry("presupuestos_anuales", rows("SELECT to_jsonb(p)::text FROM presupuestos_anuales p WHERE conjunto_id=?", conjunto)),
+                Map.entry("rubros", rows("SELECT to_jsonb(r)::text FROM rubros r WHERE conjunto_id=?", conjunto)),
+                Map.entry("presupuesto_lineas", rows("SELECT to_jsonb(l)::text FROM presupuesto_lineas l JOIN presupuestos_anuales p ON p.id=l.presupuesto_id WHERE p.conjunto_id=?", conjunto)),
+                Map.entry("cierres_mensuales", rows("SELECT to_jsonb(c)::text FROM cierres_mensuales c WHERE conjunto_id=?", conjunto)),
+                Map.entry("cuotas_extraordinarias", rows("SELECT to_jsonb(c)::text FROM cuotas_extraordinarias c WHERE conjunto_id=?", conjunto)),
+                Map.entry("ingresos", rows("SELECT to_jsonb(i)::text FROM ingresos i WHERE conjunto_id=?", conjunto)),
+                Map.entry("payment_allocations", rows("SELECT to_jsonb(x)::text FROM payment_allocations x JOIN alicuota_obligations a ON a.id=x.alicuota_id WHERE a.conjunto_id=?", conjunto)),
+                Map.entry("acuerdos_pago", rows("SELECT to_jsonb(a)::text FROM acuerdos_pago a WHERE conjunto_id=?", conjunto)),
+                Map.entry("acuerdo_cuotas", rows("SELECT to_jsonb(c)::text FROM acuerdo_cuotas c JOIN acuerdos_pago a ON a.id=c.acuerdo_id WHERE a.conjunto_id=?", conjunto)),
+                Map.entry("restricciones_mora", rows("SELECT to_jsonb(r)::text FROM restricciones_mora r WHERE conjunto_id=?", conjunto)),
+                Map.entry("fondo_reserva_movimientos", rows("SELECT to_jsonb(f)::text FROM fondo_reserva_movimientos f WHERE conjunto_id=?", conjunto)));
         JsonNode maintenanceTables = maintenance.export(token, conjunto);
-        return Map.of("version", 3, "conjunto_id", conjunto, "tablas", tables, "mantenimiento", maintenanceTables);
+        return Map.of("version", 4, "conjunto_id", conjunto, "tablas", tables, "mantenimiento", maintenanceTables);
     }
 
     private List<JsonNode> rows(String sql, int conjunto) {

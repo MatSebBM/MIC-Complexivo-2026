@@ -4,6 +4,10 @@ Rama: `feat/sprint-2` · historias HU-03, HU-04, HU-05 y HU-06 · RF-17 a RF-46.
 
 **Estado de revisión:** esta matriz identifica código y pruebas, pero no acredita por sí sola la aceptación completa. En particular, muchos endpoints aún no tienen recorrido completo en la interfaz, y deben verificarse los criterios de las historias, los permisos y la ejecución con datos reales antes de cerrar el sprint. Las referencias a `mvn test` no sustituyen pruebas individuales para cada requisito.
 
+Brechas confirmadas al contrastar las historias: RF-21 no exige cerrar el mes anterior antes de generar el siguiente; RF-22 no separa automáticamente el porcentaje configurado; RF-28 rechaza un pago superior a las obligaciones ya generadas, por lo que aún no cubre meses futuros; RF-31 y RF-32 no integran restricciones con reservas/votaciones ni restauran restricciones por incumplimiento; RF-32 aún no registra el cronograma; RF-40 no incluye reimpresión; RF-43 permite descargar el CSV pero aún requiere visualización equivalente en pantalla; RF-45 requiere un resumen del diario además de su detalle. Estas brechas permanecen abiertas aunque la tabla siguiente identifique endpoints o tablas relacionadas.
+
+Los informes por rubro y diario incluyen ahora pagos de expensas aprobados y no anulados; el presupuesto contra ejecutado incluye variación porcentual. `Sprint2FinanceServiceDatabaseTest` comprueba estos valores contra PostgreSQL aislado.
+
 La migración `ms-finances-springboot/migrations/005_sprint2_finanzas.sql` es incremental: crea las tablas nuevas y agrega columnas con `IF NOT EXISTS`, por lo que no reemplaza datos del sprint 1. Todas las consultas de la API Sprint 2 reciben el `conjunto_id` desde la sesión vigente; no se acepta el conjunto enviado por el cliente.
 
 | Requisito | Evidencia implementada | Verificación |

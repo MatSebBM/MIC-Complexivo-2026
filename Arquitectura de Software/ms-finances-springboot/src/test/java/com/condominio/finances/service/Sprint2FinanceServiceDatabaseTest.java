@@ -71,6 +71,10 @@ class Sprint2FinanceServiceDatabaseTest {
         Map<String, Object> report = sprint2.periodicReport(conjunto, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31));
         assertEquals(0, new BigDecimal(report.get("cartera").toString()).compareTo(new BigDecimal("50.00")));
         assertEquals(2, sprint2.byHome(conjunto, null).size());
+        var byRubro = sprint2.byRubro(conjunto, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31));
+        assertEquals(0, new BigDecimal("150.00").compareTo((BigDecimal) byRubro.get(0).get("ingresos")));
+        assertEquals(2, sprint2.journal(conjunto, LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31)).size());
+        assertEquals(0, new BigDecimal("100.00").compareTo((BigDecimal) sprint2.budgetVsExecuted(conjunto, 2026).get(0).get("variacion_pct")));
         sprint2.closeMonth(conjunto, "2026-04", actor);
         assertThrows(org.springframework.web.server.ResponseStatusException.class,
                 () -> sprint2.generateExpensas(conjunto, second, List.of(home), actor));

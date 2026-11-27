@@ -354,10 +354,12 @@ public class Sprint2FinanceService {
     public List<Map<String, Object>> byRubro(int conjunto, LocalDate from, LocalDate to) {
         return jdbc.queryForList("""
           SELECT r.id,r.codigo,r.nombre,r.tipo,
-            COALESCE((SELECT SUM(i.monto) FROM ingresos i WHERE i.rubro_id=r.id AND i.conjunto_id=? AND NOT i.anulada AND i.fecha_ingreso BETWEEN ? AND ?),0) ingresos,
+            COALESCE((SELECT SUM(i.monto) FROM ingresos i WHERE i.rubro_id=r.id AND i.conjunto_id=? AND NOT i.anulada AND i.fecha_ingreso BETWEEN ? AND ?),0)
+            + COALESCE((SELECT SUM(p.amount) FROM payment_proofs p JOIN alicuota_obligations a ON a.id=p.alicuota_id
+                WHERE a.rubro_id=r.id AND a.conjunto_id=? AND p.status='APROBADO' AND NOT p.anulada AND p.payment_date BETWEEN ? AND ?),0) ingresos,
             COALESCE((SELECT SUM(e.amount) FROM expenses e WHERE e.rubro_id=r.id AND e.conjunto_id=? AND e.approval_status='APROBADO' AND e.expense_date BETWEEN ? AND ?),0) egresos
           FROM rubros r WHERE r.conjunto_id=? ORDER BY r.codigo
-          """, conjunto, Date.valueOf(from), Date.valueOf(to), conjunto, Date.valueOf(from), Date.valueOf(to), conjunto);
+          """, conjunto, Date.valueOf(from), Date.valueOf(to), conjunto, Date.valueOf(from), Date.valueOf(to), conjunto, Date.valueOf(from), Date.valueOf(to), conjunto);
     }
 
     @Transactional(readOnly = true)
@@ -365,10 +367,11 @@ public class Sprint2FinanceService {
         return jdbc.queryForList("""
           SELECT r.codigo,r.nombre,l.monto presupuesto,
             COALESCE((SELECT SUM(e.amount) FROM expenses e WHERE e.rubro_id=r.id AND e.conjunto_id=? AND e.approval_status='APROBADO' AND EXTRACT(YEAR FROM e.expense_date)=?),0) ejecutado,
-            l.monto-COALESCE((SELECT SUM(e.amount) FROM expenses e WHERE e.rubro_id=r.id AND e.conjunto_id=? AND e.approval_status='APROBADO' AND EXTRACT(YEAR FROM e.expense_date)=?),0) variacion
+            l.monto-COALESCE((SELECT SUM(e.amount) FROM expenses e WHERE e.rubro_id=r.id AND e.conjunto_id=? AND e.approval_status='APROBADO' AND EXTRACT(YEAR FROM e.expense_date)=?),0) variacion,
+            ROUND(100 * (l.monto-COALESCE((SELECT SUM(e.amount) FROM expenses e WHERE e.rubro_id=r.id AND e.conjunto_id=? AND e.approval_status='APROBADO' AND EXTRACT(YEAR FROM e.expense_date)=?),0)) / NULLIF(l.monto,0),2) variacion_pct
           FROM presupuesto_lineas l JOIN presupuestos_anuales p ON p.id=l.presupuesto_id JOIN rubros r ON r.id=l.rubro_id
           WHERE p.conjunto_id=? AND p.anio=? ORDER BY r.codigo
-          """, conjunto, year, conjunto, year, conjunto, year);
+          """, conjunto, year, conjunto, year, conjunto, year, conjunto, year);
     }
 
     @Transactional(readOnly = true)
@@ -377,9 +380,11 @@ public class Sprint2FinanceService {
           SELECT fecha, tipo, concepto, monto, rubro_id, referencia FROM (
             SELECT i.fecha_ingreso fecha,'INGRESO' tipo,i.concepto,i.monto,i.rubro_id,i.numero_recibo referencia FROM ingresos i WHERE i.conjunto_id=? AND NOT i.anulada AND i.fecha_ingreso BETWEEN ? AND ?
             UNION ALL
+            SELECT p.payment_date,'COBRO_EXPENSA',COALESCE(p.concepto,'Pago de expensa'),p.amount,a.rubro_id,p.official_receipt_number FROM payment_proofs p JOIN alicuota_obligations a ON a.id=p.alicuota_id WHERE a.conjunto_id=? AND p.status='APROBADO' AND NOT p.anulada AND p.payment_date BETWEEN ? AND ?
+            UNION ALL
             SELECT e.expense_date,'EGRESO',e.description,e.amount,e.rubro_id,COALESCE(e.expense_number,e.invoice_number) FROM expenses e WHERE e.conjunto_id=? AND e.approval_status='APROBADO' AND e.expense_date BETWEEN ? AND ?
           ) x ORDER BY fecha,tipo
-          """, conjunto, Date.valueOf(from), Date.valueOf(to), conjunto, Date.valueOf(from), Date.valueOf(to));
+          """, conjunto, Date.valueOf(from), Date.valueOf(to), conjunto, Date.valueOf(from), Date.valueOf(to), conjunto, Date.valueOf(from), Date.valueOf(to));
     }
 
     @Transactional(readOnly = true)

@@ -14,6 +14,27 @@ import static org.mockito.Mockito.*;
 
 class Sprint2HomeAccessTest {
     @Test
+    void generacionMasivaSeEjecutaDentroDelBloqueoDeTodasLasViviendas() throws Exception {
+        var auth = mock(ConjuntoAuthorization.class);
+        var service = mock(Sprint2FinanceService.class);
+        var lock = mock(ViviendaWriteLock.class);
+        UUID primera = UUID.randomUUID(), segunda = UUID.randomUUID();
+        when(auth.verifyActiveUser(eq("Bearer test"), any(String[].class)))
+                .thenReturn(new ConjuntoAuthorization.ActiveUser(1, Set.of("ADMIN"), "admin"));
+        when(auth.viviendas("Bearer test")).thenReturn(new ObjectMapper().readTree("[{\"id\":\"" + primera + "\",\"activa\":true},{\"id\":\"" + segunda + "\",\"activa\":true}]"));
+        when(lock.executeAll(eq(1), anyCollection(), any())).thenAnswer(invocation -> {
+            java.util.Collection<?> ids = invocation.getArgument(1);
+            assertEquals(Set.of(primera, segunda), Set.copyOf(ids));
+            java.util.function.Supplier<?> operation = invocation.getArgument(2);
+            return operation.get();
+        });
+        when(service.generateExpensas(eq(1), anyMap(), anyList(), eq("admin"))).thenReturn(Map.of("generadas", 2));
+        var controller = new Sprint2FinanceController(service, auth, new ObjectMapper(), lock);
+        assertEquals(2, controller.generateExpensas(Map.of("periodo", "2026-11"), "Bearer test").get("generadas"));
+        verify(lock).executeAll(eq(1), anyCollection(), any());
+    }
+
+    @Test
     void impideAcuerdoORestriccionSobreViviendaAjena() {
         var auth = mock(ConjuntoAuthorization.class);
         var service = mock(Sprint2FinanceService.class);
@@ -22,7 +43,7 @@ class Sprint2HomeAccessTest {
                 .thenReturn(new ConjuntoAuthorization.ActiveUser(1, Set.of("ADMIN"), "admin"));
         when(auth.verifyFinancialHome("Bearer test", vivienda))
                 .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND));
-        var controller = new Sprint2FinanceController(service, auth, new ObjectMapper());
+        var controller = new Sprint2FinanceController(service, auth, new ObjectMapper(), mock(ViviendaWriteLock.class));
         var body = Map.<String, Object>of("viviendaId", vivienda.toString());
         assertEquals(404, assertThrows(ResponseStatusException.class, () -> controller.restriction(body, "Bearer test")).getStatusCode().value());
         assertEquals(404, assertThrows(ResponseStatusException.class, () -> controller.agreement(body, "Bearer test")).getStatusCode().value());

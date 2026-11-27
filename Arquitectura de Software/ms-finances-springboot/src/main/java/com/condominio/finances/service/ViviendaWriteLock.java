@@ -10,6 +10,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.UUID;
+import java.util.Collection;
 import java.util.function.Supplier;
 
 /** Serializa deuda nueva con transferencia/baja/arriendo usando la fila de propiedades. */
@@ -28,6 +29,13 @@ public class ViviendaWriteLock {
     }
 
     public <T> T execute(int conjunto, UUID vivienda, Supplier<T> operation) {
+        return executeAll(conjunto, java.util.List.of(vivienda), operation);
+    }
+
+    public <T> T executeAll(int conjunto, Collection<UUID> viviendas, Supplier<T> operation) {
+        if (viviendas == null || viviendas.isEmpty() || viviendas.stream().anyMatch(java.util.Objects::isNull)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Debe indicar viviendas válidas");
+        }
         if (url.isBlank() || user.isBlank() || password.isBlank()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Falta configurar el bloqueo de propiedades");
         }
@@ -39,10 +47,12 @@ public class ViviendaWriteLock {
                 }
                 try (PreparedStatement statement = connection.prepareStatement(
                         "SELECT id FROM vivienda_sprint1 WHERE id=? AND proyecto_id=? AND activa FOR UPDATE")) {
-                    statement.setObject(1, vivienda);
-                    statement.setInt(2, conjunto);
-                    try (ResultSet rows = statement.executeQuery()) {
-                        if (!rows.next()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Vivienda activa no encontrada");
+                    for (UUID vivienda : viviendas.stream().distinct().sorted().toList()) {
+                        statement.setObject(1, vivienda);
+                        statement.setInt(2, conjunto);
+                        try (ResultSet rows = statement.executeQuery()) {
+                            if (!rows.next()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Vivienda activa no encontrada");
+                        }
                     }
                 }
                 // La operación financiera debe terminar y confirmar antes de liberar la fila.

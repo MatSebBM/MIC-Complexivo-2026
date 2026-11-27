@@ -2,6 +2,7 @@ package com.condominio.finances.controller;
 
 import com.condominio.finances.service.ConjuntoAuthorization;
 import com.condominio.finances.service.Sprint2FinanceService;
+import com.condominio.finances.service.ViviendaWriteLock;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpHeaders;
@@ -23,11 +24,13 @@ public class Sprint2FinanceController {
     private final Sprint2FinanceService service;
     private final ConjuntoAuthorization authorization;
     private final ObjectMapper mapper;
+    private final ViviendaWriteLock viviendaWriteLock;
 
-    public Sprint2FinanceController(Sprint2FinanceService service, ConjuntoAuthorization authorization, ObjectMapper mapper) {
+    public Sprint2FinanceController(Sprint2FinanceService service, ConjuntoAuthorization authorization, ObjectMapper mapper, ViviendaWriteLock viviendaWriteLock) {
         this.service = service;
         this.authorization = authorization;
         this.mapper = mapper;
+        this.viviendaWriteLock = viviendaWriteLock;
     }
 
     @GetMapping("/presupuestos")
@@ -65,7 +68,10 @@ public class Sprint2FinanceController {
     @PostMapping("/expensas/generar")
     public Map<String, Object> generateExpensas(@RequestBody Map<String, Object> body, @RequestHeader("Authorization") String token) {
         var actor = user(token, "ADMIN", "PRESIDENTE", "TESORERO");
-        return service.generateExpensas(actor.conjuntoId(), body, homes(token, body), actor.username());
+        var viviendas = homes(token, body);
+        var ids = viviendas.stream().map(home -> requiredHome(Map.of("viviendaId", home.get("id")))).toList();
+        return viviendaWriteLock.executeAll(actor.conjuntoId(), ids,
+                () -> service.generateExpensas(actor.conjuntoId(), body, viviendas, actor.username()));
     }
 
     @PostMapping("/expensas/extraordinarias")
@@ -75,7 +81,8 @@ public class Sprint2FinanceController {
         try { viviendaId = UUID.fromString(String.valueOf(body.get("viviendaId"))); }
         catch (RuntimeException ex) { throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Seleccione una vivienda válida"); }
         authorization.verifyFinancialHome(token, viviendaId);
-        return service.createExtraordinary(actor.conjuntoId(), body, actor.username());
+        return viviendaWriteLock.execute(actor.conjuntoId(), viviendaId,
+                () -> service.createExtraordinary(actor.conjuntoId(), body, actor.username()));
     }
 
     @PostMapping("/cierres/{periodo}")

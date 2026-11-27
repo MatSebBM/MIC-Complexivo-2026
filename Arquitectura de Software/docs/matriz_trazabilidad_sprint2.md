@@ -9,6 +9,7 @@ Brechas confirmadas al contrastar las historias: RF-21 no exige cerrar el mes an
 Los informes por rubro y diario incluyen ahora pagos de expensas aprobados y no anulados; el presupuesto contra ejecutado incluye variación porcentual. `Sprint2FinanceServiceDatabaseTest` comprueba estos valores contra PostgreSQL aislado.
 RF-43 tiene vista y descarga CSV basadas en la misma consulta; `Sprint2ReportsControllerTest` comprueba la correspondencia de datos. Aún falta un recorrido de aceptación en navegador.
 RF-45 presenta en la interfaz un resumen calculado a partir de los movimientos mostrados; falta verificar el recorrido en navegador. RF-34 conserva el pago anulado y restituye el saldo en cartera; `Sprint2FinanceServiceDatabaseTest` verifica el caso de un pago aprobado anulado. Queda por verificar el tratamiento de otras modalidades de anulación.
+La generación ordinaria por lote y la extraordinaria bloquean las viviendas activas en propiedades hasta confirmar la escritura financiera. `ViviendaWriteLockTest` verifica la espera y rechazo de viviendas ajenas en PostgreSQL aislado; `Sprint2HomeAccessTest` verifica la coordinación desde el controlador.
 
 La migración `ms-finances-springboot/migrations/005_sprint2_finanzas.sql` es incremental: crea las tablas nuevas y agrega columnas con `IF NOT EXISTS`, por lo que no reemplaza datos del sprint 1. Todas las consultas de la API Sprint 2 reciben el `conjunto_id` desde la sesión vigente; no se acepta el conjunto enviado por el cliente.
 

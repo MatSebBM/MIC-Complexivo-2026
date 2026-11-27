@@ -26,23 +26,28 @@ public class PaymentController {
     }
 
     @GetMapping
-    public ResponseEntity<List<PaymentProof>> getAllPayments() {
-        return ResponseEntity.ok(financesService.getAllPayments());
+    public ResponseEntity<List<PaymentProof>> getAllPayments(@RequestHeader(value = "Authorization", required = false) String token) {
+        int conjuntoId = authorization.verifyActiveUser(token, "ADMIN", "PRESIDENTE", "SECRETARIO", "TESORERO", "RESIDENTE", "CLIENTE").conjuntoId();
+        return ResponseEntity.ok(financesService.getAllPayments(conjuntoId));
     }
 
     @GetMapping("/pending")
-    public ResponseEntity<List<PaymentProof>> getPendingPayments() {
-        return ResponseEntity.ok(financesService.getPendingPayments());
+    public ResponseEntity<List<PaymentProof>> getPendingPayments(@RequestHeader(value = "Authorization", required = false) String token) {
+        int conjuntoId = authorization.verifyActiveUser(token, "ADMIN", "PRESIDENTE", "SECRETARIO", "TESORERO").conjuntoId();
+        return ResponseEntity.ok(financesService.getPendingPayments(conjuntoId));
     }
 
     @GetMapping("/resident/{residentId}")
-    public ResponseEntity<List<PaymentProof>> getPaymentsByResident(@PathVariable Long residentId) {
-        return ResponseEntity.ok(financesService.getPaymentsByResident(residentId));
+    public ResponseEntity<List<PaymentProof>> getPaymentsByResident(@PathVariable Long residentId, @RequestHeader(value = "Authorization", required = false) String token) {
+        int conjuntoId = authorization.verifyActiveUser(token, "ADMIN", "PRESIDENTE", "SECRETARIO", "TESORERO", "RESIDENTE", "CLIENTE").conjuntoId();
+        return ResponseEntity.ok(financesService.getPaymentsByResident(residentId, conjuntoId));
     }
 
     @PostMapping
-    public ResponseEntity<PaymentProof> submitPayment(@Valid @RequestBody SubmitPaymentDTO dto) {
-        PaymentProof submitted = financesService.submitPayment(dto);
+    public ResponseEntity<PaymentProof> submitPayment(@Valid @RequestBody SubmitPaymentDTO dto,
+            @RequestHeader(value = "Authorization", required = false) String token) {
+        int conjuntoId = authorization.verifyActiveUser(token, "ADMIN", "PRESIDENTE", "SECRETARIO", "TESORERO", "RESIDENTE", "CLIENTE").conjuntoId();
+        PaymentProof submitted = financesService.submitPayment(dto, conjuntoId);
         return ResponseEntity.status(HttpStatus.CREATED).body(submitted);
     }
 

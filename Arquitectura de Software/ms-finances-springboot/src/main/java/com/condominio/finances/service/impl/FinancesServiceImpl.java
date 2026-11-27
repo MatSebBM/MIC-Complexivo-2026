@@ -53,9 +53,22 @@ public class FinancesServiceImpl implements FinancesService {
 
     @Override
     @Transactional(readOnly = true)
+    public List<AlicuotaObligation> getAllAlicuotas(int conjuntoId) {
+        return alicuotaRepo.findByConjuntoIdOrderByDueDateDesc(conjuntoId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public AlicuotaObligation getAlicuotaById(Long id) {
         return alicuotaRepo.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Obligación de alícuota no encontrada con ID: " + id));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public AlicuotaObligation getAlicuotaById(Long id, int conjuntoId) {
+        return alicuotaRepo.findByIdAndConjuntoId(id, conjuntoId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Obligación no encontrada en el conjunto activo"));
     }
 
     @Override
@@ -66,8 +79,20 @@ public class FinancesServiceImpl implements FinancesService {
 
     @Override
     @Transactional(readOnly = true)
+    public List<AlicuotaObligation> getAlicuotasByUnit(Long unitId, int conjuntoId) {
+        return alicuotaRepo.findByConjuntoIdAndUnitIdOrderByDueDateDesc(conjuntoId, unitId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<AlicuotaObligation> getAlicuotasByResident(Long residentId) {
         return alicuotaRepo.findByResidentIdOrderByDueDateDesc(residentId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<AlicuotaObligation> getAlicuotasByResident(Long residentId, int conjuntoId) {
+        return alicuotaRepo.findByConjuntoIdAndResidentIdOrderByDueDateDesc(conjuntoId, residentId);
     }
 
     @Override
@@ -175,14 +200,32 @@ public class FinancesServiceImpl implements FinancesService {
 
     @Override
     @Transactional(readOnly = true)
+    public List<PaymentProof> getAllPayments(int conjuntoId) {
+        return paymentRepo.findByConjuntoIdOrderByCreatedAtDesc(conjuntoId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<PaymentProof> getPendingPayments() {
         return paymentRepo.findByStatusOrderByCreatedAtDesc(PaymentStatus.PENDIENTE_VALIDACION);
     }
 
     @Override
     @Transactional(readOnly = true)
+    public List<PaymentProof> getPendingPayments(int conjuntoId) {
+        return paymentRepo.findByConjuntoIdAndStatusOrderByCreatedAtDesc(conjuntoId, PaymentStatus.PENDIENTE_VALIDACION);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<PaymentProof> getPaymentsByResident(Long residentId) {
         return paymentRepo.findByResidentIdOrderByPaymentDateDesc(residentId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<PaymentProof> getPaymentsByResident(Long residentId, int conjuntoId) {
+        return paymentRepo.findByConjuntoIdAndResidentIdOrderByPaymentDateDesc(conjuntoId, residentId);
     }
 
     @Override
@@ -202,6 +245,15 @@ public class FinancesServiceImpl implements FinancesService {
         );
 
         return paymentRepo.save(proof);
+    }
+
+    @Override
+    public PaymentProof submitPayment(SubmitPaymentDTO dto, int conjuntoId) {
+        AlicuotaObligation alicuota = getAlicuotaById(dto.alicuotaId());
+        if (!Integer.valueOf(conjuntoId).equals(alicuota.getConjuntoId())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "La obligación no pertenece al conjunto activo");
+        }
+        return submitPayment(dto);
     }
 
     @Override
@@ -367,7 +419,7 @@ public class FinancesServiceImpl implements FinancesService {
     public FinancialSummaryDTO getFinancialSummary(int conjuntoId) {
         return summarize(alicuotaRepo.findByConjuntoIdOrderByDueDateDesc(conjuntoId),
                 expenseRepo.findByConjuntoIdOrderByExpenseDateDesc(conjuntoId),
-                paymentRepo.findByStatusOrderByCreatedAtDesc(PaymentStatus.PENDIENTE_VALIDACION));
+                paymentRepo.findByConjuntoIdAndStatusOrderByCreatedAtDesc(conjuntoId, PaymentStatus.PENDIENTE_VALIDACION));
     }
 
     private FinancialSummaryDTO summarize(List<AlicuotaObligation> allAlicuotas, List<Expense> allExpenses,

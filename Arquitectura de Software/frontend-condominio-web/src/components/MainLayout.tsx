@@ -42,6 +42,13 @@ export const MainLayout: React.FC = () => {
       category: 'ADMINISTRACIÓN',
     },
     {
+      to: '/finances',
+      label: 'Finanzas y Egresos',
+      icon: 'bi-wallet2',
+      allowedRoles: moduleAccess.finances.roles,
+      category: 'OPERACIONES',
+    },
+    {
       to: '/property-extras',
       label: 'Anexos y Visitas',
       icon: 'bi-p-square-fill',

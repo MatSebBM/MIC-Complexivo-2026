@@ -11,6 +11,7 @@ import { UsersManagementView } from './views/UsersManagementView';
 import { ConfiguracionView } from './views/ConfiguracionView';
 import { BackupsView } from './views/BackupsView';
 import { PropertyExtrasView } from './views/PropertyExtrasView';
+import { FinancesView } from './views/FinancesView';
 import { moduleAccess } from './config/moduleAccess';
 
 // Redirección inteligente al iniciar sesión según el rol activo del usuario
@@ -56,6 +57,10 @@ export function App() {
               <Route element={<ProtectedRoute allowedRoles={moduleAccess.backups.roles} />}>
                 <Route path="/backups" element={<BackupsView />} />
                 <Route path="/property-extras" element={<PropertyExtrasView />} />
+              </Route>
+
+              <Route element={<ProtectedRoute allowedRoles={moduleAccess.finances.roles} />}>
+                <Route path="/finances" element={<FinancesView />} />
               </Route>
 
               <Route element={<ProtectedRoute allowedRoles={moduleAccess.occupancies.roles} />}>

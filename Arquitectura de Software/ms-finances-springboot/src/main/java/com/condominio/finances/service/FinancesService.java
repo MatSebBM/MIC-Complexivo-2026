@@ -25,10 +25,13 @@ public interface FinancesService {
     PaymentProof reviewPayment(Long id, ReviewPaymentDTO dto, int conjuntoId, JsonNode versiones);
 
     // Egresos
-    List<Expense> getAllExpenses();
-    Expense createExpense(CreateExpenseDTO dto, int conjuntoId);
+    List<Expense> getAllExpenses(int conjuntoId);
+    Expense createExpense(CreateExpenseDTO dto, int conjuntoId, JsonNode versiones, String actorRole, String actorName);
+    Expense approveExpense(Long id, int conjuntoId, String actorRole, String actorName, String comment, JsonNode versiones);
+    Expense signExpense(Long id, int conjuntoId, String role, String signer);
 
     // Resumen General
     FinancialSummaryDTO getFinancialSummary();
+    FinancialSummaryDTO getFinancialSummary(int conjuntoId);
 }
 

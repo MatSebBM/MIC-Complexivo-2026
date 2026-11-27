@@ -21,6 +21,7 @@ public interface AlicuotaObligationRepository extends JpaRepository<AlicuotaObli
     Optional<AlicuotaObligation> findForUpdate(@Param("id") Long id);
     boolean existsByConjuntoIdIsNullOrViviendaIdIsNull();
     List<AlicuotaObligation> findByConjuntoIdAndViviendaId(Integer conjuntoId, UUID viviendaId);
+    List<AlicuotaObligation> findByConjuntoIdOrderByDueDateDesc(Integer conjuntoId);
     List<AlicuotaObligation> findByConjuntoIdAndDueDateBeforeAndStatus(Integer conjuntoId, LocalDate date, ObligationStatus status);
     List<AlicuotaObligation> findByUnitIdOrderByDueDateDesc(Long unitId);
     List<AlicuotaObligation> findByResidentIdOrderByDueDateDesc(Long residentId);

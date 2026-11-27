@@ -1,6 +1,7 @@
 package com.condominio.finances.domain.entity;
 
 import com.condominio.finances.domain.enums.ExpenseCategory;
+import com.condominio.finances.domain.enums.ExpenseApprovalStatus;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -41,6 +42,26 @@ public class Expense {
 
     @Column(name = "authorized_by", length = 100)
     private String authorizedBy;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "approval_status", nullable = false, length = 30)
+    private ExpenseApprovalStatus approvalStatus = ExpenseApprovalStatus.PENDIENTE;
+    @Column(name = "required_approval_role", length = 100)
+    private String requiredApprovalRole;
+    @Column(name = "approved_by", length = 150)
+    private String approvedBy;
+    @Column(name = "approved_at")
+    private LocalDateTime approvedAt;
+    @Column(name = "president_signed_by", length = 150)
+    private String presidentSignedBy;
+    @Column(name = "treasurer_or_admin_signed_by", length = 150)
+    private String treasurerOrAdminSignedBy;
+    @Column(name = "payment_method", nullable = false, length = 30)
+    private String paymentMethod = "TRANSFERENCIA";
+    @Column(name = "expense_number", length = 50)
+    private String expenseNumber;
+    @Column(name = "check_number", length = 50)
+    private String checkNumber;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
@@ -91,6 +112,24 @@ public class Expense {
 
     public String getAuthorizedBy() { return authorizedBy; }
     public void setAuthorizedBy(String authorizedBy) { this.authorizedBy = authorizedBy; }
+    public ExpenseApprovalStatus getApprovalStatus() { return approvalStatus; }
+    public void setApprovalStatus(ExpenseApprovalStatus approvalStatus) { this.approvalStatus = approvalStatus; }
+    public String getRequiredApprovalRole() { return requiredApprovalRole; }
+    public void setRequiredApprovalRole(String requiredApprovalRole) { this.requiredApprovalRole = requiredApprovalRole; }
+    public String getApprovedBy() { return approvedBy; }
+    public void setApprovedBy(String approvedBy) { this.approvedBy = approvedBy; }
+    public LocalDateTime getApprovedAt() { return approvedAt; }
+    public void setApprovedAt(LocalDateTime approvedAt) { this.approvedAt = approvedAt; }
+    public String getPresidentSignedBy() { return presidentSignedBy; }
+    public void setPresidentSignedBy(String presidentSignedBy) { this.presidentSignedBy = presidentSignedBy; }
+    public String getTreasurerOrAdminSignedBy() { return treasurerOrAdminSignedBy; }
+    public void setTreasurerOrAdminSignedBy(String treasurerOrAdminSignedBy) { this.treasurerOrAdminSignedBy = treasurerOrAdminSignedBy; }
+    public String getPaymentMethod() { return paymentMethod; }
+    public void setPaymentMethod(String paymentMethod) { this.paymentMethod = paymentMethod; }
+    public String getExpenseNumber() { return expenseNumber; }
+    public void setExpenseNumber(String expenseNumber) { this.expenseNumber = expenseNumber; }
+    public String getCheckNumber() { return checkNumber; }
+    public void setCheckNumber(String checkNumber) { this.checkNumber = checkNumber; }
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }

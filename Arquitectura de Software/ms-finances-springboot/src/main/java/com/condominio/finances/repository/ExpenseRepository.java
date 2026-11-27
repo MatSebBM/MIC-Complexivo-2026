@@ -10,6 +10,8 @@ import java.util.List;
 
 @Repository
 public interface ExpenseRepository extends JpaRepository<Expense, Long> {
+    List<Expense> findByConjuntoIdOrderByExpenseDateDesc(Integer conjuntoId);
+    java.util.Optional<Expense> findByIdAndConjuntoId(Long id, Integer conjuntoId);
     List<Expense> findByCategoryOrderByExpenseDateDesc(ExpenseCategory category);
     List<Expense> findByExpenseDateBetweenOrderByExpenseDateDesc(LocalDate start, LocalDate end);
 }

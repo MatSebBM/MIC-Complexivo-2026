@@ -5,6 +5,7 @@ import com.condominio.finances.domain.entity.Expense;
 import com.condominio.finances.domain.entity.PaymentProof;
 import com.condominio.finances.domain.enums.ObligationStatus;
 import com.condominio.finances.domain.enums.PaymentStatus;
+import com.condominio.finances.domain.enums.ExpenseApprovalStatus;
 import com.condominio.finances.dto.*;
 import com.condominio.finances.repository.AlicuotaObligationRepository;
 import com.condominio.finances.repository.ExpenseRepository;
@@ -252,12 +253,12 @@ public class FinancesServiceImpl implements FinancesService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<Expense> getAllExpenses() {
-        return expenseRepo.findAll();
+    public List<Expense> getAllExpenses(int conjuntoId) {
+        return expenseRepo.findByConjuntoIdOrderByExpenseDateDesc(conjuntoId);
     }
 
     @Override
-    public Expense createExpense(CreateExpenseDTO dto, int conjuntoId) {
+    public Expense createExpense(CreateExpenseDTO dto, int conjuntoId, JsonNode versiones, String actorRole, String actorName) {
         LocalDate expenseDate = dto.expenseDate() != null ? dto.expenseDate() : LocalDate.now();
         Expense expense = new Expense(
                 dto.description(),
@@ -270,15 +271,107 @@ public class FinancesServiceImpl implements FinancesService {
                 dto.authorizedBy()
         );
         expense.setConjuntoId(conjuntoId);
+        expense.setPaymentMethod(dto.paymentMethod() == null || dto.paymentMethod().isBlank() ? "TRANSFERENCIA" : dto.paymentMethod().toUpperCase());
+        expense.setAuthorizedBy(actorName);
+        expense.setRequiredApprovalRole(requiredApprovalRole(dto.amount(), versiones, expenseDate));
+        expense.setExpenseNumber(receiptNumbers.next(conjuntoId, versiones, expenseDate, "EGRESO", "numero_inicial_egreso", "EGR-"));
+        if ("CHEQUE".equals(expense.getPaymentMethod())) {
+            expense.setCheckNumber(receiptNumbers.next(conjuntoId, versiones, expenseDate, "CHEQUE", "numero_inicial_cheque", "CHQ-"));
+        }
         return expenseRepo.save(expense);
     }
 
     @Override
+    public Expense approveExpense(Long id, int conjuntoId, String actorRole, String actorName, String comment, JsonNode versiones) {
+        Expense expense = expenseRepo.findByIdAndConjuntoId(id, conjuntoId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Egreso no encontrado en el conjunto activo"));
+        if (expense.getApprovalStatus() == ExpenseApprovalStatus.RECHAZADO) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "El egreso ya fue rechazado");
+        }
+        if ("ASAMBLEA".equalsIgnoreCase(expense.getRequiredApprovalRole()) ||
+                !roleMatches(expense.getRequiredApprovalRole(), actorRole)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "El egreso requiere aprobación del cargo siguiente o de la Asamblea");
+        }
+        expense.setApprovedBy(actorName);
+        expense.setApprovedAt(LocalDateTime.now());
+        return expenseRepo.save(expense);
+    }
+
+    @Override
+    public Expense signExpense(Long id, int conjuntoId, String role, String signer) {
+        Expense expense = expenseRepo.findByIdAndConjuntoId(id, conjuntoId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Egreso no encontrado en el conjunto activo"));
+        if ("PRESIDENTE".equals(role)) expense.setPresidentSignedBy(signer);
+        else if ("TESORERO".equals(role) || "ADMIN".equals(role)) expense.setTreasurerOrAdminSignedBy(signer);
+        else throw new ResponseStatusException(HttpStatus.FORBIDDEN, "El rol no puede firmar egresos");
+        if (expense.getApprovedBy() != null && expense.getPresidentSignedBy() != null && expense.getTreasurerOrAdminSignedBy() != null) {
+            expense.setApprovalStatus(ExpenseApprovalStatus.APROBADO);
+        }
+        return expenseRepo.save(expense);
+    }
+
+    private String requiredApprovalRole(BigDecimal amount, JsonNode versiones, LocalDate date) {
+        JsonNode cargos = selectedConfig(versiones, date).path("cargos");
+        if (!cargos.isArray() || cargos.isEmpty()) return "ADMIN";
+        String selected = null;
+        BigDecimal selectedLimit = null;
+        for (JsonNode cargo : cargos) {
+            BigDecimal limit = decimal(cargo.path("limite_gasto"));
+            if (limit != null && limit.compareTo(amount) >= 0 && (selectedLimit == null || limit.compareTo(selectedLimit) < 0)) {
+                selected = cargo.path("nombre").asText();
+                selectedLimit = limit;
+            }
+        }
+        return selected != null ? selected : "ASAMBLEA";
+    }
+
+    private JsonNode selectedConfig(JsonNode versiones, LocalDate date) {
+        JsonNode selected = null; LocalDate selectedDate = null;
+        try {
+            for (JsonNode version : versiones) {
+                LocalDate start = LocalDate.parse(version.path("vigente_desde").asText());
+                if (!start.isAfter(date) && (selectedDate == null || start.isAfter(selectedDate))) {
+                    selected = version.path("datos"); selectedDate = start;
+                }
+            }
+        } catch (RuntimeException ex) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Configuración inválida", ex);
+        }
+        if (selected == null) throw new ResponseStatusException(HttpStatus.CONFLICT, "Falta configuración para registrar el egreso");
+        return selected;
+    }
+
+    private BigDecimal decimal(JsonNode node) {
+        try { return node.isNumber() || node.isTextual() ? new BigDecimal(node.asText()) : null; }
+        catch (RuntimeException ex) { return null; }
+    }
+
+    private boolean roleMatches(String configuredRole, String actorRole) {
+        if (configuredRole == null || actorRole == null) return false;
+        String configured = java.text.Normalizer.normalize(configuredRole, java.text.Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "").replaceAll("[^A-Za-z]", "").toUpperCase();
+        String actor = actorRole.replaceAll("[^A-Za-z]", "").toUpperCase();
+        return configured.equals(actor) || ("ADMINISTRADOR".equals(configured) && "ADMIN".equals(actor));
+    }
+
+    /** Compatibilidad de servicio para tareas administrativas internas; los HTTP usan la variante acotada. */
+    @Override
     @Transactional(readOnly = true)
     public FinancialSummaryDTO getFinancialSummary() {
-        List<AlicuotaObligation> allAlicuotas = alicuotaRepo.findAll();
-        List<Expense> allExpenses = expenseRepo.findAll();
-        List<PaymentProof> pendingPayments = paymentRepo.findByStatusOrderByCreatedAtDesc(PaymentStatus.PENDIENTE_VALIDACION);
+        return summarize(alicuotaRepo.findAll(), expenseRepo.findAll(),
+                paymentRepo.findByStatusOrderByCreatedAtDesc(PaymentStatus.PENDIENTE_VALIDACION));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public FinancialSummaryDTO getFinancialSummary(int conjuntoId) {
+        return summarize(alicuotaRepo.findByConjuntoIdOrderByDueDateDesc(conjuntoId),
+                expenseRepo.findByConjuntoIdOrderByExpenseDateDesc(conjuntoId),
+                paymentRepo.findByStatusOrderByCreatedAtDesc(PaymentStatus.PENDIENTE_VALIDACION));
+    }
+
+    private FinancialSummaryDTO summarize(List<AlicuotaObligation> allAlicuotas, List<Expense> allExpenses,
+                                          List<PaymentProof> pendingPayments) {
 
         BigDecimal totalCollected = BigDecimal.ZERO;
         BigDecimal totalPending = BigDecimal.ZERO;

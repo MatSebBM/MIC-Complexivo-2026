@@ -76,7 +76,7 @@ Antes de transferir o deshabilitar una vivienda, FastAPI llama al contrato inter
 
 Si el servicio no responde, devuelve un formato no verificable o informa deuda, la operación se rechaza sin modificar el catastro (`503`, `502` o `409`). Spring Boot obtiene el conjunto de la sesión vigente, comprueba la vivienda en propiedades y calcula el saldo con comprobantes aprobados. Si hay obligaciones heredadas sin conjunto o vivienda verificados, devuelve `503`; la migración no asigna equivalencias automáticamente. La comprobación también se utiliza antes de registrar arriendos.
 
-La creación financiera de alícuotas exige el UUID `viviendaId` y autentica al administrador; el conjunto se obtiene de la sesión. Bloquea la fila de vivienda hasta confirmar la obligación, coordinándose con transferencia, baja y arriendo. La consulta no devuelve saldo cero para una obligación no liquidada. Las rutas financieras heredadas aún no están expuestas por Kong.
+La creación financiera de alícuotas exige el UUID `viviendaId` y autentica al administrador; el conjunto se obtiene de la sesión. Bloquea la fila de vivienda hasta confirmar la obligación, coordinándose con transferencia, baja y arriendo. La consulta no devuelve saldo cero para una obligación no liquidada. Las rutas de alícuotas, pagos, egresos y resumen están expuestas por Kong y filtran el conjunto activo.
 
 ## Respaldos y restauración
 
@@ -99,13 +99,13 @@ Las migraciones se registran con SHA-256 en `schema_migrations`; usuarios tiene 
 ## Evidencia de aceptación
 
 - `npm run build` de NestJS y React pasa sin errores.
-- Pruebas automatizadas NestJS: 11 casos verdes en 4 archivos de prueba, incluyendo bloqueo, revocación, aislamiento, vinculación multiconjunto y paquete alterado.
-- Pruebas FastAPI con PostgreSQL aislado: 9 casos verdes, incluyendo duplicados, ocupaciones, vehículos, anexos, visitas, transferencia, baja fail-closed y respaldo por conjunto.
-- Recorrido Docker aislado verificado: login, `/auth/me`, exportación real NestJS→FastAPI, checksum, caída de FastAPI con liberación del bloqueo, rechazo de escritura durante pausa y restauración en dos bases `restore_*`.
+- Pruebas automatizadas NestJS: 19 unitarias y 6 e2e verdes, incluyendo bloqueo, revocación, aislamiento, vinculación multiconjunto y paquete alterado.
+- Pruebas FastAPI con PostgreSQL aislado: 11 casos verdes, incluyendo configuración, duplicados, ocupaciones, vehículos, anexos, visitas, transferencia, baja fail-closed y respaldo por conjunto.
+- Recorrido aislado verificado: login, `/auth/me`, exportación real NestJS→FastAPI, checksum, caída de FastAPI con liberación del bloqueo, rechazo de escritura durante pausa y restauración en cuatro bases `restore_*`.
 - Diccionario Word y MER binario actualizados con las tablas incrementales de HU-02, sus períodos, cierres lógicos y relaciones por conjunto; el render visual del DOCX queda pendiente de un entorno con LibreOffice.
 
 ## Pendientes explícitos
 
 1. Revisar las obligaciones financieras heredadas antes de habilitar la consulta en instalaciones con datos previos; no se infieren correspondencias.
 2. Revisar y ejecutar el mapeo de `housing_units`, `occupancies` y `vehicles` heredados hacia las tablas incrementales; ninguna equivalencia de rol o vivienda se supone automáticamente.
-3. Integrar por conjunto las rutas operativas heredadas de finanzas y mantenimiento antes de publicarlas en Kong. El respaldo de mantenimiento rechaza datos sin conjunto verificado; su migración no asigna registros automáticamente.
+3. Integrar por conjunto los módulos posteriores de Asambleas, Directorio, Reservas y reportes. Las rutas del sprint de propiedades, finanzas y usuarios ya aplican el conjunto activo; el respaldo de mantenimiento rechaza datos sin conjunto verificado y su migración no asigna registros automáticamente.

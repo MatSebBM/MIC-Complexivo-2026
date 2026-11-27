@@ -6,6 +6,7 @@ import com.condominio.finances.domain.entity.PaymentProof;
 import com.condominio.finances.dto.*;
 
 import java.util.List;
+import com.fasterxml.jackson.databind.JsonNode;
 
 public interface FinancesService {
     // Alicuotas
@@ -13,19 +14,19 @@ public interface FinancesService {
     AlicuotaObligation getAlicuotaById(Long id);
     List<AlicuotaObligation> getAlicuotasByUnit(Long unitId);
     List<AlicuotaObligation> getAlicuotasByResident(Long residentId);
-    AlicuotaObligation createAlicuota(CreateAlicuotaDTO dto);
-    int applyLateFees();
+    AlicuotaObligation createAlicuota(CreateAlicuotaDTO dto, int conjuntoId);
+    int applyLateFees(int conjuntoId, JsonNode versiones);
 
     // Pagos y Comprobantes
     List<PaymentProof> getAllPayments();
     List<PaymentProof> getPendingPayments();
     List<PaymentProof> getPaymentsByResident(Long residentId);
     PaymentProof submitPayment(SubmitPaymentDTO dto);
-    PaymentProof reviewPayment(Long id, ReviewPaymentDTO dto);
+    PaymentProof reviewPayment(Long id, ReviewPaymentDTO dto, int conjuntoId, JsonNode versiones);
 
     // Egresos
     List<Expense> getAllExpenses();
-    Expense createExpense(CreateExpenseDTO dto);
+    Expense createExpense(CreateExpenseDTO dto, int conjuntoId);
 
     // Resumen General
     FinancialSummaryDTO getFinancialSummary();

@@ -3,6 +3,8 @@ package com.condominio.finances.controller;
 import com.condominio.finances.domain.entity.AlicuotaObligation;
 import com.condominio.finances.dto.CreateAlicuotaDTO;
 import com.condominio.finances.service.FinancesService;
+import com.condominio.finances.service.ConjuntoAuthorization;
+import com.condominio.finances.service.ViviendaWriteLock;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -17,9 +19,13 @@ import java.util.Map;
 public class AlicuotaController {
 
     private final FinancesService financesService;
+    private final ConjuntoAuthorization conjuntoAuthorization;
+    private final ViviendaWriteLock viviendaWriteLock;
 
-    public AlicuotaController(FinancesService financesService) {
+    public AlicuotaController(FinancesService financesService, ConjuntoAuthorization conjuntoAuthorization, ViviendaWriteLock viviendaWriteLock) {
         this.financesService = financesService;
+        this.conjuntoAuthorization = conjuntoAuthorization;
+        this.viviendaWriteLock = viviendaWriteLock;
     }
 
     @GetMapping
@@ -43,17 +49,21 @@ public class AlicuotaController {
     }
 
     @PostMapping
-    public ResponseEntity<AlicuotaObligation> createAlicuota(@Valid @RequestBody CreateAlicuotaDTO dto) {
-        AlicuotaObligation created = financesService.createAlicuota(dto);
+    public ResponseEntity<AlicuotaObligation> createAlicuota(@Valid @RequestBody CreateAlicuotaDTO dto,
+            @RequestHeader(value = "Authorization", required = false) String token) {
+        int conjuntoId = conjuntoAuthorization.verifyAdmin(token, dto.viviendaId());
+        AlicuotaObligation created = viviendaWriteLock.execute(conjuntoId, dto.viviendaId(),
+                () -> financesService.createAlicuota(dto, conjuntoId));
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
     @PostMapping("/apply-late-fees")
-    public ResponseEntity<Map<String, Object>> applyLateFees() {
-        int updated = financesService.applyLateFees();
+    public ResponseEntity<Map<String, Object>> applyLateFees(@RequestHeader(value = "Authorization", required = false) String token) {
+        int conjuntoId = conjuntoAuthorization.verifyActiveAdmin(token);
+        int updated = financesService.applyLateFees(conjuntoId, conjuntoAuthorization.configuracion(token));
         return ResponseEntity.ok(Map.of(
                 "success", true,
-                "message", "Cálculo de mora del 20% aplicado exitosamente",
+                "message", "Mora calculada con los parámetros del conjunto",
                 "affectedObligations", updated
         ));
     }

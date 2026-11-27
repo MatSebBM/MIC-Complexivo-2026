@@ -10,7 +10,7 @@ from app.middleware.backup_write_gate import install_write_gate
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    print(f"🚀 Iniciando {settings.APP_NAME}...")
+    print(f"Iniciando {settings.APP_NAME}...")
 
     # El esquema y los datos de demostración se gestionan explícitamente.
     # No se realizan escrituras implícitas durante el arranque.
@@ -33,14 +33,14 @@ async def lifespan(app: FastAPI):
         follow_redirects=False,
     )
 
-    print(f"✅ {settings.APP_NAME} inicializado correctamente")
+    print(f"{settings.APP_NAME} inicializado correctamente")
 
     try:
         yield
     finally:
         await app.state.user_service_client.aclose()
         await app.state.finances_service_client.aclose()
-        print(f"🛑 {settings.APP_NAME} detenido")
+        print(f"{settings.APP_NAME} detenido")
 
 
 app = FastAPI(

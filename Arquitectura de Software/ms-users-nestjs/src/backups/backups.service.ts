@@ -5,14 +5,15 @@ import { createHash } from 'node:crypto';
 
 export const tablasPropiedades = [
   'proyecto_habitacional', 'configuracion_conjunto', 'etapa', 'manzana', 'bloque_torre', 'piso_nivel',
-  'unidad_inmobiliaria', 'titularidad', 'persona', 'anexo', 'area_comun', 'vivienda_sprint1',
+  'unidad_inmobiliaria', 'titularidad', 'persona', 'anexo', 'area_comun', 'sector_sprint1', 'vivienda_sprint1',
   'persona_conjunto', 'titularidad_sprint1', 'ocupacion_sprint1', 'asignacion_anexo_sprint1',
   'vehiculo_sprint1', 'autorizacion_visita_sprint1',
 ] as const;
+export const tablasFinanzas = ['alicuota_obligations', 'payment_proofs', 'expenses'] as const;
 
 type Row = Record<string, unknown>;
 type Tabla = Record<string, Row[]>;
-type Contenido = { conjunto_id: number; usuarios: Tabla; propiedades: Tabla };
+type Contenido = { conjunto_id: number; usuarios: Tabla; propiedades: Tabla; finanzas: Tabla };
 
 function canonical(value: unknown): string {
   if (value === null || typeof value !== 'object') return JSON.stringify(value);
@@ -42,6 +43,7 @@ export class BackupsService {
       await runner.connect();
       await runner.startTransaction(); transaction = true;
       await runner.query("SET LOCAL lock_timeout = '10s'");
+      await runner.query("SET LOCAL TIME ZONE 'UTC'");
       await runner.query("SELECT pg_advisory_xact_lock(hashtext('sgc_backup_write_gate'))");
       const proyecto = await runner.query('SELECT to_jsonb(c) AS registro FROM conjuntos c WHERE c.id=$1', [conjuntoId]);
       if (proyecto.length !== 1) throw new NotFoundException('Conjunto no encontrado');
@@ -65,16 +67,23 @@ export class BackupsService {
       } catch { throw new ServiceUnavailableException('No fue posible contactar el servicio de propiedades'); }
       if (response.status === 409) throw new ConflictException('Hay datos de propiedades sin conjunto identificable');
       if (!response.ok) throw new ServiceUnavailableException('No se pudo exportar propiedades');
-      let properties: { version?: number; proyecto_id?: number; tablas?: unknown };
+      let properties: { version?: number; proyecto_id?: number; tablas?: unknown; finanzas?: unknown };
       try { properties = await response.json() as typeof properties; }
       catch { throw new ServiceUnavailableException('Respuesta inválida de propiedades'); }
-      if (properties.version !== 1 || properties.proyecto_id !== conjuntoId || !filas(properties.tablas) ||
-          tablasPropiedades.some(table => !Array.isArray((properties.tablas as Tabla)[table]))) {
+      if (properties.version !== 3 || properties.proyecto_id !== conjuntoId || !filas(properties.tablas) || !filas(properties.finanzas) ||
+          tablasPropiedades.some(table => !Array.isArray((properties.tablas as Tabla)[table])) ||
+          tablasFinanzas.some(table => !Array.isArray((properties.finanzas as Tabla)[table]))) {
         throw new ServiceUnavailableException('La exportación de propiedades está incompleta');
       }
       const tablas = properties.tablas as Tabla;
+      const finanzas = properties.finanzas as Tabla;
       if (tablas.proyecto_habitacional.length !== 1 || tablas.proyecto_habitacional[0].id !== conjuntoId) {
         throw new ServiceUnavailableException('El conjunto exportado no coincide');
+      }
+      if (finanzas.alicuota_obligations.some(row => !row || row.conjunto_id !== conjuntoId) ||
+          finanzas.expenses.some(row => !row || row.conjunto_id !== conjuntoId) ||
+          finanzas.payment_proofs.some(row => !row || !finanzas.alicuota_obligations.some(ali => ali.id === row.alicuota_id))) {
+        throw new ServiceUnavailableException('La exportación financiera no corresponde al conjunto activo');
       }
       const userRows: Row[] = users.map((r: { registro: Row }) => r.registro);
       const userIds = new Set(userRows.map(row => row.id));
@@ -86,9 +95,9 @@ export class BackupsService {
         users: userRows,
         roles: roles.map((r: { registro: Row }) => r.registro),
         user_conjunto_roles: members.map((r: { registro: Row }) => r.registro),
-      }, propiedades: tablas };
-      const conteo = Object.fromEntries(Object.entries({ ...data.usuarios, ...data.propiedades }).map(([key, rows]) => [key, rows.length]));
-      return { manifest: { version: 2, timestamp: new Date().toISOString(), solicitado_por: requestedBy,
+      }, propiedades: tablas, finanzas };
+      const conteo = Object.fromEntries(Object.entries({ ...data.usuarios, ...data.propiedades, ...data.finanzas }).map(([key, rows]) => [key, rows.length]));
+      return { manifest: { version: 4, timestamp: new Date().toISOString(), solicitado_por: requestedBy,
         conjunto_id: conjuntoId, sha256_checksum: checksum(data), conteo_registros: conteo }, data };
     } catch (error) {
       if (error instanceof HttpException) throw error;
@@ -104,18 +113,26 @@ export class BackupsService {
 
   async verifyRestorePackage(backupPackage: { manifest?: any; data?: any }) {
     const { manifest, data } = backupPackage ?? {};
-    if (!manifest || !data || manifest.version !== 2 || !filas(data.usuarios) || !filas(data.propiedades)) {
+    if (!manifest || !data || ![2, 3, 4].includes(manifest.version) || !filas(data.usuarios) || !filas(data.propiedades) ||
+        (manifest.version >= 3 && !filas(data.finanzas))) {
       throw new BadRequestException('El paquete de respaldo no tiene el formato esperado');
     }
     const validChecksum = checksum(data) === manifest.sha256_checksum;
     const expected = ['conjuntos', 'users', 'roles', 'user_conjunto_roles'];
-    const complete = expected.every(name => Array.isArray(data.usuarios[name])) &&
-      tablasPropiedades.every(name => Array.isArray(data.propiedades[name])) &&
-      data.conjunto_id === manifest.conjunto_id;
-    const counts = Object.entries({ ...data.usuarios, ...data.propiedades }).every(([name, rows]) =>
+    const exact = (table: Tabla, names: readonly string[]) => Object.keys(table).sort().join(',') === [...names].sort().join(',');
+    const financesValid = manifest.version === 2 ? data.finanzas === undefined :
+      exact(data.finanzas, tablasFinanzas) &&
+      data.finanzas.alicuota_obligations.every((r: Row) => !!r && r.conjunto_id === data.conjunto_id) &&
+      data.finanzas.expenses.every((r: Row) => !!r && r.conjunto_id === data.conjunto_id) &&
+      data.finanzas.payment_proofs.every((r: Row) => !!r && data.finanzas.alicuota_obligations.some((a: Row) => !!a && a.id === r.alicuota_id));
+    const expectedProperties = manifest.version < 4 ? tablasPropiedades.filter(name => name !== 'sector_sprint1') : tablasPropiedades;
+    const complete = exact(data.usuarios, expected) && exact(data.propiedades, expectedProperties) &&
+      data.conjunto_id === manifest.conjunto_id &&
+      financesValid;
+    const counts = Object.entries({ ...data.usuarios, ...data.propiedades, ...(data.finanzas ?? {}) }).every(([name, rows]) =>
       Array.isArray(rows) && manifest.conteo_registros?.[name] === rows.length);
     return { valid: validChecksum && complete && counts, checksumVerified: validChecksum,
       status: validChecksum && complete && counts ? 'INTEGRIDAD_VERIFICADA' : 'FALLIDO_INTEGRIDAD',
-      message: 'La verificación de integridad no sustituye una restauración en entorno aislado.' };
+      message: manifest.version === 2 ? 'Respaldo anterior sin finanzas; la verificación no sustituye una restauración aislada.' : 'La verificación de integridad no sustituye una restauración en entorno aislado.' };
   }
 }

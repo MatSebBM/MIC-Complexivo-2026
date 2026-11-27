@@ -1,5 +1,6 @@
 """Exportación interna de propiedades con pausa y ámbito explícito."""
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+import httpx
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -25,6 +26,7 @@ QUERIES = {
        WHERE t.persona_id=p.id AND t.unidad_inmobiliaria_manzana_etapa_proyecto_habitacional_id=:proyecto)''',
     'anexo': 'SELECT to_jsonb(t) FROM anexo t WHERE t.proyecto_habitacional_id=:proyecto',
     'area_comun': 'SELECT to_jsonb(t) FROM area_comun t WHERE t.proyecto_habitacional_id=:proyecto',
+    'sector_sprint1': 'SELECT to_jsonb(t) FROM sector_sprint1 t WHERE t.proyecto_id=:proyecto',
     **{name: f'SELECT to_jsonb(t) FROM {name} t WHERE t.proyecto_id=:proyecto' for name in (
         'vivienda_sprint1', 'persona_conjunto', 'titularidad_sprint1', 'ocupacion_sprint1',
         'asignacion_anexo_sprint1', 'vehiculo_sprint1', 'autorizacion_visita_sprint1')},
@@ -32,11 +34,12 @@ QUERIES = {
 
 
 @router.post('/exportar-respaldo')
-def exportar_respaldo(db: Session = Depends(get_db), user: AuthenticatedUser = Depends(require_roles('ADMIN'))):
+async def exportar_respaldo(request: Request, db: Session = Depends(get_db), user: AuthenticatedUser = Depends(require_roles('ADMIN'))):
     proyecto = get_conjunto_id_scope(user)
     try:
         # El bloqueo exclusivo espera escrituras en curso; el middleware rechaza las nuevas.
         db.execute(text("SET LOCAL lock_timeout = '10s'"))
+        db.execute(text("SET LOCAL TIME ZONE 'UTC'"))
         db.execute(text("SELECT pg_advisory_xact_lock(hashtext('sgc_backup_write_gate'))"))
         for table in ('blocks', 'housing_units', 'occupancies', 'vehicles', 'legacy_occupancies', 'legacy_vehicles'):
             # Identificadores de una lista cerrada, no derivados de la petición.
@@ -50,7 +53,28 @@ def exportar_respaldo(db: Session = Depends(get_db), user: AuthenticatedUser = D
                  for name, query in QUERIES.items()}
         if len(datos['proyecto_habitacional']) != 1:
             raise HTTPException(status_code=404, detail='Conjunto no configurado en propiedades')
-        return {'version':1, 'proyecto_id':proyecto, 'tablas':datos}
+        authorization = request.headers.get('authorization', '')
+        if not authorization.lower().startswith('bearer '):
+            raise HTTPException(status_code=401, detail='Se requiere autenticación')
+        try:
+            response = await request.app.state.finances_service_client.post(
+                '/api/v1/interno/exportar-respaldo', headers={'Authorization': authorization}, timeout=20.0)
+        except httpx.RequestError:
+            raise HTTPException(status_code=503, detail='No se pudo obtener el respaldo financiero')
+        if response.status_code == 409:
+            raise HTTPException(status_code=409, detail='Hay datos financieros sin conjunto asignado')
+        if response.status_code != 200:
+            raise HTTPException(status_code=503, detail='No se pudo obtener el respaldo financiero')
+        try:
+            finances = response.json()
+            if (finances.get('version') != 1 or finances.get('conjunto_id') != proyecto
+                    or not isinstance(finances.get('tablas'), dict)
+                    or any(not isinstance(finances['tablas'].get(name), list)
+                           for name in ('alicuota_obligations', 'payment_proofs', 'expenses'))):
+                raise ValueError('Exportación financiera incompleta')
+        except (ValueError, TypeError, AttributeError):
+            raise HTTPException(status_code=503, detail='Respuesta financiera inválida')
+        return {'version':3, 'proyecto_id':proyecto, 'tablas':datos, 'finanzas':finances['tablas']}
     except HTTPException:
         raise
     except SQLAlchemyError:

@@ -3,6 +3,7 @@ package com.condominio.finances.controller;
 import com.condominio.finances.domain.entity.Expense;
 import com.condominio.finances.dto.CreateExpenseDTO;
 import com.condominio.finances.service.FinancesService;
+import com.condominio.finances.service.ConjuntoAuthorization;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -16,9 +17,11 @@ import java.util.List;
 public class ExpenseController {
 
     private final FinancesService financesService;
+    private final ConjuntoAuthorization authorization;
 
-    public ExpenseController(FinancesService financesService) {
+    public ExpenseController(FinancesService financesService, ConjuntoAuthorization authorization) {
         this.financesService = financesService;
+        this.authorization = authorization;
     }
 
     @GetMapping
@@ -27,8 +30,9 @@ public class ExpenseController {
     }
 
     @PostMapping
-    public ResponseEntity<Expense> createExpense(@Valid @RequestBody CreateExpenseDTO dto) {
-        Expense created = financesService.createExpense(dto);
+    public ResponseEntity<Expense> createExpense(@Valid @RequestBody CreateExpenseDTO dto,
+            @RequestHeader(value = "Authorization", required = false) String token) {
+        Expense created = financesService.createExpense(dto, authorization.verifyActiveAdmin(token));
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 }

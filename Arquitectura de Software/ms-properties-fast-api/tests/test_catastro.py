@@ -33,6 +33,24 @@ class CatastroTests(unittest.TestCase):
         self.user.roles = ['ADMIN']
         self.user.activeConjunto.id = 101
 
+    def test_sectores_y_viviendas_aislados_por_conjunto(self):
+        self.user.activeConjunto.id = 108
+        with self.engine.begin() as c:
+            c.execute(text("INSERT INTO proyecto_habitacional (id,nombre,tipo_proyecto,tipo_desarrollo,regimen_propiedad) VALUES (108,'Ocho','CONJUNTO','HORIZONTAL','PH'),(109,'Nueve','CONJUNTO','HORIZONTAL','PH')"))
+        etapa = self.client.post('/catastro/sectores', json={'tipo':'ETAPA','codigo':'E1','nombre':'Etapa uno'}); self.assertEqual(etapa.status_code, 201, etapa.text)
+        manzana = self.client.post('/catastro/sectores', json={'tipo':'MANZANA','codigo':'M1','nombre':'Manzana uno','padre_id':etapa.json()['id']}); self.assertEqual(manzana.status_code, 201, manzana.text)
+        self.assertEqual(self.client.post('/catastro/sectores', json={'tipo':'ETAPA','codigo':'E2','nombre':'Inválido','padre_id':manzana.json()['id']}).status_code, 422)
+        self.assertEqual(self.client.post('/catastro/sectores', json={'tipo':'MANZANA','codigo':'M1','nombre':'Duplicado'}).status_code, 409)
+        casa = self.client.post('/catastro/viviendas', json={'codigo':'H1','tipo':'CASA','ubicacion':'A','area_m2':100,'alicuota_pct':50,'sector_id':manzana.json()['id']}); self.assertEqual(casa.status_code, 201, casa.text)
+        self.assertEqual(casa.json()['sector_id'], manzana.json()['id'])
+        previa = self.client.post('/catastro/viviendas', json={'codigo':'H2','tipo':'CASA','ubicacion':'B','area_m2':100,'alicuota_pct':50}).json()
+        self.user.activeConjunto.id = 109
+        self.assertEqual(self.client.get('/catastro/sectores').json(), [])
+        self.assertEqual(self.client.post('/catastro/viviendas', json={'codigo':'H3','tipo':'CASA','ubicacion':'C','area_m2':100,'alicuota_pct':100,'sector_id':manzana.json()['id']}).status_code, 409)
+        self.user.activeConjunto.id = 108
+        self.assertEqual(self.client.patch('/catastro/viviendas/'+previa['id']+'/sector', json={'sector_id':manzana.json()['id']}).status_code, 200)
+        self.assertEqual(self.client.patch('/catastro/viviendas/'+previa['id']+'/sector', json={'sector_id':etapa.json()['id']}).status_code, 409)
+
     def test_unidades_personas_y_copropiedad(self):
         casa = {'codigo':'A1','tipo':'CASA','ubicacion':'Manzana A','area_m2':'100','alicuota_pct':'60'}
         response = self.client.post('/catastro/viviendas',json=casa); self.assertEqual(response.status_code,201, response.text)
@@ -64,8 +82,12 @@ class CatastroTests(unittest.TestCase):
         casa = self.client.post('/catastro/viviendas', json={'codigo':'B1','tipo':'CASA','ubicacion':'B','area_m2':100,'alicuota_pct':100}).json()
         persona = self.client.post('/catastro/personas', json={'identificacion':'1777777777','nombres':'Luis','telefono':'0999999998','correo':'l@example.com'}).json()
         arriendo = {'vivienda_id':casa['id'],'persona_id':persona['id'],'tipo':'ARRENDATARIO','contrato':'Contrato','responsable_expensas':'ARRENDATARIO','fecha_inicio':'2026-01-01'}
-        first = self.client.post('/catastro/ocupaciones', json=arriendo); self.assertEqual(first.status_code,201,first.text)
-        self.assertEqual(self.client.post('/catastro/ocupaciones',json=arriendo).status_code,409)
+        self.app.state.finances_service_client = httpx.AsyncClient(transport=httpx.MockTransport(lambda request: httpx.Response(200, json={'saldo_pendiente': True})), base_url='http://finances')
+        self.assertEqual(self.client.post('/catastro/ocupaciones', json=arriendo, headers={'Authorization':'Bearer valido'}).status_code,409)
+        self.assertEqual(self.client.get('/catastro/ocupaciones').json(), [])
+        self.app.state.finances_service_client = httpx.AsyncClient(transport=httpx.MockTransport(lambda request: httpx.Response(200, json={'saldo_pendiente': False})), base_url='http://finances')
+        first = self.client.post('/catastro/ocupaciones', json=arriendo, headers={'Authorization':'Bearer valido'}); self.assertEqual(first.status_code,201,first.text)
+        self.assertEqual(self.client.post('/catastro/ocupaciones',json=arriendo, headers={'Authorization':'Bearer valido'}).status_code,409)
         vehiculo = {'vivienda_id':casa['id'],'persona_id':persona['id'],'placa':'ABC1234','marca':'Marca','color':'Azul','tipo':'Auto','fecha_inicio':'2026-01-01'}
         self.assertEqual(self.client.post('/catastro/vehiculos',json=vehiculo).status_code,201)
         self.assertEqual(self.client.post('/catastro/vehiculos',json=vehiculo).status_code,409)
@@ -144,6 +166,12 @@ class CatastroTests(unittest.TestCase):
         p2 = self.client.post('/catastro/personas', json={'identificacion':'1766666667','nombres':'Titular Dos','telefono':'0999999992','correo':'dos@example.com'}).json()
         self.assertEqual(self.client.post('/catastro/viviendas/'+casa['id']+'/titularidades', json={
             'fecha_inicio':'2026-01-01','titulares':[{'persona_id':p1['id'],'porcentaje':100,'mandatario':False}]}).status_code, 201)
+        ocupacion = {'vivienda_id':casa['id'], 'persona_id':p1['id'], 'tipo':'PROPIETARIO', 'fecha_inicio':'2026-01-01'}
+        self.assertEqual(self.client.post('/catastro/ocupaciones', json=ocupacion).status_code, 201)
+        vehiculo = {'vivienda_id':casa['id'], 'persona_id':p1['id'], 'placa':'TRA1234', 'marca':'Marca', 'color':'Azul', 'tipo':'Auto', 'fecha_inicio':'2026-01-01'}
+        self.assertEqual(self.client.post('/catastro/vehiculos', json=vehiculo).status_code, 201)
+        baja_persona = {'fecha_baja':'2026-01-03','motivo':'Ya no reside'}
+        self.assertEqual(self.client.post('/catastro/personas/'+p1['id']+'/deshabilitar', json=baja_persona, headers={'Authorization':'Bearer valido'}).status_code, 409)
 
         def saldo_pendiente(request):
             return httpx.Response(200, json={'saldo_pendiente': True})
@@ -152,6 +180,7 @@ class CatastroTests(unittest.TestCase):
         response = self.client.post('/catastro/viviendas/'+casa['id']+'/transferir', json=transferencia, headers={'Authorization':'Bearer valido'})
         self.assertEqual(response.status_code, 409, response.text)
         self.assertEqual(self.client.get('/catastro/viviendas/'+casa['id']+'/historial').json()['titularidades'][0]['fecha_fin'], None)
+        self.assertIsNone(self.client.get('/catastro/viviendas/'+casa['id']+'/historial').json()['vehiculos'][0]['fecha_fin'])
 
         def saldo_limpio(request):
             return httpx.Response(200, json={'saldo_pendiente': False})
@@ -160,8 +189,22 @@ class CatastroTests(unittest.TestCase):
         titulares = self.client.get('/catastro/viviendas/'+casa['id']+'/historial').json()['titularidades']
         self.assertEqual(len(titulares), 2)
         self.assertEqual(sum(t['porcentaje'] for t in titulares if t['fecha_fin'] is None), 100)
+        padron = self.client.get('/catastro/padron')
+        self.assertEqual(padron.status_code, 200, padron.text)
+        self.assertEqual({(row['persona_id'], row['vigente']) for row in padron.json()}, {(p1['id'], False), (p2['id'], True)})
+        vehiculo_cerrado = self.client.get('/catastro/viviendas/'+casa['id']+'/historial').json()['vehiculos'][0]
+        self.assertEqual(vehiculo_cerrado['fecha_fin'], '2026-01-02')
+        self.assertEqual(vehiculo_cerrado['motivo_fin'], 'Transferencia de titularidad')
+        self.app.state.finances_service_client = httpx.AsyncClient(transport=httpx.MockTransport(saldo_pendiente), base_url='http://finances')
+        self.assertEqual(self.client.post('/catastro/personas/'+p1['id']+'/deshabilitar', json=baja_persona, headers={'Authorization':'Bearer valido'}).status_code, 409)
+        self.app.state.finances_service_client = httpx.AsyncClient(transport=httpx.MockTransport(saldo_limpio), base_url='http://finances')
+        baja_res = self.client.post('/catastro/personas/'+p1['id']+'/deshabilitar', json=baja_persona, headers={'Authorization':'Bearer valido'})
+        self.assertEqual(baja_res.status_code, 200, baja_res.text)
+        self.assertFalse(baja_res.json()['activa'])
+        self.assertEqual(len(self.client.get('/catastro/viviendas/'+casa['id']+'/historial').json()['titularidades']), 2)
 
         self.user.activeConjunto.id = 107
+        self.assertEqual(self.client.get('/catastro/padron').json(), [])
         otra = self.client.post('/catastro/viviendas', json={'codigo':'F1','tipo':'CASA','ubicacion':'F','area_m2':100,'alicuota_pct':100}).json()
         def finanzas_caidas(request):
             raise httpx.ConnectError('apagado')

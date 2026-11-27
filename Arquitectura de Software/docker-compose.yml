@@ -33,6 +33,7 @@ services:
     restart: unless-stopped
     environment:
       NODE_ENV: production
+      TZ: America/Guayaquil
       PORT: 3001
       CORS_ORIGINS: http://localhost:5173,http://localhost:8000
       DB_HOST: users-postgres
@@ -90,6 +91,7 @@ services:
     restart: unless-stopped
     environment:
       APP_NAME: properties-service
+      TZ: America/Guayaquil
       APP_VERSION: 1.0.0
       API_V1_STR: /api/v1
       ENABLE_SEED: "false"
@@ -143,12 +145,18 @@ services:
     restart: unless-stopped
     environment:
       PORT: 8082
+      TZ: America/Guayaquil
       DB_HOST: finances-postgres
       DB_PORT: 5432
       DB_NAME: finances_db
       DB_USER: finance_user
       DB_PASSWORD: Finance_DB_2026.Change.This.Password
-      ENABLE_SEED: "true"
+      ENABLE_SEED: "false"
+      APP_USERS_URL: http://users-service:3001
+      APP_PROPERTIES_URL: http://properties-service:8080
+      APP_PROPERTIES_DB_URL: jdbc:postgresql://properties-postgres:5432/properties_db?connectTimeout=3&socketTimeout=8
+      APP_PROPERTIES_DB_USER: property_user
+      APP_PROPERTIES_DB_PASSWORD: Property_DB_2026.Change.This.Password
     depends_on:
       finances-postgres:
         condition: service_healthy

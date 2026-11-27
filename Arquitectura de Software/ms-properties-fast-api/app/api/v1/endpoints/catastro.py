@@ -8,7 +8,7 @@ from app.api.deps import get_db
 from app.api.v1.endpoints.properties import get_conjunto_id_scope
 from app.schemas.auth import AuthenticatedUser
 from app.clients.finances_service import exigir_saldo_disponible
-from app.schemas.catastro import AnexoNuevo, AsignacionAnexoNueva, BajaVivienda, Cancelacion, Finalizacion, OcupacionNueva, PersonaActualizada, PersonaNueva, TitularidadesIniciales, TransferenciaTitularidad, VehiculoNuevo, ViviendaNueva, VinculoUsuario, VisitaNueva
+from app.schemas.catastro import AnexoNuevo, AsignacionAnexoNueva, AsignacionSector, BajaVivienda, Cancelacion, Finalizacion, OcupacionNueva, PersonaActualizada, PersonaNueva, SectorNuevo, TitularidadesIniciales, TransferenciaTitularidad, VehiculoNuevo, ViviendaNueva, VinculoUsuario, VisitaNueva
 from app.security.dependencies import require_roles
 
 router = APIRouter(prefix='/catastro', tags=['Viviendas y copropietarios'])
@@ -18,6 +18,32 @@ LECTURA = ('ADMIN', 'PRESIDENTE', 'SECRETARIO', 'TESORERO', 'RESIDENTE')
 def _conflicto(db: Session):
     db.rollback()
     raise HTTPException(status_code=409, detail='Los datos entran en conflicto con registros existentes o pertenecen a otro conjunto')
+
+
+@router.get('/sectores')
+def sectores(db: Session = Depends(get_db), user: AuthenticatedUser = Depends(require_roles(*LECTURA))):
+    rows = db.execute(text('SELECT * FROM sector_sprint1 WHERE proyecto_id=:proyecto ORDER BY tipo,codigo'),
+                      {'proyecto': get_conjunto_id_scope(user)}).mappings().all()
+    return [dict(row) for row in rows]
+
+
+@router.post('/sectores', status_code=status.HTTP_201_CREATED)
+def crear_sector(payload: SectorNuevo, db: Session = Depends(get_db), user: AuthenticatedUser = Depends(require_roles('ADMIN'))):
+    proyecto = get_conjunto_id_scope(user)
+    if payload.padre_id:
+        padre = db.execute(text('SELECT tipo FROM sector_sprint1 WHERE id=:id AND proyecto_id=:proyecto'),
+                           {'id':payload.padre_id, 'proyecto':proyecto}).scalar_one_or_none()
+        if not padre:
+            raise HTTPException(status_code=404, detail='Sector superior no encontrado')
+        if (padre, payload.tipo) not in {('ETAPA', 'MANZANA'), ('ETAPA', 'BLOQUE'), ('MANZANA', 'BLOQUE')}:
+            raise HTTPException(status_code=422, detail='La jerarquía de sectores no es válida')
+    try:
+        row = db.execute(text('''INSERT INTO sector_sprint1 (proyecto_id,tipo,codigo,nombre,padre_id)
+            VALUES (:proyecto,:tipo,:codigo,:nombre,:padre_id) RETURNING *'''),
+            {'proyecto':proyecto, **payload.model_dump()}).mappings().one()
+        db.commit()
+        return dict(row)
+    except IntegrityError: _conflicto(db)
 
 
 @router.get('/viviendas')
@@ -47,11 +73,27 @@ def crear_vivienda(payload: ViviendaNueva, db: Session = Depends(get_db), user: 
     if total + payload.alicuota_pct > 100:
         raise HTTPException(status_code=422, detail='La suma de alícuotas no puede superar 100 %')
     try:
-        row = db.execute(text('''INSERT INTO vivienda_sprint1 (proyecto_id,codigo,tipo,ubicacion,area_m2,alicuota_pct)
-          VALUES (:proyecto,:codigo,:tipo,:ubicacion,:area_m2,:alicuota_pct) RETURNING *'''), {'proyecto':proyecto, **payload.model_dump()}).mappings().one()
+        row = db.execute(text('''INSERT INTO vivienda_sprint1 (proyecto_id,codigo,tipo,ubicacion,area_m2,alicuota_pct,sector_id)
+          VALUES (:proyecto,:codigo,:tipo,:ubicacion,:area_m2,:alicuota_pct,:sector_id) RETURNING *'''), {'proyecto':proyecto, **payload.model_dump()}).mappings().one()
         db.commit()
         return dict(row)
     except IntegrityError: _conflicto(db)
+
+
+@router.patch('/viviendas/{vivienda_id}/sector')
+def asignar_sector(vivienda_id: UUID, payload: AsignacionSector, db: Session = Depends(get_db), user: AuthenticatedUser = Depends(require_roles('ADMIN'))):
+    proyecto = get_conjunto_id_scope(user)
+    vivienda = db.execute(text('SELECT sector_id FROM vivienda_sprint1 WHERE id=:id AND proyecto_id=:proyecto AND activa FOR UPDATE'),
+                          {'id':vivienda_id, 'proyecto':proyecto}).first()
+    if not vivienda: raise HTTPException(status_code=404, detail='Vivienda activa no encontrada')
+    if vivienda.sector_id is not None: raise HTTPException(status_code=409, detail='La vivienda ya tiene sector asignado')
+    if not db.execute(text('SELECT 1 FROM sector_sprint1 WHERE id=:id AND proyecto_id=:proyecto'),
+                      {'id':payload.sector_id, 'proyecto':proyecto}).first():
+        raise HTTPException(status_code=404, detail='Sector no encontrado en el conjunto')
+    row = db.execute(text('UPDATE vivienda_sprint1 SET sector_id=:sector WHERE id=:id AND proyecto_id=:proyecto RETURNING *'),
+                     {'sector':payload.sector_id, 'id':vivienda_id, 'proyecto':proyecto}).mappings().one()
+    db.commit()
+    return dict(row)
 
 
 @router.get('/alicuotas')
@@ -63,6 +105,26 @@ def verificar_alicuotas(db: Session = Depends(get_db), user: AuthenticatedUser =
 @router.get('/personas')
 def personas(db: Session = Depends(get_db), user: AuthenticatedUser = Depends(require_roles('ADMIN','PRESIDENTE','SECRETARIO','TESORERO'))):
     rows = db.execute(text('SELECT * FROM persona_conjunto WHERE proyecto_id=:id ORDER BY nombres'), {'id':get_conjunto_id_scope(user)}).mappings().all()
+    return [dict(row) for row in rows]
+
+
+@router.get('/padron')
+def padron(db: Session = Depends(get_db), user: AuthenticatedUser = Depends(require_roles('ADMIN','PRESIDENTE','SECRETARIO','TESORERO'))):
+    """Padrón por vivienda: titulares y arrendatarios, vigentes e históricos."""
+    rows = db.execute(text('''SELECT p.id AS persona_id, p.nombres, p.identificacion, v.id AS vivienda_id,
+        v.codigo AS vivienda_codigo, v.ubicacion, 'COPROPIETARIO' AS tipo,
+        t.fecha_inicio, t.fecha_fin, (t.fecha_fin IS NULL) AS vigente
+        FROM titularidad_sprint1 t JOIN persona_conjunto p ON p.id=t.persona_id AND p.proyecto_id=t.proyecto_id
+        JOIN vivienda_sprint1 v ON v.id=t.vivienda_id AND v.proyecto_id=t.proyecto_id
+        WHERE t.proyecto_id=:proyecto
+        UNION ALL
+        SELECT p.id, p.nombres, p.identificacion, v.id, v.codigo, v.ubicacion, 'ARRENDATARIO',
+        o.fecha_inicio, o.fecha_fin, (o.fecha_fin IS NULL)
+        FROM ocupacion_sprint1 o JOIN persona_conjunto p ON p.id=o.persona_id AND p.proyecto_id=o.proyecto_id
+        JOIN vivienda_sprint1 v ON v.id=o.vivienda_id AND v.proyecto_id=o.proyecto_id
+        WHERE o.proyecto_id=:proyecto AND o.tipo='ARRENDATARIO'
+        ORDER BY ubicacion, vivienda_codigo, nombres, fecha_inicio DESC'''),
+        {'proyecto': get_conjunto_id_scope(user)}).mappings().all()
     return [dict(row) for row in rows]
 
 
@@ -84,6 +146,10 @@ def crear_titularidades(vivienda_id: UUID, payload: TitularidadesIniciales, db: 
     if not vivienda: raise HTTPException(status_code=404, detail='Vivienda no encontrada')
     if db.execute(text('SELECT 1 FROM titularidad_sprint1 WHERE vivienda_id=:id AND fecha_fin IS NULL'), {'id':vivienda_id}).first():
         raise HTTPException(status_code=409, detail='La vivienda ya tiene titularidad; use transferencia con verificación de saldo')
+    for titular in sorted(payload.titulares, key=lambda t: str(t.persona_id)):
+        if not db.execute(text('SELECT 1 FROM persona_conjunto WHERE id=:persona AND proyecto_id=:proyecto AND activa FOR UPDATE'),
+                          {'persona': titular.persona_id, 'proyecto': proyecto}).first():
+            raise HTTPException(status_code=409, detail='Una persona no está activa en el conjunto')
     try:
         for titular in payload.titulares:
             db.execute(text('''INSERT INTO titularidad_sprint1 (proyecto_id,vivienda_id,persona_id,porcentaje,mandatario,fecha_inicio)
@@ -109,14 +175,21 @@ async def transferir_titularidad(vivienda_id: UUID, payload: TransferenciaTitula
         raise HTTPException(status_code=409, detail='La vivienda no tiene titularidad vigente para transferir')
     if payload.fecha_inicio < actual['inicio']:
         raise HTTPException(status_code=422, detail='La fecha de transferencia no puede preceder a la titularidad vigente')
-    for titular in payload.titulares:
-        if not db.execute(text('SELECT 1 FROM persona_conjunto WHERE id=:persona AND proyecto_id=:proyecto AND activa'),
+    for titular in sorted(payload.titulares, key=lambda t: str(t.persona_id)):
+        if not db.execute(text('SELECT 1 FROM persona_conjunto WHERE id=:persona AND proyecto_id=:proyecto AND activa FOR UPDATE'),
                           {'persona': titular.persona_id, 'proyecto': proyecto}).first():
             raise HTTPException(status_code=404, detail='Una de las personas no pertenece al conjunto activo')
     await exigir_saldo_disponible(request.app.state.finances_service_client, str(vivienda_id), request.headers.get('authorization'))
     params = {'vivienda': vivienda_id, 'proyecto': proyecto, 'fin': payload.fecha_inicio,
               'motivo': 'Transferencia de titularidad', 'actor': user.userId}
     try:
+        # La venta termina los vehículos de los propietarios salientes antes
+        # de cerrar sus ocupaciones; los vehículos de arrendatarios se conservan.
+        db.execute(text('''UPDATE vehiculo_sprint1 v SET fecha_fin=:fin,motivo_fin=:motivo,finalizado_por=:actor
+          WHERE v.vivienda_id=:vivienda AND v.proyecto_id=:proyecto AND v.fecha_fin IS NULL
+          AND EXISTS (SELECT 1 FROM ocupacion_sprint1 o WHERE o.vivienda_id=v.vivienda_id
+            AND o.proyecto_id=v.proyecto_id AND o.persona_id=v.persona_id
+            AND o.tipo='PROPIETARIO' AND o.fecha_fin IS NULL)'''), params)
         db.execute(text('''UPDATE titularidad_sprint1 SET fecha_fin=:fin,motivo_fin=:motivo,finalizado_por=:actor
           WHERE vivienda_id=:vivienda AND proyecto_id=:proyecto AND fecha_fin IS NULL'''), params)
         db.execute(text('''UPDATE ocupacion_sprint1 SET fecha_fin=:fin,motivo_fin=:motivo,finalizado_por=:actor
@@ -166,11 +239,13 @@ def listar_ocupaciones(solo_mios: bool = False, db: Session = Depends(get_db), u
 
 
 @router.post('/ocupaciones', status_code=status.HTTP_201_CREATED)
-def crear_ocupacion(payload: OcupacionNueva, db: Session = Depends(get_db), user: AuthenticatedUser = Depends(require_roles('ADMIN','SECRETARIO'))):
+async def crear_ocupacion(payload: OcupacionNueva, request: Request, db: Session = Depends(get_db), user: AuthenticatedUser = Depends(require_roles('ADMIN','SECRETARIO'))):
     proyecto = get_conjunto_id_scope(user)
     vivienda = db.execute(text('SELECT id FROM vivienda_sprint1 WHERE id=:id AND proyecto_id=:proyecto AND activa FOR UPDATE'), {'id':payload.vivienda_id, 'proyecto':proyecto}).first()
-    persona = db.execute(text('SELECT id FROM persona_conjunto WHERE id=:id AND proyecto_id=:proyecto AND activa'), {'id':payload.persona_id, 'proyecto':proyecto}).first()
+    persona = db.execute(text('SELECT id FROM persona_conjunto WHERE id=:id AND proyecto_id=:proyecto AND activa FOR UPDATE'), {'id':payload.persona_id, 'proyecto':proyecto}).first()
     if not vivienda or not persona: raise HTTPException(status_code=404, detail='Vivienda o persona no encontrada')
+    if payload.tipo == 'ARRENDATARIO':
+        await exigir_saldo_disponible(request.app.state.finances_service_client, str(payload.vivienda_id), request.headers.get('authorization'))
     if payload.tipo == 'PROPIETARIO' and not db.execute(text('''SELECT 1 FROM titularidad_sprint1
       WHERE vivienda_id=:vivienda AND persona_id=:persona AND proyecto_id=:proyecto AND fecha_fin IS NULL'''),
       {'vivienda':payload.vivienda_id,'persona':payload.persona_id,'proyecto':proyecto}).first():
@@ -365,6 +440,38 @@ def actualizar_persona(persona_id: UUID, payload: PersonaActualizada, db: Sessio
       {'id':persona_id,'proyecto':get_conjunto_id_scope(user),**payload.model_dump()}).mappings().first()
     if not row: raise HTTPException(status_code=404, detail='Persona activa no encontrada')
     db.commit(); return dict(row)
+
+
+@router.post('/personas/{persona_id}/deshabilitar')
+async def deshabilitar_persona(persona_id: UUID, payload: BajaVivienda, request: Request,
+                               db: Session = Depends(get_db), user: AuthenticatedUser = Depends(require_roles('ADMIN'))):
+    """Baja lógica de una persona sin vínculos vigentes y sin deuda verificable."""
+    proyecto = get_conjunto_id_scope(user)
+    persona = db.execute(text('SELECT id FROM persona_conjunto WHERE id=:id AND proyecto_id=:proyecto AND activa FOR UPDATE'),
+                         {'id': persona_id, 'proyecto': proyecto}).first()
+    if not persona:
+        raise HTTPException(status_code=404, detail='Persona activa no encontrada')
+    params = {'persona': persona_id, 'proyecto': proyecto}
+    vinculo = db.execute(text('''SELECT 1 FROM titularidad_sprint1 WHERE persona_id=:persona AND proyecto_id=:proyecto AND fecha_fin IS NULL
+        UNION ALL SELECT 1 FROM ocupacion_sprint1 WHERE persona_id=:persona AND proyecto_id=:proyecto AND fecha_fin IS NULL LIMIT 1'''), params).first()
+    if vinculo:
+        raise HTTPException(status_code=409, detail='La persona todavía tiene titularidades u ocupaciones vigentes')
+    fechas = db.execute(text('''SELECT max(fin) FROM (
+        SELECT fecha_fin AS fin FROM titularidad_sprint1 WHERE persona_id=:persona AND proyecto_id=:proyecto
+        UNION ALL SELECT fecha_fin FROM ocupacion_sprint1 WHERE persona_id=:persona AND proyecto_id=:proyecto) historial'''), params).scalar_one_or_none()
+    if fechas and payload.fecha_baja < fechas:
+        raise HTTPException(status_code=422, detail='La baja no puede preceder al último vínculo')
+    viviendas = db.execute(text('''SELECT v.id FROM vivienda_sprint1 v WHERE v.proyecto_id=:proyecto AND
+        (EXISTS (SELECT 1 FROM titularidad_sprint1 t WHERE t.vivienda_id=v.id AND t.proyecto_id=v.proyecto_id AND t.persona_id=:persona)
+        OR EXISTS (SELECT 1 FROM ocupacion_sprint1 o WHERE o.vivienda_id=v.id AND o.proyecto_id=v.proyecto_id AND o.persona_id=:persona))
+        ORDER BY v.id FOR UPDATE'''), params).scalars().all()
+    for vivienda in viviendas:
+        await exigir_saldo_disponible(request.app.state.finances_service_client, str(vivienda), request.headers.get('authorization'))
+    row = db.execute(text('''UPDATE persona_conjunto SET activa=false,fecha_baja=:fecha,motivo_baja=:motivo,baja_por=:actor
+        WHERE id=:persona AND proyecto_id=:proyecto RETURNING id,activa,fecha_baja,motivo_baja,baja_por'''),
+        params | {'fecha': payload.fecha_baja, 'motivo': payload.motivo.strip(), 'actor': user.userId}).mappings().one()
+    db.commit()
+    return dict(row)
 
 
 @router.get('/viviendas/{vivienda_id}/historial')

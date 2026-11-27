@@ -84,13 +84,13 @@ const enabled = process.env.SPRINT1_E2E === 'true' && process.env.DB_DATABASE?.s
   }, 30000);
   it('exporta usuarios bajo bloqueo y detecta paquetes alterados', async () => {
     const tablas = Object.fromEntries(['proyecto_habitacional','configuracion_conjunto','etapa','manzana','bloque_torre','piso_nivel',
-      'unidad_inmobiliaria','titularidad','persona','anexo','area_comun','vivienda_sprint1','persona_conjunto',
+      'unidad_inmobiliaria','titularidad','persona','anexo','area_comun','sector_sprint1','vivienda_sprint1','persona_conjunto',
       'titularidad_sprint1','ocupacion_sprint1','asignacion_anexo_sprint1','vehiculo_sprint1','autorizacion_visita_sprint1'].map(name => [name, []]));
     tablas.proyecto_habitacional = [{ id: 101 }];
     const fakeFetch = vi.fn(async () => {
       await request(app.getHttpServer()).post('/api/v1/auth/login')
         .send({ identifier:'admin_e2e', password:'clave-segura-e2e-123' }).expect(503);
-      return new Response(JSON.stringify({ version:1, proyecto_id:101, tablas }), { status:200 });
+      return new Response(JSON.stringify({ version:3, proyecto_id:101, tablas, finanzas: { alicuota_obligations:[], payment_proofs:[], expenses:[] } }), { status:200 });
     });
     vi.stubGlobal('fetch', fakeFetch);
     try {

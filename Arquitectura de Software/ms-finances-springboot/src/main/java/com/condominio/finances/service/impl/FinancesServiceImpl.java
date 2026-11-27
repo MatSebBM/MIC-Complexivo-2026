@@ -10,7 +10,9 @@ import com.condominio.finances.repository.AlicuotaObligationRepository;
 import com.condominio.finances.repository.ExpenseRepository;
 import com.condominio.finances.repository.PaymentProofRepository;
 import com.condominio.finances.service.FinancesService;
-import org.springframework.beans.factory.annotation.Value;
+import com.fasterxml.jackson.databind.JsonNode;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,6 +20,9 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -27,9 +32,6 @@ public class FinancesServiceImpl implements FinancesService {
     private final AlicuotaObligationRepository alicuotaRepo;
     private final PaymentProofRepository paymentRepo;
     private final ExpenseRepository expenseRepo;
-
-    @Value("${app.mora-rate-percentage:20.0}")
-    private double moraRatePercentage;
 
     public FinancesServiceImpl(AlicuotaObligationRepository alicuotaRepo,
                                PaymentProofRepository paymentRepo,
@@ -65,7 +67,7 @@ public class FinancesServiceImpl implements FinancesService {
     }
 
     @Override
-    public AlicuotaObligation createAlicuota(CreateAlicuotaDTO dto) {
+    public AlicuotaObligation createAlicuota(CreateAlicuotaDTO dto, int conjuntoId) {
         LocalDate issueDate = dto.issueDate() != null ? dto.issueDate() : LocalDate.now();
         String type = dto.type() != null ? dto.type() : "ORDINARIA";
 
@@ -81,23 +83,84 @@ public class FinancesServiceImpl implements FinancesService {
                 dto.baseAmount()
         );
 
+        obligation.setConjuntoId(conjuntoId);
+        obligation.setViviendaId(dto.viviendaId());
         return alicuotaRepo.save(obligation);
     }
 
     @Override
-    public int applyLateFees() {
+    public int applyLateFees(int conjuntoId, JsonNode versiones) {
         LocalDate today = LocalDate.now();
-        List<AlicuotaObligation> overduePending = alicuotaRepo.findByDueDateBeforeAndStatus(today, ObligationStatus.PENDIENTE);
-        BigDecimal rate = BigDecimal.valueOf(moraRatePercentage).divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP);
+        List<AlicuotaObligation> overduePending = new ArrayList<>(alicuotaRepo.findByConjuntoIdAndDueDateBeforeAndStatus(conjuntoId, today, ObligationStatus.PENDIENTE));
+        overduePending.addAll(alicuotaRepo.findByConjuntoIdAndDueDateBeforeAndStatus(conjuntoId, today, ObligationStatus.VENCIDO));
+        overduePending.sort(java.util.Comparator.comparing(AlicuotaObligation::getId));
+        int updated = 0;
 
-        for (AlicuotaObligation obligation : overduePending) {
-            BigDecimal lateFee = obligation.getBaseAmount().multiply(rate).setScale(2, RoundingMode.HALF_UP);
+        for (AlicuotaObligation candidate : overduePending) {
+            AlicuotaObligation obligation = alicuotaRepo.findForUpdate(candidate.getId())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "La obligación dejó de existir"));
+            if (obligation.getStatus() == ObligationStatus.PAGADO || !obligation.getDueDate().isBefore(today)) continue;
+            if (recalculateLateFee(obligation, versiones, today)) {
+                alicuotaRepo.save(obligation);
+                updated++;
+            }
+        }
+        return updated;
+    }
+
+    /** Actualiza la mora usando la versión aplicable al período de la obligación. */
+    private boolean recalculateLateFee(AlicuotaObligation obligation, JsonNode versiones, LocalDate today) {
+            LocalDate periodo;
+            try { periodo = YearMonth.parse(obligation.getPeriod()).atDay(1); }
+            catch (RuntimeException ex) { throw new ResponseStatusException(HttpStatus.CONFLICT, "La obligación tiene un período inválido", ex); }
+            JsonNode selected = null;
+            LocalDate selectedDate = null;
+            try {
+                for (JsonNode version : versiones) {
+                    LocalDate start = LocalDate.parse(version.path("vigente_desde").asText());
+                    if (!start.isAfter(periodo) && (selectedDate == null || start.isAfter(selectedDate))) {
+                        selected = version.path("datos").path("cobro"); selectedDate = start;
+                    }
+                }
+            } catch (RuntimeException ex) { throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Versiones de configuración inválidas", ex); }
+            if (selected == null) throw new ResponseStatusException(HttpStatus.CONFLICT, "Falta configuración de mora para el período");
+            String type = selected.path("tipo_mora").asText();
+            if (!type.equals("PORCENTAJE") && !type.equals("INTERES")) throw new ResponseStatusException(HttpStatus.CONFLICT, "Tipo de mora no válido");
+            if (type.equals("PORCENTAJE") && obligation.getStatus() == ObligationStatus.VENCIDO) return false;
+            BigDecimal rate;
+            try {
+                rate = new BigDecimal(selected.path("valor_mora").asText()).divide(BigDecimal.valueOf(100), 8, RoundingMode.HALF_UP);
+                if (rate.signum() < 0) throw new NumberFormatException();
+            } catch (RuntimeException ex) { throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Valor de mora inválido", ex); }
+            BigDecimal principal = obligation.getBaseAmount();
+            BigDecimal lateFee;
+            if (type.equals("INTERES")) {
+                var approved = paymentRepo.findByAlicuotaIdOrderByCreatedAtDesc(obligation.getId()).stream()
+                        .filter(p -> p.getStatus() == PaymentStatus.APROBADO).toList();
+                if (approved.stream().anyMatch(p -> p.getReviewedAt() == null || p.getReviewedAt().toLocalDate().isAfter(today))) {
+                    throw new ResponseStatusException(HttpStatus.CONFLICT, "Hay pagos aprobados sin fecha verificable para calcular interés");
+                }
+                var ordered = approved.stream().sorted(java.util.Comparator.comparing(PaymentProof::getReviewedAt)).toList();
+                LocalDate cursor = obligation.getDueDate();
+                BigDecimal principalDays = BigDecimal.ZERO;
+                for (PaymentProof payment : ordered) {
+                    LocalDate paidOn = payment.getReviewedAt().toLocalDate();
+                    if (paidOn.isAfter(cursor)) {
+                        principalDays = principalDays.add(principal.multiply(BigDecimal.valueOf(ChronoUnit.DAYS.between(cursor, paidOn))));
+                        cursor = paidOn;
+                    }
+                    // Se aplica cada abono primero al capital, sin capitalizar el interés.
+                    principal = principal.subtract(payment.getAmount()).max(BigDecimal.ZERO);
+                }
+                principalDays = principalDays.add(principal.multiply(BigDecimal.valueOf(ChronoUnit.DAYS.between(cursor, today))));
+                lateFee = principalDays.multiply(rate).divide(BigDecimal.valueOf(365), 2, RoundingMode.HALF_UP);
+            } else {
+                lateFee = principal.multiply(rate).setScale(2, RoundingMode.HALF_UP);
+            }
             obligation.setLateFee(lateFee);
             obligation.setTotalAmount(obligation.getBaseAmount().add(lateFee));
             obligation.setStatus(ObligationStatus.VENCIDO);
-            alicuotaRepo.save(obligation);
-        }
-        return overduePending.size();
+            return true;
     }
 
     @Override
@@ -138,21 +201,43 @@ public class FinancesServiceImpl implements FinancesService {
     }
 
     @Override
-    public PaymentProof reviewPayment(Long id, ReviewPaymentDTO dto) {
-        PaymentProof proof = paymentRepo.findById(id)
+    public PaymentProof reviewPayment(Long id, ReviewPaymentDTO dto, int conjuntoId, JsonNode versiones) {
+        PaymentProof proof = paymentRepo.findForUpdate(id)
                 .orElseThrow(() -> new IllegalArgumentException("Comprobante no encontrado con ID: " + id));
+
+        if (proof.getStatus() != PaymentStatus.PENDIENTE_VALIDACION) {
+            throw new IllegalArgumentException("El comprobante ya fue revisado");
+        }
+
+        AlicuotaObligation alicuota = alicuotaRepo.findForUpdate(proof.getAlicuota().getId())
+                .orElseThrow(() -> new IllegalArgumentException("Obligación no encontrada"));
+        if (!Integer.valueOf(conjuntoId).equals(alicuota.getConjuntoId())) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Comprobante no encontrado en el conjunto activo");
+        }
+        if (Boolean.TRUE.equals(dto.approved()) && alicuota.getStatus() != ObligationStatus.PAGADO && alicuota.getDueDate().isBefore(LocalDate.now())) {
+            recalculateLateFee(alicuota, versiones, LocalDate.now());
+        }
 
         proof.setReviewedBy(dto.reviewerName());
         proof.setReviewedAt(LocalDateTime.now());
 
         if (Boolean.TRUE.equals(dto.approved())) {
+            BigDecimal abonado = paymentRepo.findByAlicuotaIdOrderByCreatedAtDesc(alicuota.getId()).stream()
+                    .filter(p -> p.getStatus() == PaymentStatus.APROBADO)
+                    .map(PaymentProof::getAmount)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal nuevoTotal = abonado.add(proof.getAmount());
+            if (nuevoTotal.compareTo(alicuota.getTotalAmount()) > 0) {
+                throw new IllegalArgumentException("El pago supera el saldo pendiente de la obligación");
+            }
             proof.setStatus(PaymentStatus.APROBADO);
             proof.setRejectionReason(null);
             proof.setOfficialReceiptNumber("REC-" + LocalDate.now().getYear() + "-" + String.format("%05d", proof.getId()));
 
             // Actualizar estado de la obligación asociada
-            AlicuotaObligation alicuota = proof.getAlicuota();
-            alicuota.setStatus(ObligationStatus.PAGADO);
+            if (nuevoTotal.compareTo(alicuota.getTotalAmount()) == 0) {
+                alicuota.setStatus(ObligationStatus.PAGADO);
+            }
             alicuotaRepo.save(alicuota);
         } else {
             proof.setStatus(PaymentStatus.RECHAZADO);
@@ -169,7 +254,7 @@ public class FinancesServiceImpl implements FinancesService {
     }
 
     @Override
-    public Expense createExpense(CreateExpenseDTO dto) {
+    public Expense createExpense(CreateExpenseDTO dto, int conjuntoId) {
         LocalDate expenseDate = dto.expenseDate() != null ? dto.expenseDate() : LocalDate.now();
         Expense expense = new Expense(
                 dto.description(),
@@ -181,6 +266,7 @@ public class FinancesServiceImpl implements FinancesService {
                 dto.receiptUrl(),
                 dto.authorizedBy()
         );
+        expense.setConjuntoId(conjuntoId);
         return expenseRepo.save(expense);
     }
 
@@ -196,12 +282,16 @@ public class FinancesServiceImpl implements FinancesService {
         BigDecimal totalOverdue = BigDecimal.ZERO;
 
         for (AlicuotaObligation a : allAlicuotas) {
-            if (a.getStatus() == ObligationStatus.PAGADO) {
-                totalCollected = totalCollected.add(a.getTotalAmount());
-            } else if (a.getStatus() == ObligationStatus.PENDIENTE) {
-                totalPending = totalPending.add(a.getTotalAmount());
-            } else if (a.getStatus() == ObligationStatus.VENCIDO) {
-                totalOverdue = totalOverdue.add(a.getTotalAmount());
+            BigDecimal abonado = paymentRepo.findByAlicuotaIdOrderByCreatedAtDesc(a.getId()).stream()
+                    .filter(p -> p.getStatus() == PaymentStatus.APROBADO)
+                    .map(PaymentProof::getAmount)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal saldo = a.getTotalAmount().subtract(abonado).max(BigDecimal.ZERO);
+            totalCollected = totalCollected.add(abonado);
+            if (a.getStatus() == ObligationStatus.VENCIDO) {
+                totalOverdue = totalOverdue.add(saldo);
+            } else {
+                totalPending = totalPending.add(saldo);
             }
         }
 

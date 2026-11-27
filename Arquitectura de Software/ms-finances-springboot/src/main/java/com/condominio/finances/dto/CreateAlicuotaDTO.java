@@ -5,8 +5,11 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.UUID;
 
 public record CreateAlicuotaDTO(
+    @NotNull(message = "La vivienda del catastro es obligatoria")
+    UUID viviendaId,
     @NotNull(message = "El unitId es obligatorio")
     Long unitId,
 

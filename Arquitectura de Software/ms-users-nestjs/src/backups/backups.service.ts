@@ -9,7 +9,7 @@ export const tablasPropiedades = [
   'persona_conjunto', 'titularidad_sprint1', 'ocupacion_sprint1', 'asignacion_anexo_sprint1',
   'vehiculo_sprint1', 'autorizacion_visita_sprint1',
 ] as const;
-export const tablasFinanzas = ['alicuota_obligations', 'payment_proofs', 'expenses'] as const;
+export const tablasFinanzas = ['alicuota_obligations', 'payment_proofs', 'expenses', 'comprobante_secuencias'] as const;
 export const tablasMantenimiento = ['amenities', 'daily_logs', 'incidents', 'incident_comments', 'reservations', 'work_orders'] as const;
 
 type Row = Record<string, unknown>;
@@ -77,7 +77,7 @@ export class BackupsService {
       let properties: { version?: number; proyecto_id?: number; tablas?: unknown; finanzas?: unknown; mantenimiento?: unknown };
       try { properties = await response.json() as typeof properties; }
       catch { throw new ServiceUnavailableException('Respuesta inválida de propiedades'); }
-      if (properties.version !== 4 || properties.proyecto_id !== conjuntoId || !filas(properties.tablas) || !filas(properties.finanzas) || !filas(properties.mantenimiento) ||
+      if (properties.version !== 5 || properties.proyecto_id !== conjuntoId || !filas(properties.tablas) || !filas(properties.finanzas) || !filas(properties.mantenimiento) ||
           tablasPropiedades.some(table => !Array.isArray((properties.tablas as Tabla)[table])) ||
           tablasFinanzas.some(table => !Array.isArray((properties.finanzas as Tabla)[table])) ||
           tablasMantenimiento.some(table => !Array.isArray((properties.mantenimiento as Tabla)[table]))) {
@@ -91,6 +91,7 @@ export class BackupsService {
       }
       if (finanzas.alicuota_obligations.some(row => !row || row.conjunto_id !== conjuntoId) ||
           finanzas.expenses.some(row => !row || row.conjunto_id !== conjuntoId) ||
+          finanzas.comprobante_secuencias.some(row => !row || row.conjunto_id !== conjuntoId) ||
           finanzas.payment_proofs.some(row => !row || !finanzas.alicuota_obligations.some(ali => ali.id === row.alicuota_id))) {
         throw new ServiceUnavailableException('La exportación financiera no corresponde al conjunto activo');
       }
@@ -107,7 +108,7 @@ export class BackupsService {
         user_conjunto_roles: members.map((r: { registro: Row }) => r.registro),
       }, propiedades: tablas, finanzas, mantenimiento };
       const conteo = Object.fromEntries(Object.entries({ ...data.usuarios, ...data.propiedades, ...data.finanzas, ...data.mantenimiento }).map(([key, rows]) => [key, rows.length]));
-      return { manifest: { version: 5, timestamp: new Date().toISOString(), solicitado_por: requestedBy,
+      return { manifest: { version: 6, timestamp: new Date().toISOString(), solicitado_por: requestedBy,
         conjunto_id: conjuntoId, sha256_checksum: checksum(data), conteo_registros: conteo }, data };
     } catch (error) {
       if (error instanceof HttpException) throw error;
@@ -123,17 +124,19 @@ export class BackupsService {
 
   async verifyRestorePackage(backupPackage: { manifest?: any; data?: any }) {
     const { manifest, data } = backupPackage ?? {};
-    if (!manifest || !data || ![2, 3, 4, 5].includes(manifest.version) || !filas(data.usuarios) || !filas(data.propiedades) ||
+    if (!manifest || !data || ![2, 3, 4, 5, 6].includes(manifest.version) || !filas(data.usuarios) || !filas(data.propiedades) ||
         (manifest.version >= 3 && !filas(data.finanzas)) || (manifest.version >= 5 && !filas(data.mantenimiento))) {
       throw new BadRequestException('El paquete de respaldo no tiene el formato esperado');
     }
     const validChecksum = checksum(data) === manifest.sha256_checksum;
     const expected = ['conjuntos', 'users', 'roles', 'user_conjunto_roles'];
     const exact = (table: Tabla, names: readonly string[]) => Object.keys(table).sort().join(',') === [...names].sort().join(',');
+    const expectedFinance = manifest.version < 6 ? tablasFinanzas.filter(name => name !== 'comprobante_secuencias') : tablasFinanzas;
     const financesValid = manifest.version === 2 ? data.finanzas === undefined :
-      exact(data.finanzas, tablasFinanzas) &&
+      exact(data.finanzas, expectedFinance) &&
       data.finanzas.alicuota_obligations.every((r: Row) => !!r && r.conjunto_id === data.conjunto_id) &&
       data.finanzas.expenses.every((r: Row) => !!r && r.conjunto_id === data.conjunto_id) &&
+      (manifest.version < 6 || data.finanzas.comprobante_secuencias.every((r: Row) => !!r && r.conjunto_id === data.conjunto_id)) &&
       data.finanzas.payment_proofs.every((r: Row) => !!r && data.finanzas.alicuota_obligations.some((a: Row) => !!a && a.id === r.alicuota_id));
     const expectedProperties = manifest.version < 4 ? tablasPropiedades.filter(name => name !== 'sector_sprint1') : tablasPropiedades;
     const maintenanceValid = manifest.version < 5 ? data.mantenimiento === undefined :
@@ -145,6 +148,6 @@ export class BackupsService {
       Array.isArray(rows) && manifest.conteo_registros?.[name] === rows.length);
     return { valid: validChecksum && complete && counts, checksumVerified: validChecksum,
       status: validChecksum && complete && counts ? 'INTEGRIDAD_VERIFICADA' : 'FALLIDO_INTEGRIDAD',
-      message: manifest.version < 5 ? 'Respaldo anterior incompleto para los servicios actuales; la verificación no sustituye una restauración aislada.' : 'La verificación de integridad no sustituye una restauración en entorno aislado.' };
+      message: manifest.version < 6 ? 'Respaldo anterior incompleto para el esquema actual; la verificación no sustituye una restauración aislada.' : 'La verificación de integridad no sustituye una restauración en entorno aislado.' };
   }
 }

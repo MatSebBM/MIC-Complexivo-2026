@@ -21,8 +21,8 @@ class RespaldoPropiedadesTests(unittest.TestCase):
         cls.sessions = sessionmaker(bind=cls.engine)
         cls.app = FastAPI(); cls.app.include_router(router)
         cls.app.state.finances_service_client = httpx.AsyncClient(transport=httpx.MockTransport(
-            lambda request: httpx.Response(200, json={'version':2, 'conjunto_id':201,
-                'tablas':{'alicuota_obligations':[], 'payment_proofs':[], 'expenses':[]},
+            lambda request: httpx.Response(200, json={'version':3, 'conjunto_id':201,
+                'tablas':{'alicuota_obligations':[], 'payment_proofs':[], 'expenses':[], 'comprobante_secuencias':[]},
                 'mantenimiento':{name:[] for name in ('amenities','daily_logs','incidents','incident_comments','reservations','work_orders')}})), base_url='http://finances')
         def db_override():
             with cls.sessions() as session: yield session

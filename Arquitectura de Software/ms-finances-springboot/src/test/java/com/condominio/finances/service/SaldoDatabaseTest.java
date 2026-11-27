@@ -18,6 +18,9 @@ import java.time.YearMonth;
 import java.util.UUID;
 import javax.sql.DataSource;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.HashSet;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -33,6 +36,7 @@ class SaldoDatabaseTest {
     @Autowired AlicuotaObligationRepository obligations;
     @Autowired PaymentProofRepository payments;
     @Autowired DataSource dataSource;
+    @Autowired ReceiptNumbers receiptNumbers;
     @MockBean ConjuntoAuthorization authorization;
     @MockBean MaintenanceBackupClient maintenance;
 
@@ -78,13 +82,29 @@ class SaldoDatabaseTest {
         PaymentProof interestPayment = new PaymentProof(interestDebt, null, null, new BigDecimal("103.00"), "REF-INTERES", "Banco", null, LocalDate.now());
         payments.saveAndFlush(interestPayment);
         when(authorization.configuracion(anyString())).thenReturn(new ObjectMapper().readTree(
-                "[{\"vigente_desde\":\"2000-01-01\",\"datos\":{\"cobro\":{\"tipo_mora\":\"INTERES\",\"valor_mora\":\"36.5\"}}}]"));
+                "[{\"vigente_desde\":\"2000-01-01\",\"datos\":{\"numero_inicial_recibo\":15,\"cobro\":{\"tipo_mora\":\"INTERES\",\"valor_mora\":\"36.5\"}}}]"));
         api.perform(post("/api/v1/payments/" + interestPayment.getId() + "/review").header("Authorization", "Bearer valido")
                         .contentType("application/json").content("{\"approved\":true,\"reviewerName\":\"admin\"}"))
                 .andExpect(status().isOk());
         var actual = obligations.findById(interestDebt.getId()).orElseThrow();
         org.junit.jupiter.api.Assertions.assertEquals(0, actual.getLateFee().compareTo(new BigDecimal("3.00")));
         org.junit.jupiter.api.Assertions.assertEquals(com.condominio.finances.domain.enums.ObligationStatus.PAGADO, actual.getStatus());
+        org.junit.jupiter.api.Assertions.assertEquals("REC-0000000015", payments.findById(interestPayment.getId()).orElseThrow().getOfficialReceiptNumber());
+        var receiptVersions = new ObjectMapper().readTree("[{\"vigente_desde\":\"2000-01-01\",\"datos\":{\"numero_inicial_recibo\":15}}]");
+        var executor = Executors.newFixedThreadPool(4);
+        try {
+            var futures = new java.util.ArrayList<java.util.concurrent.Future<String>>();
+            for (int i = 0; i < 8; i++) futures.add(executor.submit(() -> receiptNumbers.next(7, receiptVersions, LocalDate.now())));
+            var numbers = new HashSet<String>();
+            for (var future : futures) numbers.add(future.get(10, TimeUnit.SECONDS));
+            org.junit.jupiter.api.Assertions.assertEquals(8, numbers.size());
+            org.junit.jupiter.api.Assertions.assertTrue(numbers.contains("REC-0000000016"));
+            org.junit.jupiter.api.Assertions.assertTrue(numbers.contains("REC-0000000023"));
+            org.junit.jupiter.api.Assertions.assertEquals("REC-0000000015", receiptNumbers.next(8, receiptVersions, LocalDate.now()));
+            var higher = new ObjectMapper().readTree("[{\"vigente_desde\":\"2000-01-01\",\"datos\":{\"numero_inicial_recibo\":100}}]");
+            org.junit.jupiter.api.Assertions.assertEquals("REC-0000000100", receiptNumbers.next(7, higher, LocalDate.now()));
+            org.junit.jupiter.api.Assertions.assertEquals("REC-0000000101", receiptNumbers.next(7, receiptVersions, LocalDate.now()));
+        } finally { executor.shutdownNow(); }
         obligations.saveAndFlush(new AlicuotaObligation(2L, "LEGACY", null, null, "2026-01", "ORDINARIA",
                 LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 10), new BigDecimal("10.00")));
         api.perform(get(path).header("Authorization", "Bearer valido"))

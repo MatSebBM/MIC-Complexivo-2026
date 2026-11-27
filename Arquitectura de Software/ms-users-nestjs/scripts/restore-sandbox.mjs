@@ -11,7 +11,7 @@ const ordenPropiedades = [
   'persona_conjunto', 'titularidad_sprint1', 'ocupacion_sprint1', 'asignacion_anexo_sprint1',
   'vehiculo_sprint1', 'autorizacion_visita_sprint1',
 ];
-const ordenFinanzas = ['alicuota_obligations', 'payment_proofs', 'expenses'];
+const ordenFinanzas = ['comprobante_secuencias', 'alicuota_obligations', 'payment_proofs', 'expenses'];
 const ordenMantenimiento = ['amenities', 'daily_logs', 'incidents', 'incident_comments', 'reservations', 'work_orders'];
 const legacyUsuarios = ['user_roles'];
 const legacyPropiedades = ['blocks', 'housing_units', 'occupancies', 'vehicles', 'legacy_occupancies', 'legacy_vehicles'];
@@ -22,12 +22,13 @@ const canon = value => {
 };
 function validarPaquete(pkg) {
   const { manifest, data } = pkg ?? {};
-  if (!manifest || ![2, 3, 4, 5].includes(manifest.version) || !data || !Number.isInteger(data.conjunto_id) || data.conjunto_id !== manifest.conjunto_id ||
+  if (!manifest || ![2, 3, 4, 5, 6].includes(manifest.version) || !data || !Number.isInteger(data.conjunto_id) || data.conjunto_id !== manifest.conjunto_id ||
       !data.usuarios || !data.propiedades || checksum(data) !== manifest.sha256_checksum) throw new Error('Paquete inválido o checksum incorrecto');
   const expectedProperties = manifest.version < 4 ? tablasPropiedades.filter(name => name !== 'sector_sprint1') : tablasPropiedades;
   if (Object.keys(data.usuarios).sort().join(',') !== [...ordenUsuarios].sort().join(',') ||
       Object.keys(data.propiedades).sort().join(',') !== [...expectedProperties].sort().join(',')) throw new Error('Faltan tablas o existen tablas desconocidas');
-  if (manifest.version >= 3 && (!data.finanzas || Object.keys(data.finanzas).sort().join(',') !== [...ordenFinanzas].sort().join(','))) throw new Error('Faltan tablas financieras o existen tablas desconocidas');
+  const expectedFinance = manifest.version < 6 ? ordenFinanzas.filter(name => name !== 'comprobante_secuencias') : ordenFinanzas;
+  if (manifest.version >= 3 && (!data.finanzas || Object.keys(data.finanzas).sort().join(',') !== [...expectedFinance].sort().join(','))) throw new Error('Faltan tablas financieras o existen tablas desconocidas');
   if (manifest.version >= 5 && (!data.mantenimiento || Object.keys(data.mantenimiento).sort().join(',') !== [...ordenMantenimiento].sort().join(','))) throw new Error('Faltan tablas de mantenimiento o existen tablas desconocidas');
   if (manifest.version < 5 && data.mantenimiento !== undefined) throw new Error('Este paquete no admite tablas de mantenimiento');
   if (manifest.version === 2 && data.finanzas !== undefined) throw new Error('El paquete versión 2 no admite tablas financieras');
@@ -39,6 +40,7 @@ function validarPaquete(pkg) {
       data.usuarios.user_conjunto_roles.some(row => row.conjunto_id !== data.conjunto_id)) throw new Error('El ámbito del conjunto no coincide');
   if (manifest.version >= 3 && (data.finanzas.alicuota_obligations.some(row => row.conjunto_id !== data.conjunto_id) ||
       data.finanzas.expenses.some(row => row.conjunto_id !== data.conjunto_id) ||
+      (manifest.version >= 6 && data.finanzas.comprobante_secuencias.some(row => row.conjunto_id !== data.conjunto_id)) ||
       data.finanzas.payment_proofs.some(row => !data.finanzas.alicuota_obligations.some(a => a.id === row.alicuota_id)))) throw new Error('El ámbito financiero no coincide');
   if (manifest.version >= 5 && (['amenities','daily_logs','incidents','reservations','work_orders'].some(name => data.mantenimiento[name].some(row => row.conjunto_id !== data.conjunto_id)) ||
       data.mantenimiento.incident_comments.some(row => !data.mantenimiento.incidents.some(incident => incident.Id === row.IncidentId)) ||
@@ -47,6 +49,7 @@ function validarPaquete(pkg) {
     data.propiedades.sector_sprint1 = [];
     for (const vivienda of data.propiedades.vivienda_sprint1) if (!Object.hasOwn(vivienda, 'sector_id')) vivienda.sector_id = null;
   }
+  if (manifest.version >= 3 && manifest.version < 6) data.finanzas.comprobante_secuencias = [];
   return data;
 }
 async function comprobarDestino(client, tablas, permitirRoles) {

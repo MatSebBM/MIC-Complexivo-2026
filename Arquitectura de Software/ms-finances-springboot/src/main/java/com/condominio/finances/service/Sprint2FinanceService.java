@@ -107,9 +107,13 @@ public class Sprint2FinanceService {
     public Map<String, Object> generateExpensas(int conjunto, Map<String, Object> body,
                                                 List<Map<String, Object>> homes, String actor) {
         String period = required(body, "periodo");
-        try { YearMonth.parse(period); } catch (RuntimeException ex) { throw conflict("El período debe tener formato YYYY-MM", ex); }
-        LocalDate issue = date(body, "fechaEmision", YearMonth.parse(period).atDay(1));
-        LocalDate due = date(body, "fechaVencimiento", issue.plusDays(10));
+        YearMonth billingPeriod = FinancialPeriodGuard.parse(period);
+        LocalDate issue = date(body, "fechaEmision", billingPeriod.atDay(1));
+        FinancialPeriodGuard.requireIssueMonth(issue, billingPeriod);
+        FinancialPeriodGuard.lock(jdbc, conjunto);
+        FinancialPeriodGuard.requireOpenAndPreviousClosed(jdbc, conjunto, billingPeriod);
+        LocalDate due = date(body, "fechaVencimiento", billingPeriod.atDay(10));
+        if (due.isBefore(issue)) throw badRequest("El vencimiento no puede ser anterior a la emisión");
         BigDecimal base = money(body, "valorBase");
         Long rubro = optionalLong(body, "rubroId");
         if (rubro != null) requireExists("SELECT 1 FROM rubros WHERE id=? AND conjunto_id=? AND activo AND tipo IN ('INGRESO','FONDO_RESERVA')", rubro, conjunto, "Rubro de cobro activo no encontrado");
@@ -122,7 +126,6 @@ public class Sprint2FinanceService {
         List<Map<String, Object>> generated = new ArrayList<>();
         for (Map<String, Object> home : homes) {
             if (home.get("id") == null && body.get("viviendaId") == null) continue;
-            if (isClosed(conjunto, issue.withDayOfMonth(1))) throw conflict("El período está cerrado y no admite nuevas expensas", null);
             BigDecimal percent = decimal(home.getOrDefault("alicuota_pct", home.get("alicuotaPct")));
             if (percent == null || percent.signum() <= 0 || percent.compareTo(BigDecimal.valueOf(100)) > 0)
                 throw conflict("La vivienda debe tener una alícuota válida mayor que cero", null);
@@ -146,12 +149,14 @@ public class Sprint2FinanceService {
 
     public Map<String, Object> createExtraordinary(int conjunto, Map<String, Object> body, String actor) {
         String period = required(body, "periodo");
+        YearMonth billingPeriod = FinancialPeriodGuard.parse(period);
         String acta = required(body, "actaAprobacion");
         String destination = required(body, "destino");
         BigDecimal amount = money(body, "monto");
         LocalDate due = date(body, "fechaLimite", LocalDate.now().plusDays(10));
         UUID vivienda = uuid(body.get("viviendaId"));
-        if (isClosed(conjunto, due.withDayOfMonth(1))) throw conflict("El período está cerrado", null);
+        FinancialPeriodGuard.lock(jdbc, conjunto);
+        if (FinancialPeriodGuard.closed(jdbc, conjunto, billingPeriod)) throw conflict("El período está cerrado", null);
         Long id = jdbc.queryForObject("""
             INSERT INTO cuotas_extraordinarias(conjunto_id,vivienda_id,periodo,monto,acta_aprobacion,destino,fecha_limite,created_by)
             VALUES (?,?,?,?,?,?,?,?) RETURNING id
@@ -168,8 +173,10 @@ public class Sprint2FinanceService {
     }
 
     public Map<String, Object> closeMonth(int conjunto, String period, String actor) {
-        LocalDate month;
-        try { month = YearMonth.parse(period).atDay(1); } catch (RuntimeException ex) { throw conflict("Período inválido", ex); }
+        YearMonth billingPeriod = FinancialPeriodGuard.parse(period);
+        LocalDate month = billingPeriod.atDay(1);
+        FinancialPeriodGuard.lock(jdbc, conjunto);
+        FinancialPeriodGuard.requireOpenAndPreviousClosed(jdbc, conjunto, billingPeriod);
         try {
             Long id = jdbc.queryForObject("""
                 INSERT INTO cierres_mensuales(conjunto_id,periodo,cerrado_por) VALUES (?,?,?) RETURNING id
@@ -253,6 +260,11 @@ public class Sprint2FinanceService {
     @Transactional(readOnly = true)
     public Map<String, Object> statement(int conjunto, UUID vivienda, String period) {
         requireVerifiedLegacyObligations();
+        return knownStatement(conjunto, vivienda, period);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> knownStatement(int conjunto, UUID vivienda, String period) {
         List<Map<String, Object>> rows = jdbc.queryForList("""
             SELECT a.id,a.period,a.type,a.issue_date,a.due_date,a.base_amount,a.late_fee,a.total_amount,a.status,
               COALESCE((SELECT SUM(p.amount) FROM payment_proofs p WHERE p.alicuota_id=a.id AND p.status='APROBADO' AND NOT p.anulada),0) pagado,
@@ -260,7 +272,17 @@ public class Sprint2FinanceService {
             FROM alicuota_obligations a WHERE a.conjunto_id=? AND a.vivienda_id=? AND (?::varchar IS NULL OR a.period=?) ORDER BY a.period,a.id
             """, conjunto, vivienda, period, period);
         BigDecimal balance = rows.stream().map(r -> decimal(r.get("saldo"))).reduce(BigDecimal.ZERO, BigDecimal::add);
-        return result("viviendaId", vivienda, "periodo", period, "saldo", balance, "obligaciones", rows);
+        return result("viviendaId", vivienda, "periodo", period, "saldo", balance, "saldoCompleto", !hasUnidentifiedObligations(), "obligaciones", rows);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> dashboardBalance(int conjunto, UUID vivienda) {
+        BigDecimal known = jdbc.queryForObject("""
+            SELECT COALESCE(SUM(a.total_amount-COALESCE((SELECT SUM(p.amount) FROM payment_proofs p
+                WHERE p.alicuota_id=a.id AND p.status='APROBADO' AND NOT p.anulada),0)),0)
+            FROM alicuota_obligations a WHERE a.conjunto_id=? AND a.vivienda_id=?
+            """, BigDecimal.class, conjunto, vivienda);
+        return result("saldoConocido", known, "saldoCompleto", !hasUnidentifiedObligations());
     }
 
     @Transactional(readOnly = true)
@@ -334,6 +356,7 @@ public class Sprint2FinanceService {
         long rubro = longValue(body, "rubroId");
         requireExists("SELECT 1 FROM rubros WHERE id=? AND conjunto_id=? AND activo AND tipo IN ('INGRESO','FONDO_RESERVA')", rubro, conjunto, "Rubro de ingreso activo no encontrado");
         LocalDate date = date(body, "fecha", LocalDate.now());
+        FinancialPeriodGuard.lock(jdbc, conjunto);
         if (isClosed(conjunto, date.withDayOfMonth(1))) throw conflict("El período está cerrado", null);
         String receipt = receiptNumbers.next(conjunto, config, date);
         Long id = jdbc.queryForObject("""

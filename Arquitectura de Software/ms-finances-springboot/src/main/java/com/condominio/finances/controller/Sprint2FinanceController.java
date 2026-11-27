@@ -3,6 +3,7 @@ package com.condominio.finances.controller;
 import com.condominio.finances.service.ConjuntoAuthorization;
 import com.condominio.finances.service.Sprint2FinanceService;
 import com.condominio.finances.service.ViviendaWriteLock;
+import com.condominio.finances.service.FinancialPeriodGuard;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpHeaders;
@@ -69,9 +70,25 @@ public class Sprint2FinanceController {
     public Map<String, Object> generateExpensas(@RequestBody Map<String, Object> body, @RequestHeader("Authorization") String token) {
         var actor = user(token, "ADMIN", "PRESIDENTE", "TESORERO");
         var viviendas = homes(token, body);
+        var payload = new java.util.LinkedHashMap<>(body);
+        if (payload.get("fechaVencimiento") == null || payload.get("fechaVencimiento").toString().isBlank()) {
+            var period = FinancialPeriodGuard.parse(String.valueOf(payload.get("periodo")));
+            var issue = period.atDay(1);
+            JsonNode selected = null;
+            LocalDate start = null;
+            for (JsonNode version : authorization.configuracion(token)) {
+                LocalDate effective;
+                try { effective = LocalDate.parse(version.path("vigente_desde").asText()); }
+                catch (RuntimeException ex) { throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "Configuración de cobros inválida", ex); }
+                if (!effective.isAfter(issue) && (start == null || effective.isAfter(start))) { selected = version; start = effective; }
+            }
+            int day = selected == null ? 0 : selected.path("datos").path("cobro").path("dia_limite").asInt(0);
+            if (day < 1 || day > 31) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT, "Configure el día límite de cobro o indique una fecha de vencimiento");
+            payload.put("fechaVencimiento", period.atDay(Math.min(day, period.lengthOfMonth())).toString());
+        }
         var ids = viviendas.stream().map(home -> requiredHome(Map.of("viviendaId", home.get("id")))).toList();
         return viviendaWriteLock.executeAll(actor.conjuntoId(), ids,
-                () -> service.generateExpensas(actor.conjuntoId(), body, viviendas, actor.username()));
+                () -> service.generateExpensas(actor.conjuntoId(), payload, viviendas, actor.username()));
     }
 
     @PostMapping("/expensas/extraordinarias")
@@ -119,6 +136,16 @@ public class Sprint2FinanceController {
     @GetMapping("/cartera/{viviendaId}/estado")
     public Map<String, Object> statement(@PathVariable UUID viviendaId, @RequestParam(required = false) String periodo, @RequestHeader("Authorization") String token) {
         return service.statement(authorization.verifyFinancialHome(token, viviendaId), viviendaId, periodo);
+    }
+
+    @GetMapping("/cartera/{viviendaId}/resumen")
+    public Map<String, Object> dashboardBalance(@PathVariable UUID viviendaId, @RequestHeader("Authorization") String token) {
+        return service.dashboardBalance(authorization.verifyFinancialHome(token, viviendaId), viviendaId);
+    }
+
+    @GetMapping("/cartera/{viviendaId}/conocidas")
+    public Map<String, Object> knownStatement(@PathVariable UUID viviendaId, @RequestParam(required = false) String periodo, @RequestHeader("Authorization") String token) {
+        return service.knownStatement(authorization.verifyFinancialHome(token, viviendaId), viviendaId, periodo);
     }
 
     @GetMapping("/cartera/{viviendaId}/aviso")

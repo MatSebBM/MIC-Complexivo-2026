@@ -36,6 +36,15 @@ class Sprint2FinanceServiceDatabaseTest {
             VALUES (0,'LEGADO-PRUEBA','2026-01','ORDINARIA',CURRENT_DATE,CURRENT_DATE,10,0,10,'PENDIENTE',CURRENT_TIMESTAMP)
             """);
         assertTrue(sprint2.hasUnidentifiedObligations());
+        var vivienda = UUID.randomUUID();
+        jdbc.update("""
+            INSERT INTO alicuota_obligations(unit_id,unit_code,period,type,issue_date,due_date,base_amount,late_fee,total_amount,status,created_at,conjunto_id,vivienda_id)
+            VALUES (0,'DEMO-PRUEBA','2026-01','ORDINARIA',CURRENT_DATE,CURRENT_DATE,50,0,50,'PENDIENTE',CURRENT_TIMESTAMP,904,?)
+            """, vivienda);
+        var partial = sprint2.dashboardBalance(904, vivienda);
+        assertEquals(false, partial.get("saldoCompleto"));
+        assertEquals(0, new BigDecimal("50.00").compareTo((BigDecimal) partial.get("saldoConocido")));
+        assertEquals(false, sprint2.knownStatement(904, vivienda, null).get("saldoCompleto"));
         var error = assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> sprint2.statement(904, UUID.randomUUID(), null));
         assertEquals(503, error.getStatusCode().value());
         assertEquals(503, assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> sprint2.goodStanding(904, UUID.randomUUID())).getStatusCode().value());
@@ -50,6 +59,20 @@ class Sprint2FinanceServiceDatabaseTest {
         Map<String, Object> row = jdbc.queryForMap("SELECT base_amount,unit_code FROM alicuota_obligations WHERE conjunto_id=? AND vivienda_id=?", 902, vivienda);
         assertEquals(0, new BigDecimal("50.00").compareTo((BigDecimal) row.get("base_amount")));
         assertEquals("CASA-25", row.get("unit_code"));
+    }
+
+    @Test
+    void cierreNoSeEvadeConFechaDeEmisionODiferenteVencimiento() {
+        int conjunto = 905;
+        UUID vivienda = UUID.randomUUID();
+        var home = new LinkedHashMap<String, Object>();
+        home.put("id", vivienda); home.put("codigo", "CASA-905"); home.put("alicuota_pct", "100");
+        sprint2.closeMonth(conjunto, "2026-06", "admin");
+        var extr = new LinkedHashMap<String, Object>(Map.of("periodo", "2026-06", "actaAprobacion", "ACTA", "destino", "Reparación", "monto", 50, "viviendaId", vivienda, "fechaLimite", "2026-07-10"));
+        assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> sprint2.createExtraordinary(conjunto, extr, "admin"));
+        var ordinary = new LinkedHashMap<String, Object>(Map.of("periodo", "2026-06", "fechaEmision", "2026-07-01", "valorBase", 50));
+        assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> sprint2.generateExpensas(conjunto, ordinary, List.of(home), "admin"));
+        assertTrue(sprint2.generateExpensas(906, new LinkedHashMap<>(Map.of("periodo", "2026-06", "valorBase", 50)), List.of(home), "admin").containsKey("generadas"));
     }
 
     @Test
@@ -90,6 +113,8 @@ class Sprint2FinanceServiceDatabaseTest {
         Map<String, Object> first = new LinkedHashMap<>(Map.of("periodo", "2026-03", "valorBase", 100, "rubroId", rubro.get("id")));
         sprint2.generateExpensas(conjunto, first, List.of(home), actor);
         Map<String, Object> second = new LinkedHashMap<>(Map.of("periodo", "2026-04", "valorBase", 100, "rubroId", rubro.get("id")));
+        assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> sprint2.generateExpensas(conjunto, second, List.of(home), actor));
+        sprint2.closeMonth(conjunto, "2026-03", actor);
         sprint2.generateExpensas(conjunto, second, List.of(home), actor);
 
         Map<String, Object> payment = new LinkedHashMap<>(Map.of("viviendaId", vivienda, "monto", 150, "referencia", "ADV-901", "banco", "Banco", "formaPago", "TRANSFERENCIA"));

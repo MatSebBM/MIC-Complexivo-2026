@@ -11,7 +11,7 @@ interface FinancialSummary {
   totalPending: number;
   totalOverdue: number;
   totalExpenses: number;
-  reserveFundBalance: number;
+  reserveFundBalance: number | null;
   pendingValidationCount: number;
 }
 
@@ -123,8 +123,8 @@ export const FinancesView: React.FC = () => {
     setSearchParams(next, { replace: true });
   }, [activeTab, requestedTab, searchParams, setSearchParams]);
 
-  const fetchData = async () => {
-    setLoading(true);
+  const fetchData = async (showLoading = true) => {
+    if (showLoading) setLoading(true);
     try {
       const [sumRes, aliRes, payRes, expRes, budgetRes, reportRes, integrityRes, viviendaRes, rubroRes] = await Promise.all([
         apiClient.get('/finances/summary'),
@@ -150,7 +150,7 @@ export const FinancesView: React.FC = () => {
     } catch {
       setActionError('Error al sincronizar datos financieros');
     } finally {
-      setLoading(false);
+      if (showLoading) setLoading(false);
     }
   };
 
@@ -356,7 +356,7 @@ export const FinancesView: React.FC = () => {
               <div className="card-body p-3 d-flex align-items-center justify-content-between">
                 <div>
                   <span className="text-secondary small text-uppercase fw-semibold d-block">Fondo de Reserva Neto</span>
-                  <span className="fs-4 fw-bold text-primary">${summary.reserveFundBalance.toFixed(2)}</span>
+                  <span className="fs-4 fw-bold text-primary">{summary.reserveFundBalance == null ? 'No disponible' : `$${summary.reserveFundBalance.toFixed(2)}`}</span>
                 </div>
                 <div className="bg-primary-subtle text-primary p-2.5 rounded-3 d-flex align-items-center justify-content-center">
                   <i className="bi bi-safe2 fs-3"></i>
@@ -632,7 +632,7 @@ export const FinancesView: React.FC = () => {
                   </table>
                 </div>
               </div>
-              <CarteraGestion viviendas={viviendas} />
+              <CarteraGestion viviendas={viviendas} onChange={() => void fetchData(false)} />
             </div>
           )}
 

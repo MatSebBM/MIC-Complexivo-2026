@@ -14,6 +14,24 @@ import static org.mockito.Mockito.*;
 
 class Sprint2HomeAccessTest {
     @Test
+    void generacionUsaDiaLimiteConfiguradoYLoAjustaAlMes() throws Exception {
+        var auth = mock(ConjuntoAuthorization.class);
+        var service = mock(Sprint2FinanceService.class);
+        var lock = mock(ViviendaWriteLock.class);
+        UUID vivienda = UUID.randomUUID();
+        var mapper = new ObjectMapper();
+        when(auth.verifyActiveUser(eq("Bearer test"), any(String[].class)))
+                .thenReturn(new ConjuntoAuthorization.ActiveUser(1, Set.of("TESORERO"), "tesorero"));
+        when(auth.viviendas("Bearer test")).thenReturn(mapper.readTree("[{\"id\":\"" + vivienda + "\",\"activa\":true}]"));
+        when(auth.configuracion("Bearer test")).thenReturn(mapper.readTree("[{\"vigente_desde\":\"2026-01-01\",\"datos\":{\"cobro\":{\"dia_limite\":31}}}]"));
+        when(lock.executeAll(eq(1), anyCollection(), any())).thenAnswer(invocation -> ((java.util.function.Supplier<?>) invocation.getArgument(2)).get());
+        when(service.generateExpensas(eq(1), anyMap(), anyList(), eq("tesorero"))).thenReturn(Map.of("ok", true));
+        var controller = new Sprint2FinanceController(service, auth, mapper, lock);
+        controller.generateExpensas(Map.of("periodo", "2026-02"), "Bearer test");
+        verify(service).generateExpensas(eq(1), argThat(body -> "2026-02-28".equals(body.get("fechaVencimiento"))), anyList(), eq("tesorero"));
+    }
+
+    @Test
     void generacionMasivaSeEjecutaDentroDelBloqueoDeTodasLasViviendas() throws Exception {
         var auth = mock(ConjuntoAuthorization.class);
         var service = mock(Sprint2FinanceService.class);
@@ -30,7 +48,7 @@ class Sprint2HomeAccessTest {
         });
         when(service.generateExpensas(eq(1), anyMap(), anyList(), eq("admin"))).thenReturn(Map.of("generadas", 2));
         var controller = new Sprint2FinanceController(service, auth, new ObjectMapper(), lock);
-        assertEquals(2, controller.generateExpensas(Map.of("periodo", "2026-11"), "Bearer test").get("generadas"));
+        assertEquals(2, controller.generateExpensas(Map.of("periodo", "2026-11", "fechaVencimiento", "2026-11-10"), "Bearer test").get("generadas"));
         verify(lock).executeAll(eq(1), anyCollection(), any());
     }
 

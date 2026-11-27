@@ -12,6 +12,7 @@ import com.condominio.finances.repository.ExpenseRepository;
 import com.condominio.finances.repository.PaymentProofRepository;
 import com.condominio.finances.service.FinancesService;
 import com.condominio.finances.service.ReceiptNumbers;
+import com.condominio.finances.service.FinancialPeriodGuard;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.http.HttpStatus;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -101,7 +102,12 @@ public class FinancesServiceImpl implements FinancesService {
 
     @Override
     public AlicuotaObligation createAlicuota(CreateAlicuotaDTO dto, int conjuntoId) {
-        LocalDate issueDate = dto.issueDate() != null ? dto.issueDate() : LocalDate.now();
+        YearMonth period = FinancialPeriodGuard.parse(dto.period());
+        LocalDate issueDate = dto.issueDate() != null ? dto.issueDate() : period.atDay(1);
+        FinancialPeriodGuard.requireIssueMonth(issueDate, period);
+        if (jdbc == null) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "No se puede verificar el cierre mensual");
+        FinancialPeriodGuard.lock(jdbc, conjuntoId);
+        FinancialPeriodGuard.requireOpenAndPreviousClosed(jdbc, conjuntoId, period);
         String type = dto.type() != null ? dto.type() : "ORDINARIA";
 
         AlicuotaObligation obligation = new AlicuotaObligation(
@@ -318,6 +324,11 @@ public class FinancesServiceImpl implements FinancesService {
     @Override
     public Expense createExpense(CreateExpenseDTO dto, int conjuntoId, JsonNode versiones, String actorRole, String actorName) {
         LocalDate expenseDate = dto.expenseDate() != null ? dto.expenseDate() : LocalDate.now();
+        if (jdbc != null) {
+            FinancialPeriodGuard.lock(jdbc, conjuntoId);
+            if (FinancialPeriodGuard.closed(jdbc, conjuntoId, YearMonth.from(expenseDate)))
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "El período está cerrado y no admite egresos");
+        }
         Expense expense = new Expense(
                 dto.description(),
                 dto.category(),
@@ -474,8 +485,8 @@ public class FinancesServiceImpl implements FinancesService {
             if (e.getApprovalStatus() == ExpenseApprovalStatus.APROBADO) totalExpenses = totalExpenses.add(e.getAmount());
         }
 
-        // Fondo de reserva estimado: total cobrado menos egresos
-        BigDecimal reserveFund = totalCollected.subtract(totalExpenses);
+        // El cálculo de reserva por movimientos aún no está completo; no confundirlo con caja.
+        BigDecimal reserveFund = null;
 
         return new FinancialSummaryDTO(
                 totalCollected,

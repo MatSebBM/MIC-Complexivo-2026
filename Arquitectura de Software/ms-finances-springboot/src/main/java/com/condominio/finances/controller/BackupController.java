@@ -36,9 +36,10 @@ public class BackupController {
         var tables = Map.of(
                 "alicuota_obligations", rows("SELECT to_jsonb(a)::text FROM alicuota_obligations a WHERE conjunto_id=?", conjunto),
                 "payment_proofs", rows("SELECT to_jsonb(p)::text FROM payment_proofs p JOIN alicuota_obligations a ON a.id=p.alicuota_id WHERE a.conjunto_id=?", conjunto),
-                "expenses", rows("SELECT to_jsonb(e)::text FROM expenses e WHERE conjunto_id=?", conjunto));
+                "expenses", rows("SELECT to_jsonb(e)::text FROM expenses e WHERE conjunto_id=?", conjunto),
+                "comprobante_secuencias", rows("SELECT to_jsonb(s)::text FROM comprobante_secuencias s WHERE conjunto_id=?", conjunto));
         JsonNode maintenanceTables = maintenance.export(token, conjunto);
-        return Map.of("version", 2, "conjunto_id", conjunto, "tablas", tables, "mantenimiento", maintenanceTables);
+        return Map.of("version", 3, "conjunto_id", conjunto, "tablas", tables, "mantenimiento", maintenanceTables);
     }
 
     private List<JsonNode> rows(String sql, int conjunto) {

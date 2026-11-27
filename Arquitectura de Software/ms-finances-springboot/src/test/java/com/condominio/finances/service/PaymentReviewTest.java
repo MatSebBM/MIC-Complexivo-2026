@@ -24,7 +24,8 @@ import static org.mockito.Mockito.*;
 class PaymentReviewTest {
     private final AlicuotaObligationRepository obligations = mock(AlicuotaObligationRepository.class);
     private final PaymentProofRepository payments = mock(PaymentProofRepository.class);
-    private final FinancesServiceImpl service = new FinancesServiceImpl(obligations, payments, mock(ExpenseRepository.class));
+    private final ReceiptNumbers receiptNumbers = mock(ReceiptNumbers.class);
+    private final FinancesServiceImpl service = new FinancesServiceImpl(obligations, payments, mock(ExpenseRepository.class), receiptNumbers);
     private final AlicuotaObligation obligation = new AlicuotaObligation();
     private final PaymentProof proof = new PaymentProof();
     private final ReviewPaymentDTO approve = new ReviewPaymentDTO(true, null, "admin");
@@ -44,6 +45,7 @@ class PaymentReviewTest {
         when(payments.findForUpdate(2L)).thenReturn(Optional.of(proof));
         when(obligations.findForUpdate(1L)).thenReturn(Optional.of(obligation));
         when(payments.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(receiptNumbers.next(eq(7), any(), any())).thenReturn("REC-0000000001");
     }
 
     @Test

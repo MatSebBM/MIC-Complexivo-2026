@@ -10,6 +10,7 @@ import com.condominio.finances.repository.AlicuotaObligationRepository;
 import com.condominio.finances.repository.ExpenseRepository;
 import com.condominio.finances.repository.PaymentProofRepository;
 import com.condominio.finances.service.FinancesService;
+import com.condominio.finances.service.ReceiptNumbers;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
@@ -32,13 +33,15 @@ public class FinancesServiceImpl implements FinancesService {
     private final AlicuotaObligationRepository alicuotaRepo;
     private final PaymentProofRepository paymentRepo;
     private final ExpenseRepository expenseRepo;
+    private final ReceiptNumbers receiptNumbers;
 
     public FinancesServiceImpl(AlicuotaObligationRepository alicuotaRepo,
                                PaymentProofRepository paymentRepo,
-                               ExpenseRepository expenseRepo) {
+                               ExpenseRepository expenseRepo, ReceiptNumbers receiptNumbers) {
         this.alicuotaRepo = alicuotaRepo;
         this.paymentRepo = paymentRepo;
         this.expenseRepo = expenseRepo;
+        this.receiptNumbers = receiptNumbers;
     }
 
     @Override
@@ -232,7 +235,7 @@ public class FinancesServiceImpl implements FinancesService {
             }
             proof.setStatus(PaymentStatus.APROBADO);
             proof.setRejectionReason(null);
-            proof.setOfficialReceiptNumber("REC-" + LocalDate.now().getYear() + "-" + String.format("%05d", proof.getId()));
+            proof.setOfficialReceiptNumber(receiptNumbers.next(conjuntoId, versiones, LocalDate.now()));
 
             // Actualizar estado de la obligación asociada
             if (nuevoTotal.compareTo(alicuota.getTotalAmount()) == 0) {

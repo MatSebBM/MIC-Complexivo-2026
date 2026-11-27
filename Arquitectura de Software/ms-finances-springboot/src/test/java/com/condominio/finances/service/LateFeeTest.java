@@ -23,7 +23,7 @@ class LateFeeTest {
     @Test
     void utilizaVersionDelPeriodoYLimitaAlConjunto() throws Exception {
         var repo = mock(AlicuotaObligationRepository.class);
-        var service = new FinancesServiceImpl(repo, mock(PaymentProofRepository.class), mock(ExpenseRepository.class));
+        var service = new FinancesServiceImpl(repo, mock(PaymentProofRepository.class), mock(ExpenseRepository.class), mock(ReceiptNumbers.class));
         var debt = new AlicuotaObligation();
         debt.setId(4L); debt.setConjuntoId(7); debt.setPeriod(YearMonth.now().minusMonths(1).toString());
         debt.setDueDate(LocalDate.now().minusDays(1)); debt.setBaseAmount(new BigDecimal("50.00")); debt.setStatus(ObligationStatus.PENDIENTE);
@@ -41,7 +41,7 @@ class LateFeeTest {
     void interesSimpleAnualUsaDiasVencidosYSoloSaldoPendiente() throws Exception {
         var repo = mock(AlicuotaObligationRepository.class);
         var payments = mock(PaymentProofRepository.class);
-        var service = new FinancesServiceImpl(repo, payments, mock(ExpenseRepository.class));
+        var service = new FinancesServiceImpl(repo, payments, mock(ExpenseRepository.class), mock(ReceiptNumbers.class));
         var debt = new AlicuotaObligation();
         debt.setId(5L); debt.setPeriod(YearMonth.now().minusMonths(1).toString());
         debt.setDueDate(LocalDate.now().minusDays(30)); debt.setStatus(ObligationStatus.PENDIENTE);

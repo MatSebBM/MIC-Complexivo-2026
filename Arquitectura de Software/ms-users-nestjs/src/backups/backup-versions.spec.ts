@@ -8,7 +8,7 @@ const service = new BackupsService({} as DataSource, {} as ConfigService);
 function packageFor(version: number) {
   const usuarios = Object.fromEntries(['conjuntos','users','roles','user_conjunto_roles'].map(name => [name, []]));
   const propiedades = Object.fromEntries(tablasPropiedades.filter(name => version >= 4 || name !== 'sector_sprint1').map(name => [name, []]));
-  const finanzas = Object.fromEntries(tablasFinanzas.map(name => [name, []]));
+  const finanzas = Object.fromEntries(tablasFinanzas.filter(name => version >= 6 || name !== 'comprobante_secuencias').map(name => [name, []]));
   const mantenimiento = Object.fromEntries(tablasMantenimiento.map(name => [name, []]));
   const data = { conjunto_id: 1, usuarios, propiedades, ...(version >= 3 ? { finanzas } : {}), ...(version >= 5 ? { mantenimiento } : {}) };
   const conteo_registros = Object.fromEntries(Object.entries({ ...usuarios, ...propiedades, ...(version >= 3 ? finanzas : {}), ...(version >= 5 ? mantenimiento : {}) }).map(([name, rows]) => [name, rows.length]));
@@ -16,7 +16,7 @@ function packageFor(version: number) {
 }
 
 describe('versiones de respaldo', () => {
-  it.each([2, 3, 4, 5])('verifica la estructura del formato %s', async version => {
+  it.each([2, 3, 4, 5, 6])('verifica la estructura del formato %s', async version => {
     expect((await service.verifyRestorePackage(packageFor(version))).valid).toBe(true);
   });
 

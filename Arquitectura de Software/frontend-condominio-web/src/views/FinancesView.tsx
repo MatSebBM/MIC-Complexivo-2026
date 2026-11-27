@@ -562,7 +562,7 @@ export const FinancesView: React.FC = () => {
                   <i className="bi bi-card-checklist text-primary"></i>
                   <span>Padrón de Alícuotas Emitidas</span>
                 </h6>
-                <small className="text-secondary">Estatuto: El pago vence el 15 de cada mes.</small>
+                <small className="text-secondary">El vencimiento y la mora dependen de la configuración del conjunto.</small>
               </div>
               <div className="card-body p-0">
                 <div className="table-responsive">
@@ -574,7 +574,7 @@ export const FinancesView: React.FC = () => {
                         <th><i className="bi bi-person me-1"></i> Residente</th>
                         <th><i className="bi bi-calendar-x me-1"></i> Vencimiento</th>
                         <th>Monto Base</th>
-                        <th>Recargo Mora (20%)</th>
+                        <th>Recargo por mora</th>
                         <th>Total</th>
                         <th>Estado</th>
                       </tr>
@@ -606,7 +606,7 @@ export const FinancesView: React.FC = () => {
                             )}
                             {a.status === 'VENCIDO' && (
                               <span className="badge bg-danger-subtle text-danger border border-danger-subtle">
-                                <i className="bi bi-exclamation-octagon-fill me-1"></i> Vencido (+20% Mora)
+                                <i className="bi bi-exclamation-octagon-fill me-1"></i> Vencido
                               </span>
                             )}
                           </td>

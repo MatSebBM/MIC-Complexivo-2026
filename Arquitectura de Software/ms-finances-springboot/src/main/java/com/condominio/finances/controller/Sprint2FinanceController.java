@@ -125,12 +125,15 @@ public class Sprint2FinanceController {
 
     @PostMapping("/cartera/restricciones")
     public Map<String, Object> restriction(@RequestBody Map<String, Object> body, @RequestHeader("Authorization") String token) {
-        return service.createRestriction(user(token, "ADMIN", "PRESIDENTE", "TESORERO").conjuntoId(), body);
+        var actor = user(token, "ADMIN", "PRESIDENTE", "TESORERO");
+        authorization.verifyFinancialHome(token, requiredHome(body));
+        return service.createRestriction(actor.conjuntoId(), body);
     }
 
     @PostMapping("/cartera/acuerdos")
     public Map<String, Object> agreement(@RequestBody Map<String, Object> body, @RequestHeader("Authorization") String token) {
         var actor = user(token, "ADMIN", "PRESIDENTE", "TESORERO");
+        authorization.verifyFinancialHome(token, requiredHome(body));
         return service.createAgreement(actor.conjuntoId(), body, actor.username());
     }
 
@@ -186,6 +189,11 @@ public class Sprint2FinanceController {
     }
 
     private ConjuntoAuthorization.ActiveUser user(String token, String... roles) { return authorization.verifyActiveUser(token, roles); }
+
+    private UUID requiredHome(Map<String, Object> body) {
+        try { return UUID.fromString(String.valueOf(body.get("viviendaId"))); }
+        catch (RuntimeException ex) { throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Seleccione una vivienda válida"); }
+    }
 
     private List<Map<String, Object>> homes(String token, Map<String, Object> body) {
         JsonNode nodes = authorization.viviendas(token);

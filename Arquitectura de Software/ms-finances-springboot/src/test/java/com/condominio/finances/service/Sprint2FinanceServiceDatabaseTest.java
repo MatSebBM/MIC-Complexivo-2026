@@ -41,6 +41,25 @@ class Sprint2FinanceServiceDatabaseTest {
     }
 
     @Test
+    void anularPagoAprobadoRestituyeCarteraDeLaVivienda() {
+        int conjunto = 903;
+        UUID vivienda = UUID.randomUUID();
+        var home = new LinkedHashMap<String, Object>();
+        home.put("id", vivienda); home.put("codigo", "CASA-903"); home.put("alicuota_pct", "100");
+        sprint2.generateExpensas(conjunto, new LinkedHashMap<>(Map.of("periodo", "2026-08", "valorBase", 80)), List.of(home), "admin");
+        var pago = sprint2.registerPayment(conjunto, new LinkedHashMap<>(Map.of("viviendaId", vivienda, "monto", 80, "referencia", "PAGO-903", "banco", "Banco")));
+        long pagoId = ((Number) ((Map<?, ?>) ((List<?>) pago.get("comprobantes")).get(0)).get("id")).longValue();
+        jdbc.update("UPDATE payment_proofs SET status='APROBADO' WHERE id=?", pagoId);
+        jdbc.update("UPDATE alicuota_obligations SET status='PAGADO' WHERE conjunto_id=? AND vivienda_id=?", conjunto, vivienda);
+        assertTrue(sprint2.receivables(conjunto).isEmpty());
+        sprint2.voidPayment(conjunto, pagoId, "Reversión de prueba", "admin");
+        assertEquals("PENDIENTE", jdbc.queryForObject("SELECT status FROM alicuota_obligations WHERE conjunto_id=? AND vivienda_id=?", String.class, conjunto, vivienda));
+        assertEquals(0, new BigDecimal("80.00").compareTo((BigDecimal) sprint2.receivables(conjunto).get(0).get("saldo")));
+        assertEquals(0, new BigDecimal("80.00").compareTo((BigDecimal) sprint2.statement(conjunto, vivienda, null).get("saldo")));
+        assertEquals(true, sprint2.paymentHistory(conjunto, vivienda).get(0).get("anulada"));
+    }
+
+    @Test
     void presupuestoExpensasAnticipoCierreCarteraYReportes() {
         int conjunto = 901;
         String actor = "admin-sprint2";

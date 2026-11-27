@@ -212,11 +212,26 @@ public class Sprint2FinanceService {
 
     public Map<String, Object> voidPayment(int conjunto, long id, String reason, String actor) {
         if (reason == null || reason.isBlank()) throw badRequest("El motivo de anulación es obligatorio");
+        List<Long> obligationIds = jdbc.queryForList("""
+            SELECT a.id FROM alicuota_obligations a JOIN payment_proofs p ON p.alicuota_id=a.id
+            WHERE p.id=? AND a.conjunto_id=? AND NOT p.anulada FOR UPDATE OF p
+            """, Long.class, id, conjunto);
+        if (obligationIds.isEmpty()) throw notFound("Comprobante no encontrado o ya anulado");
+        Long obligationId = obligationIds.get(0);
+        jdbc.queryForObject("SELECT id FROM alicuota_obligations WHERE id=? AND conjunto_id=? FOR UPDATE", Long.class, obligationId, conjunto);
         int updated = jdbc.update("""
             UPDATE payment_proofs p SET anulada=true,motivo_anulacion=?,anulada_por=?,anulada_at=CURRENT_TIMESTAMP,status='RECHAZADO'
             FROM alicuota_obligations a WHERE p.id=? AND p.alicuota_id=a.id AND a.conjunto_id=? AND p.anulada=false
             """, reason, actor, id, conjunto);
         if (updated == 0) throw notFound("Comprobante no encontrado o ya anulado");
+        jdbc.update("""
+            UPDATE alicuota_obligations a SET status = CASE
+              WHEN COALESCE((SELECT SUM(p.amount) FROM payment_proofs p
+                  WHERE p.alicuota_id=a.id AND p.status='APROBADO' AND NOT p.anulada),0) >= a.total_amount THEN 'PAGADO'
+              WHEN a.late_fee > 0 THEN 'VENCIDO' ELSE 'PENDIENTE' END,
+              updated_at=CURRENT_TIMESTAMP
+            WHERE a.id=? AND a.conjunto_id=?
+            """, obligationId, conjunto);
         return one("""
             SELECT p.*, a.conjunto_id, a.vivienda_id, a.period FROM payment_proofs p JOIN alicuota_obligations a ON a.id=p.alicuota_id
             WHERE p.id=? AND a.conjunto_id=?
@@ -289,6 +304,7 @@ public class Sprint2FinanceService {
 
     @Transactional(readOnly = true)
     public List<Map<String, Object>> collectionNotice(int conjunto, UUID vivienda) {
+        requireVerifiedLegacyObligations();
         return jdbc.queryForList("""
             SELECT a.period,a.type,a.due_date,a.total_amount,
               COALESCE((SELECT SUM(p.amount) FROM payment_proofs p WHERE p.alicuota_id=a.id AND p.status='APROBADO' AND NOT p.anulada),0) pagado,

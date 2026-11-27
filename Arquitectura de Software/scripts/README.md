@@ -32,3 +32,9 @@ Crear bases PostgreSQL **nuevas y desechables**, con nombres que empiecen por `r
 En el directorio de `ms-users-nestjs`, compilar el servicio y definir `RESTORE_SANDBOX=confirmado`, `RESTORE_USERS_URL` y `RESTORE_PROPERTIES_URL` con las conexiones aisladas; para v3 o posteriores también `RESTORE_FINANCES_URL`, y para v5 `RESTORE_MAINTENANCE_URL`. Después ejecutar `npm run restore:sandbox -- <archivo.json>`. Las conexiones deben apuntar a bases distintas y vacías. El script verifica el checksum, las tablas y conteos, carga los registros en transacciones, comprueba su contenido y ajusta las secuencias. No restaura sobre producción ni borra datos de negocio existentes.
 
 El archivo incluye hashes de contraseñas y datos personales: protegerlo como información sensible. Si ocurre una interrupción o falla de conexión durante la confirmación entre bases, descartar todas las bases sandbox y repetir desde cero; la confirmación entre bases no constituye una transacción distribuida.
+
+## Datos locales de demostración de Los Pinos
+
+`seed_demo_los_pinos.py` crea cuatro casas horizontales, manzanas, residentes, una configuración de ejemplo y obligaciones etiquetadas `DEMO`. Requiere migraciones aplicadas y las variables `SGC_DEMO_USERS_URL`, `SGC_DEMO_PROPERTIES_URL` y `SGC_DEMO_FINANCES_URL`; se ejecuta explícitamente con `python scripts/seed_demo_los_pinos.py --confirmar-demo`. Es repetible y se detiene si detecta viviendas no demostrativas en ese conjunto. Úselo únicamente en una instalación local de prueba: los valores de reglamento, cargos y propiedades son ficticios.
+
+La carga no reasigna ni elimina obligaciones heredadas sin conjunto o vivienda. Cuando existan, el mapa muestra únicamente la deuda conocida y aclara que el saldo total no es verificable; el certificado y las operaciones que exigen saldo completo permanecen bloqueados hasta resolver esos vínculos con evidencia.

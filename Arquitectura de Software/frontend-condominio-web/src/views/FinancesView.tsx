@@ -146,6 +146,7 @@ export const FinancesView: React.FC = () => {
       setDatosIncompletos(integrityRes.data.obligacionesSinIdentificar);
       setViviendas(viviendaRes.data.filter(v => v.activa));
       setRubros(rubroRes.data.filter(r => r.activo && ['EGRESO', 'FONDO_RESERVA'].includes(r.tipo)));
+      setActionError(null);
     } catch {
       setActionError('Error al sincronizar datos financieros');
     } finally {
@@ -906,6 +907,7 @@ export const FinancesView: React.FC = () => {
                         className="form-control form-control-sm"
                         value={newExpense.invoiceNumber}
                         onChange={(e) => setNewExpense({ ...newExpense, invoiceNumber: e.target.value })}
+                        required
                       />
                     </div>
                   </div>

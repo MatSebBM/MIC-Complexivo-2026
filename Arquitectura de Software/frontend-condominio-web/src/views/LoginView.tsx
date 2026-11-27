@@ -14,6 +14,7 @@ export const LoginView: React.FC = () => {
   const location = useLocation();
 
   const isExpired = new URLSearchParams(location.search).get('expired') === 'true';
+  const googleConfigured = Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim());
 
   const handleGoogleSuccess = async (credentialResponse: any) => {
     if (!credentialResponse.credential) {
@@ -100,7 +101,7 @@ export const LoginView: React.FC = () => {
                 )}
 
                 {/* Google OAuth 2.0 */}
-                <div className="d-flex justify-content-center my-3">
+                {googleConfigured && <><div className="d-flex justify-content-center my-3">
                   <GoogleLogin
                     onSuccess={handleGoogleSuccess}
                     onError={handleGoogleError}
@@ -117,7 +118,7 @@ export const LoginView: React.FC = () => {
                   <span className="position-absolute top-50 start-50 translate-middle bg-white px-3 text-muted small fw-medium">
                     o con credenciales
                   </span>
-                </div>
+                </div></>}
 
                 {/* Formulario Estándar Bootstrap con Input Groups e Iconos */}
                 <form onSubmit={handleSubmit}>

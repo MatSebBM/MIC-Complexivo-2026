@@ -7,9 +7,12 @@ El ejecutor requiere Python y `psycopg` 3. Defina `DATABASE_URL` con la conexió
 ```powershell
 python scripts/migrate.py ms-users-nestjs/src/database/migrations
 python scripts/migrate.py ms-properties-fast-api/migrations
+python scripts/migrate.py ms-finances-springboot/migrations
 ```
 
 Cambie `DATABASE_URL` para apuntar a la base de cada servicio antes de cada comando. El ejecutor registra nombre y SHA-256 en `schema_migrations`, utiliza una transacción y detiene la ejecución si una migración registrada cambió. Las migraciones no son un mecanismo para decidir a qué conjunto pertenece un registro; eso requiere un mapeo revisado. El inicio del contenedor ya no ejecuta la siembra de demostración automáticamente.
+
+La primera migración financiera crea el esquema solo si no existe. Las siguientes agregan `conjunto_id` y el UUID `vivienda_id` sin rellenarlos. Antes de habilitar consultas de saldo, revisar cada obligación heredada contra fuentes verificables y actualizar ambos campos en un procedimiento controlado; mientras quede alguna sin identificar, el endpoint responde 503. No se asignan identificadores numéricos antiguos a UUID por coincidencia de código. Ejecute las migraciones antes de iniciar finanzas; el servicio valida el esquema y no lo modifica automáticamente.
 
 En instalaciones anteriores a este registro, probar primero las migraciones y el mapeo en una copia aislada. No modificar una migración ya registrada: agregar una nueva. El primer administrador debe crearse con una pertenencia explícita y revisada antes de habilitar el acceso.
 
@@ -21,8 +24,8 @@ El comando crea el conjunto si no existe y asigna el primer rol ADMIN en una tra
 
 ## Verificación de restauración aislada
 
-Crear dos bases PostgreSQL **nuevas y desechables**, con nombres que empiecen por `restore_`; aplicar las migraciones correspondientes a cada una. En ambas bases crear explícitamente el marcador mediante `CREATE TABLE restore_sandbox_marker (confirmado boolean NOT NULL); INSERT INTO restore_sandbox_marker VALUES (TRUE);`.
+Crear bases PostgreSQL **nuevas y desechables**, con nombres que empiecen por `restore_`: usuarios y propiedades para los paquetes v2, y además finanzas para los paquetes v3 y v4. Preparar los esquemas y aplicar sus migraciones. En cada base crear explícitamente el marcador mediante `CREATE TABLE restore_sandbox_marker (confirmado boolean NOT NULL); INSERT INTO restore_sandbox_marker VALUES (TRUE);`.
 
-En el directorio de `ms-users-nestjs`, compilar el servicio y definir `RESTORE_SANDBOX=confirmado`, `RESTORE_USERS_URL` y `RESTORE_PROPERTIES_URL` con las dos conexiones aisladas. Después ejecutar `npm run restore:sandbox -- <archivo.json>`. Las conexiones deben apuntar a bases distintas y vacías. El script verifica el checksum, las tablas y conteos, carga los registros en transacciones, comprueba su contenido y ajusta las secuencias. No restaura sobre producción ni borra datos de negocio existentes.
+En el directorio de `ms-users-nestjs`, compilar el servicio y definir `RESTORE_SANDBOX=confirmado`, `RESTORE_USERS_URL` y `RESTORE_PROPERTIES_URL` con las conexiones aisladas; para v3 o v4 también `RESTORE_FINANCES_URL`. Después ejecutar `npm run restore:sandbox -- <archivo.json>`. Las conexiones deben apuntar a bases distintas y vacías. El script verifica el checksum, las tablas y conteos, carga los registros en transacciones, comprueba su contenido y ajusta las secuencias. No restaura sobre producción ni borra datos de negocio existentes.
 
-El archivo incluye hashes de contraseñas y datos personales: protegerlo como información sensible. Si ocurre una interrupción o falla de conexión durante la confirmación entre las dos bases, descartar ambas bases sandbox y repetir desde cero; la confirmación entre bases no constituye una transacción distribuida.
+El archivo incluye hashes de contraseñas y datos personales: protegerlo como información sensible. Si ocurre una interrupción o falla de conexión durante la confirmación entre bases, descartar todas las bases sandbox y repetir desde cero; la confirmación entre bases no constituye una transacción distribuida.

@@ -14,6 +14,9 @@ public class Expense {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "conjunto_id")
+    private Integer conjuntoId;
+
     @Column(nullable = false, length = 255)
     private String description;
 
@@ -62,6 +65,8 @@ public class Expense {
     // Getters and Setters
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
+    public Integer getConjuntoId() { return conjuntoId; }
+    public void setConjuntoId(Integer conjuntoId) { this.conjuntoId = conjuntoId; }
 
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }

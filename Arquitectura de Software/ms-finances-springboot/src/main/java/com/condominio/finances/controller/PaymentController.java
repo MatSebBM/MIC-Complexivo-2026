@@ -4,6 +4,7 @@ import com.condominio.finances.domain.entity.PaymentProof;
 import com.condominio.finances.dto.ReviewPaymentDTO;
 import com.condominio.finances.dto.SubmitPaymentDTO;
 import com.condominio.finances.service.FinancesService;
+import com.condominio.finances.service.ConjuntoAuthorization;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -17,9 +18,11 @@ import java.util.List;
 public class PaymentController {
 
     private final FinancesService financesService;
+    private final ConjuntoAuthorization authorization;
 
-    public PaymentController(FinancesService financesService) {
+    public PaymentController(FinancesService financesService, ConjuntoAuthorization authorization) {
         this.financesService = financesService;
+        this.authorization = authorization;
     }
 
     @GetMapping
@@ -44,8 +47,10 @@ public class PaymentController {
     }
 
     @PostMapping("/{id}/review")
-    public ResponseEntity<PaymentProof> reviewPayment(@PathVariable Long id, @Valid @RequestBody ReviewPaymentDTO dto) {
-        PaymentProof reviewed = financesService.reviewPayment(id, dto);
+    public ResponseEntity<PaymentProof> reviewPayment(@PathVariable Long id, @Valid @RequestBody ReviewPaymentDTO dto,
+            @RequestHeader(value = "Authorization", required = false) String token) {
+        int conjuntoId = authorization.verifyActiveAdmin(token);
+        PaymentProof reviewed = financesService.reviewPayment(id, dto, conjuntoId, authorization.configuracion(token));
         return ResponseEntity.ok(reviewed);
     }
 }

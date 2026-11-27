@@ -11,6 +11,26 @@ class ViviendaNueva(BaseModel):
     ubicacion: str = Field(min_length=1, max_length=200)
     area_m2: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
     alicuota_pct: Decimal = Field(ge=0, le=100, max_digits=7, decimal_places=4)
+    sector_id: UUID | None = None
+
+
+class SectorNuevo(BaseModel):
+    tipo: Literal['ETAPA', 'MANZANA', 'BLOQUE']
+    codigo: str = Field(min_length=1, max_length=50)
+    nombre: str = Field(min_length=1, max_length=150)
+    padre_id: UUID | None = None
+
+    @model_validator(mode='after')
+    def texto_no_vacio(self):
+        self.codigo = self.codigo.strip().upper()
+        self.nombre = self.nombre.strip()
+        if not self.codigo or not self.nombre:
+            raise ValueError('El código y nombre son obligatorios')
+        return self
+
+
+class AsignacionSector(BaseModel):
+    sector_id: UUID
 
 
 class PersonaNueva(BaseModel):

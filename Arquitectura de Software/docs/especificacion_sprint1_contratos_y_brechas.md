@@ -74,7 +74,9 @@ Antes de transferir o deshabilitar una vivienda, FastAPI llama al contrato inter
 
 `GET /api/v1/deudas/viviendas/:viviendaId/saldo` → `{ "saldo_pendiente": boolean }`
 
-Si el servicio no responde, devuelve un formato no verificable o informa deuda, la operación se rechaza sin modificar el catastro (`503`, `502` o `409`). La implementación actual de Spring Boot aún no publica este contrato ni está aislada por conjunto; por ello el despliegue bloquea estas dos operaciones hasta integrar el endpoint financiero con el mismo `conjuntoId`.
+Si el servicio no responde, devuelve un formato no verificable o informa deuda, la operación se rechaza sin modificar el catastro (`503`, `502` o `409`). Spring Boot obtiene el conjunto de la sesión vigente, comprueba la vivienda en propiedades y calcula el saldo con comprobantes aprobados. Si hay obligaciones heredadas sin conjunto o vivienda verificados, devuelve `503`; la migración no asigna equivalencias automáticamente. La comprobación también se utiliza antes de registrar arriendos.
+
+La creación financiera de alícuotas exige el UUID `viviendaId` y autentica al administrador; el conjunto se obtiene de la sesión. Bloquea la fila de vivienda hasta confirmar la obligación, coordinándose con transferencia, baja y arriendo. La consulta no devuelve saldo cero para una obligación no liquidada. Las rutas financieras heredadas aún no están expuestas por Kong.
 
 ## Respaldos y restauración
 
@@ -82,17 +84,17 @@ Si el servicio no responde, devuelve un formato no verificable o informa deuda, 
 - `GET /api/v1/backups/status/:conjuntoId` — solo `ADMIN` y únicamente para el conjunto activo.
 - `POST /api/v1/backups/verify-restore` — valida checksum, tablas y conteos del paquete del conjunto activo; no restaura.
 
-La exportación toma un bloqueo advisory exclusivo de PostgreSQL. Los middlewares de ambos servicios rechazan nuevas escrituras con `503`, esperan las operaciones que ya están en curso y liberan sus conexiones en `finally`. El paquete versión 2 contiene manifiesto UTC, solicitante, conteos y SHA-256 canónico, además de usuarios, roles, pertenencias históricas y las tablas de propiedades del modelo incremental. Los errores de una exportación obligatoria hacen fallar la copia.
+La exportación toma bloqueos advisory exclusivos en usuarios, propiedades y finanzas. Los servicios rechazan nuevas escrituras con `503`, esperan las operaciones en curso y liberan las conexiones. El paquete versión 4 contiene manifiesto UTC, solicitante, conteos y SHA-256 canónico, y registros de usuarios, propiedades (incluidos sectores) y finanzas. Los errores de una exportación obligatoria hacen fallar la copia. No incluye mantenimiento ni módulos futuros.
 
-La restauración real solo existe como `npm run restore:sandbox -- <paquete.json>` en `ms-users-nestjs/scripts/restore-sandbox.mjs`. Exige dos bases nuevas con nombre `restore_*`, un marcador explícito, migraciones aplicadas y tablas vacías; restaura ambas bases en transacciones separadas, verifica filas y secuencias y nunca sobrescribe producción. Si falla la confirmación entre bases, se deben descartar ambas sandboxes.
+La restauración real solo existe como `npm run restore:sandbox -- <paquete.json>` en `ms-users-nestjs/scripts/restore-sandbox.mjs`. Las versiones 3 y 4 exigen tres bases nuevas con nombre `restore_*`, un marcador explícito, migraciones aplicadas y tablas vacías; restaura en transacciones separadas y verifica filas y secuencias. Si falla la confirmación entre bases, se deben descartar todas las sandboxes. La versión 2 anterior sigue siendo restaurable en dos bases, sin datos financieros.
 
 ## Modelo y migraciones
 
 El MER oficial de diez tablas se mantiene sin modificar en sus tablas originales. `004_hu02_viviendas_y_personas.sql` agrega las tablas incrementales `vivienda_sprint1`, `persona_conjunto`, `titularidad_sprint1`, `ocupacion_sprint1`, `asignacion_anexo_sprint1`, `vehiculo_sprint1` y `autorizacion_visita_sprint1`, con claves de proyecto, períodos y auditoría. `legacy_occupancies` y `legacy_vehicles` conservan los datos anteriores.
 
-La jerarquía literal del MER (`etapa`, `manzana`, `bloque_torre`, `piso_nivel`) sigue disponible en sus tablas originales. La tabla incremental de viviendas usa `ubicacion` para no inventar una relación de piso para casas. El archivo binario `.mwb` y el diccionario Word del Sprint 1 incluyen las siete tablas incrementales, sus campos y relaciones; la conversión de viviendas heredadas a la jerarquía formal requiere aprobación del mapeo.
+La jerarquía literal del MER (`etapa`, `manzana`, `bloque_torre`, `piso_nivel`) sigue disponible en sus tablas originales. El modelo incremental incorpora sectores de tipo etapa, manzana o bloque y su vínculo opcional con viviendas. Las viviendas previas conservan `ubicacion` y requieren una asignación revisada. El archivo binario `.mwb` y el diccionario Word aún requieren actualizarse para reflejar `sector_sprint1`.
 
-Las migraciones son versionadas por servicio, registran SHA-256 en `schema_migrations`, tienen `synchronize=false` y no siembran datos de demostración durante el arranque. Los datos existentes y sus contraseñas se conservan.
+Las migraciones se registran con SHA-256 en `schema_migrations`; usuarios tiene `synchronize=false` y finanzas valida su esquema sin modificarlo. Los datos existentes y sus contraseñas se conservan.
 
 ## Evidencia de aceptación
 
@@ -104,6 +106,6 @@ Las migraciones son versionadas por servicio, registran SHA-256 en `schema_migra
 
 ## Pendientes explícitos
 
-1. Publicar en el servicio financiero el contrato de saldo con aislamiento por conjunto; hasta entonces las transferencias y bajas permanecen bloqueadas.
+1. Revisar las obligaciones financieras heredadas antes de habilitar la consulta en instalaciones con datos previos; no se infieren correspondencias.
 2. Revisar y ejecutar el mapeo de `housing_units`, `occupancies` y `vehicles` heredados hacia las tablas incrementales; ninguna equivalencia de rol o vivienda se supone automáticamente.
 3. Integrar por conjunto los servicios financiero y de mantenimiento antes de volver a publicar sus rutas en Kong. Actualmente sus rutas no se exponen por el gateway y sus módulos no forman parte del alcance verificable de HU-13.

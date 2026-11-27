@@ -1,5 +1,6 @@
 import os
 import unittest
+import httpx
 from uuid import uuid4
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -19,6 +20,9 @@ class RespaldoPropiedadesTests(unittest.TestCase):
         cls.engine = create_engine(URL)
         cls.sessions = sessionmaker(bind=cls.engine)
         cls.app = FastAPI(); cls.app.include_router(router)
+        cls.app.state.finances_service_client = httpx.AsyncClient(transport=httpx.MockTransport(
+            lambda request: httpx.Response(200, json={'version':1, 'conjunto_id':201,
+                'tablas':{'alicuota_obligations':[], 'payment_proofs':[], 'expenses':[]}})), base_url='http://finances')
         def db_override():
             with cls.sessions() as session: yield session
         cls.app.dependency_overrides[get_db] = db_override
@@ -31,7 +35,7 @@ class RespaldoPropiedadesTests(unittest.TestCase):
 
     def test_exporta_solo_conjunto_y_rechaza_rol_no_autorizado(self):
         self.user.roles = ['ADMIN']; self.user.activeConjunto.id = 201
-        response = self.client.post('/catastro/exportar-respaldo')
+        response = self.client.post('/catastro/exportar-respaldo', headers={'Authorization':'Bearer valido'})
         self.assertEqual(response.status_code,200,response.text)
         dump = response.json(); self.assertEqual(set(dump['tablas']),set(QUERIES))
         self.assertEqual([v['codigo'] for v in dump['tablas']['vivienda_sprint1']],['UNO'])
@@ -49,5 +53,16 @@ class RespaldoPropiedadesTests(unittest.TestCase):
                 db.execute(text("SELECT pg_advisory_unlock(hashtext('sgc_backup_write_gate'))"))
         finally:
             with self.engine.begin() as db: db.execute(text("DELETE FROM blocks WHERE codigo='LEGADO'"))
+
+    def test_z_falla_finanzas_y_libera_bloqueo(self):
+        self.user.roles = ['ADMIN']; self.user.activeConjunto.id = 201
+        def unavailable(request):
+            raise httpx.ConnectError('servicio fuera de línea')
+        self.app.state.finances_service_client = httpx.AsyncClient(transport=httpx.MockTransport(unavailable), base_url='http://finances')
+        response = self.client.post('/catastro/exportar-respaldo', headers={'Authorization':'Bearer valido'})
+        self.assertEqual(response.status_code, 503)
+        with self.engine.connect() as db:
+            self.assertTrue(db.execute(text("SELECT pg_try_advisory_lock(hashtext('sgc_backup_write_gate'))")).scalar_one())
+            db.execute(text("SELECT pg_advisory_unlock(hashtext('sgc_backup_write_gate'))"))
 
 if __name__ == '__main__': unittest.main()

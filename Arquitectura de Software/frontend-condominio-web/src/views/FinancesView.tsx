@@ -385,6 +385,7 @@ export const FinancesView: React.FC = () => {
                 <div>
                   <span className="text-secondary small text-uppercase fw-semibold d-block">Fondo de Reserva Neto</span>
                   <span className="fs-4 fw-bold text-primary">{summary.reserveFundBalance == null ? 'No disponible' : `$${summary.reserveFundBalance.toFixed(2)}`}</span>
+                  {summary.reserveFundBalance == null && <small className="text-secondary d-block">Hay movimientos históricos que requieren conciliación.</small>}
                 </div>
                 <div className="bg-primary-subtle text-primary p-2.5 rounded-3 d-flex align-items-center justify-content-center">
                   <i className="bi bi-safe2 fs-3"></i>

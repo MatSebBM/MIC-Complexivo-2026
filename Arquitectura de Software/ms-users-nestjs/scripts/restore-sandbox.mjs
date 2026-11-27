@@ -59,6 +59,16 @@ function validarPaquete(pkg) {
     for (const vivienda of data.propiedades.vivienda_sprint1) if (!Object.hasOwn(vivienda, 'sector_id')) vivienda.sector_id = null;
   }
   if (manifest.version >= 3 && manifest.version < 6) data.finanzas.comprobante_secuencias = [];
+  // La migración 006 agregó campos opcionales; un paquete anterior conserva el
+  // valor desconocido como NULL, después de verificar su checksum original.
+  if (manifest.version >= 4) {
+    for (const cierre of data.finanzas.cierres_mensuales) {
+      for (const campo of ['reserva_base', 'reserva_porcentaje', 'reserva_monto'])
+        if (!Object.hasOwn(cierre, campo)) cierre[campo] = null;
+    }
+    for (const movimiento of data.finanzas.fondo_reserva_movimientos)
+      if (!Object.hasOwn(movimiento, 'cierre_id')) movimiento.cierre_id = null;
+  }
   return data;
 }
 async function comprobarDestino(client, tablas, permitirRoles) {

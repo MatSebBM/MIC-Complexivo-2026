@@ -4,7 +4,7 @@ Rama: `feat/sprint-2` · historias HU-03, HU-04, HU-05 y HU-06 · RF-17 a RF-46.
 
 **Estado de revisión:** esta matriz identifica código y pruebas, pero no acredita por sí sola la aceptación completa. En particular, muchos endpoints aún no tienen recorrido completo en la interfaz, y deben verificarse los criterios de las historias, los permisos y la ejecución con datos reales antes de cerrar el sprint. Las referencias a `mvn test` no sustituyen pruebas individuales para cada requisito.
 
-Brechas confirmadas al contrastar las historias: RF-21 aún requiere verificar todos los cambios y anulaciones que afectan a períodos cerrados; RF-22 no separa automáticamente el porcentaje configurado; RF-28 rechaza un pago superior a las obligaciones ya generadas, por lo que aún no cubre meses futuros; RF-31 y RF-32 no integran restricciones con reservas/votaciones ni restauran restricciones por incumplimiento; RF-32 aún no registra el cronograma. RF-40 tiene filtros y reimpresión en pantalla, pendientes de validar con un egreso real. Estas brechas permanecen abiertas aunque la tabla siguiente identifique endpoints o tablas relacionadas.
+Brechas confirmadas al contrastar las historias: RF-21 aún requiere verificar todos los cambios que afectan a períodos cerrados; RF-22 y RF-39 requieren aceptación en navegador y conciliación de los registros históricos que no permiten certificar el saldo; RF-28 rechaza un pago superior a las obligaciones ya generadas, por lo que aún no cubre meses futuros; RF-31 y RF-32 no integran restricciones con reservas/votaciones ni restauran restricciones por incumplimiento; RF-32 aún no registra el cronograma. RF-40 tiene filtros y reimpresión en pantalla, pendientes de validar con un egreso real. Estas brechas permanecen abiertas aunque la tabla siguiente identifique endpoints o tablas relacionadas.
 
 Los informes por rubro y diario incluyen ahora pagos de expensas aprobados y no anulados; el presupuesto contra ejecutado incluye variación porcentual. `Sprint2FinanceServiceDatabaseTest` comprueba estos valores contra PostgreSQL aislado.
 RF-43 tiene vista y descarga CSV basadas en la misma consulta; `Sprint2ReportsControllerTest` comprueba la correspondencia de datos. Aún falta un recorrido de aceptación en navegador.
@@ -21,7 +21,7 @@ La migración `ms-finances-springboot/migrations/005_sprint2_finanzas.sql` es in
 | RF-19 | `POST /expensas/generar` para una o todas las viviendas, prorrateo por alícuota y período único | migración `uq_alicuota_ordinaria_periodo` |
 | RF-20 | `POST /expensas/extraordinarias` exige acta, destino y fecha límite | validación de payload y tabla `cuotas_extraordinarias` |
 | RF-21 | `POST /cierres/{periodo}`; se bloquea generación e ingresos del mes cerrado | tabla `cierres_mensuales` y `isClosed` |
-| RF-22 | Rubro `FONDO_RESERVA` y movimientos `fondo_reserva_movimientos`; reportes separan el rubro | endpoints de rubros, ingresos y reportes |
+| RF-22 | Al cerrar el mes se registra el porcentaje vigente sobre el capital ordinario efectivamente cobrado, sin incluir mora; el resumen presenta el saldo del fondo por separado | `ReserveFund`, migración 006 y `Sprint2FinanceServiceDatabaseTest`; pendiente recorrido de aceptación y conciliación histórica |
 | RF-23 | `POST /pagos/distribuir` acepta pago total/parcial y reparte anticipos FIFO por vivienda | `payment_allocations` y estados de comprobante |
 | RF-24 | Numeración por conjunto mediante `ReceiptNumbers`, método de pago y comprobante | `GET /reportes/diario`, secuencia existente |
 | RF-25 | `POST /ingresos` con rubro, concepto, forma de pago y recibo | aislamiento por conjunto |
@@ -38,7 +38,7 @@ La migración `ms-finances-springboot/migrations/005_sprint2_finanzas.sql` es in
 | RF-36 | Egreso existente conserva proveedor, rubro/categoría, factura, fecha, forma y concepto | `expenses`, migración 005 y API `/expenses` |
 | RF-37 | Límites por cargo configurados, aprobación y estado pendiente | `FinancesServiceImpl.requiredApprovalRole` |
 | RF-38 | Firma conjunta de presidente y tesorero/admin antes de `APROBADO` | `ExpenseApprovalTest` |
-| RF-39 | Rubro y movimientos de fondo de reserva exigen trazabilidad | `fondo_reserva_movimientos` |
+| RF-39 | Egreso del fondo exige aprobación y ambas firmas; se registra el movimiento y se impide sobregirar, incluso en fechas anteriores | `ReserveFund`, `Sprint2FinanceServiceDatabaseTest`; falta aceptación en navegador |
 | RF-40 | Lista de egresos con filtro por fechas y rubro, total mostrado y reimpresión con firmas y estado | `GET /expenses`, `expense_number`; filtros visibles en navegador, falta validar reimpresión con datos |
 | RF-41 | Informe periódico de ingresos, pagos, egresos, balance y cartera | `GET /reportes/periodico` |
 | RF-42 | Informe por vivienda de generado, pagado y pendiente | `GET /reportes/viviendas` |

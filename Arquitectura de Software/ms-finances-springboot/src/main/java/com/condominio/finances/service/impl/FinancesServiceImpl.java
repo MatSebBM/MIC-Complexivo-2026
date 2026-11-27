@@ -13,6 +13,7 @@ import com.condominio.finances.repository.PaymentProofRepository;
 import com.condominio.finances.service.FinancesService;
 import com.condominio.finances.service.ReceiptNumbers;
 import com.condominio.finances.service.FinancialPeriodGuard;
+import com.condominio.finances.service.ReserveFund;
 import com.fasterxml.jackson.databind.JsonNode;
 import org.springframework.http.HttpStatus;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -376,8 +377,8 @@ public class FinancesServiceImpl implements FinancesService {
         Expense expense = expenseRepo.findForUpdate(id, conjuntoId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Egreso no encontrado en el conjunto activo"));
         if (jdbc != null) FinancialPeriodGuard.requireOpen(jdbc, conjuntoId, expense.getExpenseDate());
-        if (expense.getApprovalStatus() == ExpenseApprovalStatus.RECHAZADO) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "El egreso ya fue rechazado");
+        if (expense.getApprovalStatus() != ExpenseApprovalStatus.PENDIENTE) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "El egreso ya fue finalizado");
         }
         if ("ASAMBLEA".equalsIgnoreCase(expense.getRequiredApprovalRole()) ||
                 !roleMatches(expense.getRequiredApprovalRole(), actorRole)) {
@@ -405,8 +406,24 @@ public class FinancesServiceImpl implements FinancesService {
 
     private void actualizarEstadoEgreso(Expense expense) {
         if (expense.getApprovedBy() != null && expense.getPresidentSignedBy() != null && expense.getTreasurerOrAdminSignedBy() != null) {
+            if (jdbc != null && isReserveExpense(expense)) {
+                BigDecimal balance = ReserveFund.balance(jdbc, expense.getConjuntoId());
+                if (balance == null) throw new ResponseStatusException(HttpStatus.CONFLICT, "El fondo de reserva tiene movimientos históricos sin conciliar");
+                if (!ReserveFund.canWithdraw(jdbc, expense.getConjuntoId(), expense.getAmount(), expense.getExpenseDate())) throw new ResponseStatusException(HttpStatus.CONFLICT, "El fondo de reserva no tiene saldo suficiente en la fecha del egreso");
+                jdbc.update("""
+                    INSERT INTO fondo_reserva_movimientos(conjunto_id,tipo,monto,concepto,fecha,expense_id)
+                    VALUES (?,'EGRESO',?,?,?,?)
+                    """, expense.getConjuntoId(), expense.getAmount(), expense.getDescription().substring(0, Math.min(250, expense.getDescription().length())),
+                    java.sql.Date.valueOf(expense.getExpenseDate()), expense.getId());
+            }
             expense.setApprovalStatus(ExpenseApprovalStatus.APROBADO);
         }
+    }
+
+    private boolean isReserveExpense(Expense expense) {
+        if (expense.getCategory() == com.condominio.finances.domain.enums.ExpenseCategory.FONDO_RESERVA) return true;
+        if (expense.getRubroId() == null) return false;
+        return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM rubros WHERE id=? AND conjunto_id=? AND tipo='FONDO_RESERVA')", Boolean.class, expense.getRubroId(), expense.getConjuntoId()));
     }
 
     private String requiredApprovalRole(BigDecimal amount, JsonNode versiones, LocalDate date) {
@@ -464,9 +481,11 @@ public class FinancesServiceImpl implements FinancesService {
     @Override
     @Transactional(readOnly = true)
     public FinancialSummaryDTO getFinancialSummary(int conjuntoId) {
-        return summarize(alicuotaRepo.findByConjuntoIdOrderByDueDateDesc(conjuntoId),
+        FinancialSummaryDTO summary = summarize(alicuotaRepo.findByConjuntoIdOrderByDueDateDesc(conjuntoId),
                 expenseRepo.findByConjuntoIdOrderByExpenseDateDesc(conjuntoId),
                 paymentRepo.findByConjuntoIdAndStatusOrderByCreatedAtDesc(conjuntoId, PaymentStatus.PENDIENTE_VALIDACION));
+        return new FinancialSummaryDTO(summary.totalCollected(), summary.totalPending(), summary.totalOverdue(), summary.totalExpenses(),
+                jdbc == null ? null : ReserveFund.balance(jdbc, conjuntoId), summary.pendingValidationCount());
     }
 
     private FinancialSummaryDTO summarize(List<AlicuotaObligation> allAlicuotas, List<Expense> allExpenses,

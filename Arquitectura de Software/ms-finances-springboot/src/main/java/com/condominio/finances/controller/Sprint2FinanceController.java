@@ -105,7 +105,7 @@ public class Sprint2FinanceController {
     @PostMapping("/cierres/{periodo}")
     public Map<String, Object> close(@PathVariable String periodo, @RequestHeader("Authorization") String token) {
         var actor = user(token, "ADMIN", "PRESIDENTE", "TESORERO");
-        return service.closeMonth(actor.conjuntoId(), periodo, actor.username());
+        return service.closeMonth(actor.conjuntoId(), periodo, actor.username(), authorization.configuracion(token));
     }
 
     @PostMapping("/pagos/distribuir")

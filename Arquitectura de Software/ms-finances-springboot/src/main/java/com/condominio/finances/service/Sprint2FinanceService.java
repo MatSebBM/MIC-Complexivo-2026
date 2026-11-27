@@ -172,9 +172,10 @@ public class Sprint2FinanceService {
         return one("SELECT * FROM cuotas_extraordinarias WHERE id=? AND conjunto_id=?", id, conjunto);
     }
 
-    public Map<String, Object> closeMonth(int conjunto, String period, String actor) {
+    public Map<String, Object> closeMonth(int conjunto, String period, String actor, JsonNode versions) {
         YearMonth billingPeriod = FinancialPeriodGuard.parse(period);
         LocalDate month = billingPeriod.atDay(1);
+        BigDecimal reserveRate = reservePercentage(versions, month);
         FinancialPeriodGuard.lock(jdbc, conjunto);
         FinancialPeriodGuard.requireOpenAndPreviousClosed(jdbc, conjunto, billingPeriod);
         Boolean pending = jdbc.queryForObject("""
@@ -184,12 +185,46 @@ public class Sprint2FinanceService {
             """, Boolean.class, conjunto, Date.valueOf(month), Date.valueOf(billingPeriod.plusMonths(1).atDay(1)),
             conjunto, Date.valueOf(month), Date.valueOf(billingPeriod.plusMonths(1).atDay(1)));
         if (Boolean.TRUE.equals(pending)) throw conflict("Revise los pagos y egresos pendientes del mes antes de cerrarlo", null);
+        BigDecimal reserveBase = jdbc.queryForObject("""
+            SELECT COALESCE(SUM(LEAST(base_amount, acumulado) - LEAST(base_amount, anterior)),0)
+            FROM (
+              SELECT p.payment_date, a.base_amount,
+                SUM(p.amount) OVER (PARTITION BY a.id ORDER BY p.payment_date,p.id) acumulado,
+                COALESCE(SUM(p.amount) OVER (PARTITION BY a.id ORDER BY p.payment_date,p.id
+                  ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING),0) anterior
+              FROM payment_proofs p JOIN alicuota_obligations a ON a.id=p.alicuota_id
+              WHERE a.conjunto_id=? AND a.type='ORDINARIA' AND p.status='APROBADO' AND NOT p.anulada AND p.payment_date<?
+            ) cobros WHERE payment_date>=?
+            """, BigDecimal.class, conjunto, Date.valueOf(billingPeriod.plusMonths(1).atDay(1)), Date.valueOf(month));
+        BigDecimal reserveAmount = reserveBase.multiply(reserveRate).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
         try {
             Long id = jdbc.queryForObject("""
-                INSERT INTO cierres_mensuales(conjunto_id,periodo,cerrado_por) VALUES (?,?,?) RETURNING id
-                """, Long.class, conjunto, Date.valueOf(month), actor);
+                INSERT INTO cierres_mensuales(conjunto_id,periodo,cerrado_por,reserva_base,reserva_porcentaje,reserva_monto)
+                VALUES (?,?,?,?,?,?) RETURNING id
+                """, Long.class, conjunto, Date.valueOf(month), actor, reserveBase, reserveRate, reserveAmount);
+            if (reserveAmount.signum() > 0) jdbc.update("""
+                INSERT INTO fondo_reserva_movimientos(conjunto_id,tipo,monto,concepto,fecha,cierre_id)
+                VALUES (?,'INGRESO',?,?,?,?)
+                """, conjunto, reserveAmount, "Aporte de expensas cobradas del período " + period, Date.valueOf(billingPeriod.atEndOfMonth()), id);
             return one("SELECT * FROM cierres_mensuales WHERE id=? AND conjunto_id=?", id, conjunto);
-        } catch (DataAccessException ex) { throw conflict("El mes ya está cerrado", ex); }
+        } catch (org.springframework.dao.DuplicateKeyException ex) { throw conflict("El mes ya está cerrado", ex); }
+    }
+
+    private BigDecimal reservePercentage(JsonNode versions, LocalDate month) {
+        JsonNode selected = null; LocalDate selectedDate = null;
+        if (versions == null || !versions.isArray()) throw conflict("No se pudo verificar la configuración del fondo de reserva", null);
+        try {
+            for (JsonNode version : versions) {
+                LocalDate start = LocalDate.parse(version.path("vigente_desde").asText());
+                if (!start.isAfter(month) && (selectedDate == null || start.isAfter(selectedDate))) {
+                    selected = version.path("datos").path("cobro").path("fondo_reserva_pct"); selectedDate = start;
+                }
+            }
+            if (selected == null || !(selected.isNumber() || selected.isTextual())) throw new IllegalArgumentException();
+            BigDecimal rate = new BigDecimal(selected.asText());
+            if (rate.signum() < 0 || rate.compareTo(BigDecimal.valueOf(100)) > 0 || rate.stripTrailingZeros().scale() > 4) throw new IllegalArgumentException();
+            return rate;
+        } catch (RuntimeException ex) { throw conflict("Configure un porcentaje válido para el fondo de reserva del período", ex); }
     }
 
     public Map<String, Object> registerPayment(int conjunto, Map<String, Object> body) {
@@ -378,6 +413,11 @@ public class Sprint2FinanceService {
             VALUES (?,?,?,?,?,?,?) RETURNING id
             """, Long.class, conjunto, rubro, money(body, "monto"), required(body, "concepto"), Date.valueOf(date),
             body.getOrDefault("formaPago", "TRANSFERENCIA"), receipt);
+        String type = jdbc.queryForObject("SELECT tipo FROM rubros WHERE id=? AND conjunto_id=?", String.class, rubro, conjunto);
+        if ("FONDO_RESERVA".equals(type)) jdbc.update("""
+            INSERT INTO fondo_reserva_movimientos(conjunto_id,tipo,monto,concepto,fecha,ingreso_id)
+            SELECT conjunto_id,'INGRESO',monto,concepto,fecha_ingreso,id FROM ingresos WHERE id=? AND conjunto_id=?
+            """, id, conjunto);
         return one("SELECT * FROM ingresos WHERE id=? AND conjunto_id=?", id, conjunto);
     }
 
@@ -387,6 +427,16 @@ public class Sprint2FinanceService {
         List<Date> dates = jdbc.queryForList("SELECT fecha_ingreso FROM ingresos WHERE id=? AND conjunto_id=? AND NOT anulada", Date.class, id, conjunto);
         if (dates.isEmpty()) throw notFound("Ingreso no encontrado o ya anulado");
         FinancialPeriodGuard.requireOpen(jdbc, conjunto, dates.get(0).toLocalDate());
+        Map<String, Object> income = one("SELECT i.monto,r.tipo FROM ingresos i JOIN rubros r ON r.id=i.rubro_id AND r.conjunto_id=i.conjunto_id WHERE i.id=? AND i.conjunto_id=?", id, conjunto);
+        if ("FONDO_RESERVA".equals(income.get("tipo"))) {
+            BigDecimal balance = ReserveFund.balance(jdbc, conjunto);
+            if (balance == null) throw conflict("El fondo de reserva tiene movimientos históricos sin conciliar", null);
+            BigDecimal amount = (BigDecimal) income.get("monto");
+            if (!ReserveFund.canWithdraw(jdbc, conjunto, amount, dates.get(0).toLocalDate())) throw conflict("No se puede anular: el fondo no tiene saldo suficiente", null);
+            String concept = "Anulación de ingreso: " + reason;
+            jdbc.update("INSERT INTO fondo_reserva_movimientos(conjunto_id,tipo,monto,concepto,fecha,ingreso_id) VALUES (?,'EGRESO',?,?,?,?)",
+                    conjunto, amount, concept.substring(0, Math.min(250, concept.length())), dates.get(0), id);
+        }
         if (jdbc.update("UPDATE ingresos SET anulada=true,motivo_anulacion=?,anulada_por=?,anulada_at=CURRENT_TIMESTAMP WHERE id=? AND conjunto_id=? AND NOT anulada", reason, actor, id, conjunto) == 0)
             throw notFound("Ingreso no encontrado o ya anulado");
         return one("SELECT * FROM ingresos WHERE id=? AND conjunto_id=?", id, conjunto);

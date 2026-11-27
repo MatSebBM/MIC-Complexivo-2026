@@ -40,7 +40,8 @@ class FinancialPeriodConcurrencyTest {
         }));
         try {
             assertTrue(generada.await(10, TimeUnit.SECONDS));
-            var closing = CompletableFuture.supplyAsync(() -> service.closeMonth(conjunto, "2026-01", "prueba"));
+            var config = new com.fasterxml.jackson.databind.ObjectMapper().valueToTree(java.util.List.of(java.util.Map.of("vigente_desde", "2000-01-01", "datos", java.util.Map.of("cobro", java.util.Map.of("fondo_reserva_pct", 0)))));
+            var closing = CompletableFuture.supplyAsync(() -> service.closeMonth(conjunto, "2026-01", "prueba", config));
             assertThrows(TimeoutException.class, () -> closing.get(300, TimeUnit.MILLISECONDS));
             liberar.countDown();
             first.get(10, TimeUnit.SECONDS);

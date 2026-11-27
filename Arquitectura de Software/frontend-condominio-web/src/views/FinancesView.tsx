@@ -60,6 +60,10 @@ interface Expense {
   expenseNumber?: string;
   checkNumber?: string;
   paymentMethod?: string;
+  rubroId?: number;
+  approvedBy?: string;
+  presidentSignedBy?: string;
+  treasurerOrAdminSignedBy?: string;
 }
 interface ViviendaCatastro { id: string; codigo: string; activa: boolean }
 interface RubroFinanciero { id: number; codigo: string; nombre: string; tipo: string; activo: boolean }
@@ -86,6 +90,9 @@ export const FinancesView: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [gastosDesde, setGastosDesde] = useState('');
+  const [gastosHasta, setGastosHasta] = useState('');
+  const [gastosRubro, setGastosRubro] = useState('');
 
   // Modal Rechazo
   const [rejectModalOpen, setRejectModalOpen] = useState(false);
@@ -145,7 +152,7 @@ export const FinancesView: React.FC = () => {
       setPeriodicReport(reportRes.data);
       setDatosIncompletos(integrityRes.data.obligacionesSinIdentificar);
       setViviendas(viviendaRes.data.filter(v => v.activa));
-      setRubros(rubroRes.data.filter(r => r.activo && ['EGRESO', 'FONDO_RESERVA'].includes(r.tipo)));
+      setRubros(rubroRes.data.filter(r => ['EGRESO', 'FONDO_RESERVA'].includes(r.tipo)));
       setActionError(null);
     } catch {
       setActionError('Error al sincronizar datos financieros');
@@ -233,6 +240,27 @@ export const FinancesView: React.FC = () => {
     }
   };
 
+  const imprimirEgreso = (expense: Expense) => {
+    const ventana = window.open('', '_blank', 'width=750,height=700');
+    if (!ventana) { setActionError('Permita ventanas emergentes para imprimir el comprobante.'); return; }
+    ventana.document.title = `Comprobante ${expense.expenseNumber || expense.id}`;
+    const encabezado = ventana.document.createElement('h1');
+    encabezado.textContent = 'Comprobante de egreso'; ventana.document.body.appendChild(encabezado);
+    const datos: Array<[string, string]> = [
+      ['Conjunto', user?.activeConjunto?.nombre || ''], ['Número', expense.expenseNumber || 'Sin número'],
+      ['Fecha', expense.expenseDate], ['Concepto', expense.description], ['Proveedor', expense.supplier],
+      ['Factura', expense.invoiceNumber || 'Sin factura'], ['Forma de pago', expense.paymentMethod || 'No indicada'],
+      ['Monto', `$${Number(expense.amount).toFixed(2)}`], ['Estado', expense.approvalStatus],
+      ['Aprobado por', expense.approvedBy || 'Pendiente'], ['Firma de presidencia', expense.presidentSignedBy || 'Pendiente'],
+      ['Firma de tesorería o administración', expense.treasurerOrAdminSignedBy || 'Pendiente'],
+    ];
+    const lista = ventana.document.createElement('dl');
+    for (const [etiqueta, valor] of datos) { const dt = ventana.document.createElement('dt'); const dd = ventana.document.createElement('dd'); dt.textContent = etiqueta; dd.textContent = valor; lista.append(dt, dd); }
+    ventana.document.body.appendChild(lista); ventana.document.close(); ventana.focus(); ventana.print();
+  };
+
+  const gastosFiltrados = expenses.filter(e => (!gastosDesde || e.expenseDate >= gastosDesde) && (!gastosHasta || e.expenseDate <= gastosHasta) && (!gastosRubro || String(e.rubroId) === gastosRubro));
+
   const handleApproveExpense = async (expenseId: number) => {
     try {
       await apiClient.post(`/expenses/${expenseId}/approve`, { comment: 'Aprobación registrada desde el módulo financiero' });
@@ -282,7 +310,7 @@ export const FinancesView: React.FC = () => {
             <span>Nueva Alícuota</span>
           </button>}
           <button
-            onClick={() => { setCreateExpenseModalOpen(true); void apiClient.get<RubroFinanciero[]>('/sprint2/rubros').then(({ data }) => setRubros(data.filter(r => r.activo && ['EGRESO', 'FONDO_RESERVA'].includes(r.tipo)))).catch(() => setActionError('No se pudo cargar el catálogo de rubros.')); }}
+            onClick={() => { setCreateExpenseModalOpen(true); void apiClient.get<RubroFinanciero[]>('/sprint2/rubros').then(({ data }) => setRubros(data.filter(r => ['EGRESO', 'FONDO_RESERVA'].includes(r.tipo)))).catch(() => setActionError('No se pudo cargar el catálogo de rubros.')); }}
             className="btn btn-outline-danger btn-sm fw-medium d-flex align-items-center gap-1.5"
             type="button"
           >
@@ -645,6 +673,7 @@ export const FinancesView: React.FC = () => {
                   <span>Registro de Egresos y Caja Chica</span>
                 </h6>
               </div>
+              <div className="row g-2 p-3 align-items-end"><label className="col-md-3">Desde<input className="form-control form-control-sm" type="date" value={gastosDesde} onChange={e => setGastosDesde(e.target.value)} /></label><label className="col-md-3">Hasta<input className="form-control form-control-sm" type="date" min={gastosDesde || undefined} value={gastosHasta} onChange={e => setGastosHasta(e.target.value)} /></label><label className="col-md-3">Rubro<select className="form-select form-select-sm" value={gastosRubro} onChange={e => setGastosRubro(e.target.value)}><option value="">Todos</option>{rubros.map(r => <option key={r.id} value={r.id}>{r.codigo} · {r.nombre}</option>)}</select></label><div className="col-md-3 fw-semibold">Total mostrado (todos los estados): ${gastosFiltrados.reduce((total, item) => total + Number(item.amount), 0).toFixed(2)}</div></div>
               <div className="card-body p-0">
                 <div className="table-responsive">
                   <table className="table table-hover align-middle mb-0">
@@ -661,7 +690,7 @@ export const FinancesView: React.FC = () => {
                       </tr>
                     </thead>
                     <tbody className="small">
-                      {expenses.map((e) => (
+                      {gastosFiltrados.map((e) => (
                         <tr key={e.id}>
                           <td>{e.expenseDate}</td>
                           <td className="fw-medium">{e.description}</td>
@@ -676,6 +705,7 @@ export const FinancesView: React.FC = () => {
                           <td className="text-secondary"><span className={`badge ${e.approvalStatus === 'APROBADO' ? 'bg-success' : 'bg-warning text-dark'}`}>{e.approvalStatus}</span><br /><small>{e.requiredApprovalRole || 'Pendiente de cargo'}</small></td>
                           <td className="text-nowrap">
                             {e.approvalStatus === 'PENDIENTE' && <><button type="button" className="btn btn-sm btn-outline-primary me-1" onClick={() => handleApproveExpense(e.id)}>Aprobar</button><button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => handleSignExpense(e.id)}>Firmar</button></>}
+                            <button type="button" className="btn btn-sm btn-outline-dark ms-1" onClick={() => imprimirEgreso(e)}>Reimprimir</button>
                           </td>
                         </tr>
                       ))}
@@ -887,7 +917,7 @@ export const FinancesView: React.FC = () => {
                       />
                     </div>
                   </div>
-                  <label className="form-label w-100">Rubro de egreso<select required className="form-select form-select-sm" value={newExpense.rubroId} onChange={e => setNewExpense({ ...newExpense, rubroId: e.target.value })}><option value="">Seleccione un rubro activo</option>{rubros.map(r => <option key={r.id} value={r.id}>{r.codigo} · {r.nombre}</option>)}</select></label>
+                  <label className="form-label w-100">Rubro de egreso<select required className="form-select form-select-sm" value={newExpense.rubroId} onChange={e => setNewExpense({ ...newExpense, rubroId: e.target.value })}><option value="">Seleccione un rubro activo</option>{rubros.filter(r => r.activo).map(r => <option key={r.id} value={r.id}>{r.codigo} · {r.nombre}</option>)}</select></label>
                   <label className="form-label w-100">Forma de pago<select className="form-select form-select-sm" value={newExpense.paymentMethod} onChange={e => setNewExpense({ ...newExpense, paymentMethod: e.target.value })}><option value="TRANSFERENCIA">Transferencia</option><option value="DEPOSITO">Depósito</option><option value="CHEQUE">Cheque</option><option value="EFECTIVO">Efectivo</option></select></label>
                   <div className="row g-2 mb-2">
                     <div className="col-6">

@@ -28,6 +28,10 @@ export const moduleAccess = {
     roles: roles('ADMIN'),
     tabs: { generate: roles('ADMIN'), verify: roles('ADMIN') },
   },
+  finances: {
+    roles: roles('ADMIN', 'PRESIDENTE', 'TESORERO'),
+    tabs: { validations: roles('ADMIN', 'PRESIDENTE', 'TESORERO'), obligations: roles('ADMIN', 'PRESIDENTE', 'TESORERO'), expenses: roles('ADMIN', 'PRESIDENTE', 'TESORERO') },
+  },
   propertyExtras: {
     roles: roles('ADMIN'),
     tabs: { extras: roles('ADMIN'), visits: roles('ADMIN') },

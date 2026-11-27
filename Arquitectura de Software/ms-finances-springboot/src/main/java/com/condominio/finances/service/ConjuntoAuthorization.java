@@ -9,6 +9,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
 import java.util.UUID;
+import java.util.Set;
 
 /** Verifica la sesión vigente y la pertenencia de la vivienda sin confiar en cabeceras de conjunto. */
 @Component
@@ -36,6 +37,29 @@ public class ConjuntoAuthorization {
     public int verifyActiveAdmin(String authorization) {
         return activeConjunto(authorization, true);
     }
+
+    public ActiveUser verifyActiveUser(String authorization, String... allowedRoles) {
+        if (authorization == null || !authorization.regionMatches(true, 0, "Bearer ", 0, 7)) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Se requiere autenticación");
+        }
+        try {
+            JsonNode user = users.get().uri("/api/v1/auth/me").header("Authorization", authorization)
+                    .retrieve().body(JsonNode.class);
+            if (user == null || !user.path("activeConjunto").path("id").canConvertToInt() || !user.path("roles").isArray()) {
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Contexto de usuario no verificable");
+            }
+            Set<String> roles = new java.util.HashSet<>();
+            user.path("roles").forEach(role -> roles.add(role.asText().toUpperCase()));
+            if (allowedRoles.length > 0 && java.util.Arrays.stream(allowedRoles).noneMatch(roles::contains)) {
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Rol no autorizado");
+            }
+            return new ActiveUser(user.path("activeConjunto").path("id").intValue(), roles, user.path("username").asText("usuario"));
+        } catch (RestClientException ex) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "No se pudo verificar la sesión", ex);
+        }
+    }
+
+    public record ActiveUser(int conjuntoId, Set<String> roles, String username) {}
 
     public JsonNode configuracion(String authorization) {
         try {

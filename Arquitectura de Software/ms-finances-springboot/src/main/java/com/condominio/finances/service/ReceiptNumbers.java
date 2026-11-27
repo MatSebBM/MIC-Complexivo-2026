@@ -14,6 +14,10 @@ public class ReceiptNumbers {
     public ReceiptNumbers(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
     public String next(int conjunto, JsonNode versiones, LocalDate fecha) {
+        return next(conjunto, versiones, fecha, "RECIBO", "numero_inicial_recibo", "REC-");
+    }
+
+    public String next(int conjunto, JsonNode versiones, LocalDate fecha, String tipo, String configKey, String prefix) {
         JsonNode selected = null;
         LocalDate selectedDate = null;
         try {
@@ -24,18 +28,18 @@ public class ReceiptNumbers {
                     selected = version.path("datos"); selectedDate = start;
                 }
             }
-            if (selected == null || !selected.path("numero_inicial_recibo").canConvertToLong()) throw new IllegalArgumentException();
-            long initial = selected.path("numero_inicial_recibo").longValue();
+            if (selected == null || !selected.path(configKey).canConvertToLong()) throw new IllegalArgumentException();
+            long initial = selected.path(configKey).longValue();
             if (initial < 1 || initial == Long.MAX_VALUE) throw new IllegalArgumentException();
             Long number = jdbc.queryForObject("""
-                INSERT INTO comprobante_secuencias (conjunto_id,tipo,siguiente) VALUES (?, 'RECIBO', ?)
+                INSERT INTO comprobante_secuencias (conjunto_id,tipo,siguiente) VALUES (?, ?, ?)
                 ON CONFLICT (conjunto_id,tipo) DO UPDATE SET siguiente=GREATEST(comprobante_secuencias.siguiente, EXCLUDED.siguiente-1)+1
                 RETURNING siguiente-1
-                """, Long.class, conjunto, initial + 1);
+                """, Long.class, conjunto, tipo, initial + 1);
             if (number == null) throw new IllegalStateException();
-            return "REC-" + String.format("%010d", number);
+            return prefix + String.format("%010d", number);
         } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "No hay numeración de recibos válida para el conjunto", ex);
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "No hay numeración válida para el conjunto", ex);
         }
     }
 }

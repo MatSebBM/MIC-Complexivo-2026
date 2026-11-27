@@ -52,6 +52,11 @@ interface Expense {
   invoiceNumber: string;
   expenseDate: string;
   authorizedBy: string;
+  approvalStatus: 'PENDIENTE' | 'APROBADO' | 'RECHAZADO';
+  requiredApprovalRole?: string;
+  expenseNumber?: string;
+  checkNumber?: string;
+  paymentMethod?: string;
 }
 
 export const FinancesView: React.FC = () => {
@@ -95,7 +100,8 @@ export const FinancesView: React.FC = () => {
     category: 'MANTENIMIENTO',
     amount: 100.00,
     supplier: '',
-    invoiceNumber: ''
+    invoiceNumber: '',
+    paymentMethod: 'TRANSFERENCIA'
   });
 
   useEffect(() => {
@@ -597,9 +603,9 @@ export const FinancesView: React.FC = () => {
                         <th>Descripción</th>
                         <th>Categoría</th>
                         <th>Proveedor</th>
-                        <th>N° Factura</th>
+                        <th>N° Factura / Egreso</th>
                         <th>Monto</th>
-                        <th>Autorizado Por</th>
+                        <th>Estado / Firmas</th>
                       </tr>
                     </thead>
                     <tbody className="small">
@@ -613,9 +619,9 @@ export const FinancesView: React.FC = () => {
                             </span>
                           </td>
                           <td>{e.supplier}</td>
-                          <td><code>{e.invoiceNumber || 'S/N'}</code></td>
+                          <td><code>{e.invoiceNumber || 'S/N'}</code><br /><small>{e.expenseNumber || 'sin número'}</small></td>
                           <td className="fw-bold text-danger">-${e.amount.toFixed(2)}</td>
-                          <td className="text-secondary">{e.authorizedBy}</td>
+                          <td className="text-secondary"><span className={`badge ${e.approvalStatus === 'APROBADO' ? 'bg-success' : 'bg-warning text-dark'}`}>{e.approvalStatus}</span><br /><small>{e.requiredApprovalRole || 'Pendiente de cargo'}</small></td>
                         </tr>
                       ))}
                     </tbody>
@@ -731,6 +737,15 @@ export const FinancesView: React.FC = () => {
                         required
                       />
                     </div>
+                  </div>
+                  <div className="mb-2">
+                    <label className="form-label small fw-semibold">Forma de pago</label>
+                    <select className="form-select form-select-sm" value={newExpense.paymentMethod} onChange={(e) => setNewExpense({ ...newExpense, paymentMethod: e.target.value })}>
+                      <option value="TRANSFERENCIA">Transferencia</option>
+                      <option value="DEPOSITO">Depósito</option>
+                      <option value="CHEQUE">Cheque</option>
+                      <option value="EFECTIVO">Efectivo</option>
+                    </select>
                   </div>
                   <div className="mb-2">
                     <label className="form-label small fw-semibold">Monto Base ($ USD)</label>

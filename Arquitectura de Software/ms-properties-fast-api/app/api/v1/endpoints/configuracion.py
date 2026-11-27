@@ -58,3 +58,18 @@ def registrar_parametros(payload: VersionParametros, db: Session = Depends(get_d
     })
     db.commit()
     return {'vigente_desde': payload.vigente_desde, 'parametros': payload.parametros}
+
+
+@router.get('/asamblea')
+def parametros_asamblea(fecha: date | None = None, db: Session = Depends(get_db), user: AuthenticatedUser = Depends(require_roles('ADMIN', 'PRESIDENTE', 'SECRETARIO', 'TESORERO'))):
+    """Contrato consumible por Asambleas: devuelve la versión vigente para la fecha del evento."""
+    proyecto_id = get_conjunto_id_scope(user)
+    fecha_evento = fecha or date.today()
+    version = db.execute(text('''SELECT vigente_desde, datos, creado_por, creado_en
+        FROM configuracion_conjunto
+        WHERE proyecto_id=:id AND vigente_desde <= :fecha
+        ORDER BY vigente_desde DESC LIMIT 1'''), {'id': proyecto_id, 'fecha': fecha_evento}).mappings().first()
+    if not version:
+        raise HTTPException(status_code=404, detail='No existe una configuración vigente para la fecha indicada')
+    datos = dict(version['datos'])
+    return {'conjunto_id': proyecto_id, 'fecha': fecha_evento, 'vigente_desde': version['vigente_desde'], 'asamblea': datos.get('asamblea', {})}

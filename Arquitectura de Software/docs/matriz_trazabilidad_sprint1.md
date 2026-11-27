@@ -7,9 +7,9 @@ Fuente: historias SGC-HU-01, SGC-HU-02 y SGC-HU-13 y sus criterios de aceptació
 | RF-01 | API `configuracion/proyecto`, pantalla `ConfiguracionView` y ámbito de conjunto activo | Pendiente de prueba integral de aislamiento |
 | RF-02 | Sectores jerárquicos, asignación explícita a viviendas y consulta de suma de alícuotas en `catastro` | Parcial: falta recorrido de interfaz; las viviendas previas requieren asignación revisada |
 | RF-03 | Versiones de parámetros en API `configuracion`; cálculo porcentual e interés simple por versión en finanzas | Parcial: falta cierre mensual y verificación integral de interés |
-| RF-04 | Parámetros de asamblea en `ConfiguracionView` | Pendiente: comprobar aplicación en módulo de asambleas |
-| RF-05 | Límites registrados como parámetros de configuración | Pendiente: aprobación escalonada de gastos |
-| RF-06 | Números iniciales registrados como parámetros | Pendiente: aplicación y unicidad en documentos |
+| RF-04 | Parámetros de asamblea en `ConfiguracionView` y contrato `GET /configuracion/asamblea` | Parcial: el módulo de asambleas aún no está en este repositorio |
+| RF-05 | Límites registrados como parámetros y flujo `/expenses/{id}/approve` con cargo requerido | Implementado: estado de aprobación, validación de configuración y firmas; falta recorrido UI de aprobación |
+| RF-06 | Números iniciales registrados como parámetros, secuencia transaccional REC/EGR/CHQ | Implementado y probado en PostgreSQL para recibos y secuencias; falta recorrido UI de egresos |
 | RF-07 | Cargos definidos en configuración | Pendiente: validar asignaciones contra el catálogo |
 | RF-08 | Personas y control de identificación duplicada en `catastro`; `test_catastro.py` | Pendiente de ejecutar prueba |
 | RF-09 | `TitularidadesIniciales` exige exactamente un mandatario para varios titulares; formulario en `UnitsView` | Pendiente de ejecutar prueba integral |
@@ -20,9 +20,9 @@ Fuente: historias SGC-HU-01, SGC-HU-02 y SGC-HU-13 y sus criterios de aceptació
 | RF-14 | Padrón por sector, ubicación y vivienda en `catastro` y `UnitsView`; prueba de titulares vigentes, históricos y aislamiento | Parcial: falta probar el recorrido de interfaz |
 | RF-15 | Baja lógica de personas sin vínculos vigentes, comprobación de saldo e interfaz `UnitsView` | Parcial: prueba de API con finanzas simuladas; falta recorrido de interfaz y revisión de datos heredados |
 | RF-16 | Ruta de historial y pantalla `UnitsView` | Pendiente de prueba integral de registros desactivados |
-| RF-82 | Guardas de roles en usuarios y propiedades; rutas protegidas en frontend | Pendiente de prueba integral por rol y conjunto |
+| RF-82 | Guardas de roles en usuarios, propiedades, finanzas y rutas protegidas en frontend | Parcial: pruebas unitarias/e2e existentes; falta matriz completa de roles en navegador |
 | RF-83 | Cambio de contraseña en autenticación y modal de cuenta | Pendiente de prueba integral con contraseña actual |
-| RF-84 | Exportación y verificación en `BackupsView`; restauración aislada de usuarios, propiedades, finanzas y mantenimiento mediante CLI | Recorrido real completado; datos heredados sin conjunto requieren revisión antes de exportar |
+| RF-84 | Exportación y verificación en `BackupsView`; restauración aislada de usuarios, propiedades, finanzas y mantenimiento mediante CLI v6 | Implementado: secuencias de comprobantes incluidas; datos heredados sin conjunto requieren revisión antes de exportar |
 
 ## Dependencias y riesgos identificados
 

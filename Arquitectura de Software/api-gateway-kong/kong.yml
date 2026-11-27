@@ -47,6 +47,17 @@ services:
           - /api/v1/catastro
         strip_path: false
 
+  - name: finances-service
+    url: http://finances-service:8082
+    routes:
+      - name: finances-route
+        paths:
+          - /api/v1/alicuotas
+          - /api/v1/payments
+          - /api/v1/expenses
+          - /api/v1/finances
+        strip_path: false
+
 # ==========================================
 # Plugins Globales
 # ==========================================

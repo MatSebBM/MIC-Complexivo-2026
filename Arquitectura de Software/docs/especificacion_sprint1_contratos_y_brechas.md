@@ -84,9 +84,9 @@ La creación financiera de alícuotas exige el UUID `viviendaId` y autentica al 
 - `GET /api/v1/backups/status/:conjuntoId` — solo `ADMIN` y únicamente para el conjunto activo.
 - `POST /api/v1/backups/verify-restore` — valida checksum, tablas y conteos del paquete del conjunto activo; no restaura.
 
-La exportación toma bloqueos advisory exclusivos en usuarios, propiedades, finanzas y mantenimiento. Los servicios rechazan nuevas escrituras con `503`, esperan las operaciones en curso y liberan las conexiones. El paquete versión 5 contiene manifiesto UTC, solicitante, conteos y SHA-256 canónico, y registros de los cuatro servicios. Los errores de una exportación obligatoria hacen fallar la copia; los datos heredados de mantenimiento sin conjunto verificable impiden exportar.
+La exportación toma bloqueos advisory exclusivos en usuarios, propiedades, finanzas y mantenimiento. Los servicios rechazan nuevas escrituras con `503`, esperan las operaciones en curso y liberan las conexiones. El paquete versión 6 contiene manifiesto UTC, solicitante, conteos y SHA-256 canónico, registros de los cuatro servicios y la secuencia de comprobantes por conjunto. Los errores de una exportación obligatoria hacen fallar la copia; los datos heredados de mantenimiento sin conjunto verificable impiden exportar.
 
-La restauración real solo existe como `npm run restore:sandbox -- <paquete.json>` en `ms-users-nestjs/scripts/restore-sandbox.mjs`. La versión 5 exige cuatro bases nuevas con nombre `restore_*`, un marcador explícito, migraciones aplicadas y tablas vacías; restaura en transacciones separadas y verifica filas y secuencias. Si falla la confirmación entre bases, se deben descartar todas las sandboxes. Las versiones anteriores siguen siendo restaurables con sus respectivos servicios.
+La restauración real solo existe como `npm run restore:sandbox -- <paquete.json>` en `ms-users-nestjs/scripts/restore-sandbox.mjs`. La versión 6 exige cuatro bases nuevas con nombre `restore_*`, un marcador explícito, migraciones aplicadas y tablas vacías; restaura en transacciones separadas y verifica filas y secuencias. Si falla la confirmación entre bases, se deben descartar todas las sandboxes. Las versiones anteriores siguen siendo restaurables con sus respectivos servicios.
 
 ## Modelo y migraciones
 

@@ -27,6 +27,8 @@ public record CreateExpenseDTO(
 
     String receiptUrl,
 
-    String authorizedBy
+    String authorizedBy,
+
+    String paymentMethod
 ) {}
 

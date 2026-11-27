@@ -177,6 +177,13 @@ public class Sprint2FinanceService {
         LocalDate month = billingPeriod.atDay(1);
         FinancialPeriodGuard.lock(jdbc, conjunto);
         FinancialPeriodGuard.requireOpenAndPreviousClosed(jdbc, conjunto, billingPeriod);
+        Boolean pending = jdbc.queryForObject("""
+            SELECT EXISTS (SELECT 1 FROM payment_proofs p JOIN alicuota_obligations a ON a.id=p.alicuota_id
+                WHERE a.conjunto_id=? AND p.payment_date>=? AND p.payment_date<? AND p.status='PENDIENTE_VALIDACION' AND NOT p.anulada)
+              OR EXISTS (SELECT 1 FROM expenses WHERE conjunto_id=? AND expense_date>=? AND expense_date<? AND approval_status='PENDIENTE')
+            """, Boolean.class, conjunto, Date.valueOf(month), Date.valueOf(billingPeriod.plusMonths(1).atDay(1)),
+            conjunto, Date.valueOf(month), Date.valueOf(billingPeriod.plusMonths(1).atDay(1)));
+        if (Boolean.TRUE.equals(pending)) throw conflict("Revise los pagos y egresos pendientes del mes antes de cerrarlo", null);
         try {
             Long id = jdbc.queryForObject("""
                 INSERT INTO cierres_mensuales(conjunto_id,periodo,cerrado_por) VALUES (?,?,?) RETURNING id
@@ -189,6 +196,9 @@ public class Sprint2FinanceService {
         UUID vivienda = uuid(body.get("viviendaId"));
         if (vivienda == null) throw badRequest("viviendaId es obligatorio para distribuir un pago");
         BigDecimal amount = money(body, "monto");
+        LocalDate paymentDate = date(body, "fechaPago", LocalDate.now());
+        FinancialPeriodGuard.lock(jdbc, conjunto);
+        FinancialPeriodGuard.requireOpen(jdbc, conjunto, paymentDate);
         List<Map<String, Object>> obligations = jdbc.queryForList("""
             SELECT a.*, a.total_amount - COALESCE((SELECT SUM(p.amount) FROM payment_proofs p
                 WHERE p.alicuota_id=a.id AND p.status='APROBADO' AND NOT p.anulada),0) saldo
@@ -207,7 +217,7 @@ public class Sprint2FinanceService {
                 VALUES (?,?,?,?,?,?,?,?,'PENDIENTE_VALIDACION',?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP) RETURNING id
                 """, Long.class, ((Number) row.get("id")).longValue(), body.get("residentId"), body.get("residentName"),
                 allocation, reference + "-" + row.get("period"), body.getOrDefault("banco", "N/D"), body.get("comprobanteUrl"),
-                Date.valueOf(date(body, "fechaPago", LocalDate.now())), body.getOrDefault("formaPago", "TRANSFERENCIA"), body.getOrDefault("concepto", "Pago anticipado"));
+                Date.valueOf(paymentDate), body.getOrDefault("formaPago", "TRANSFERENCIA"), body.getOrDefault("concepto", "Pago anticipado"));
             jdbc.update("INSERT INTO payment_allocations(payment_id,alicuota_id,monto) VALUES (?,?,?)", paymentId, row.get("id"), allocation);
             created.add(one("SELECT * FROM payment_proofs WHERE id=?", paymentId));
             remaining = remaining.subtract(allocation);
@@ -219,6 +229,10 @@ public class Sprint2FinanceService {
 
     public Map<String, Object> voidPayment(int conjunto, long id, String reason, String actor) {
         if (reason == null || reason.isBlank()) throw badRequest("El motivo de anulación es obligatorio");
+        FinancialPeriodGuard.lock(jdbc, conjunto);
+        List<Date> paymentDates = jdbc.queryForList("SELECT p.payment_date FROM payment_proofs p JOIN alicuota_obligations a ON a.id=p.alicuota_id WHERE p.id=? AND a.conjunto_id=? AND NOT p.anulada", Date.class, id, conjunto);
+        if (paymentDates.isEmpty()) throw notFound("Comprobante no encontrado o ya anulado");
+        FinancialPeriodGuard.requireOpen(jdbc, conjunto, paymentDates.get(0).toLocalDate());
         List<Long> obligationIds = jdbc.queryForList("""
             SELECT a.id FROM alicuota_obligations a JOIN payment_proofs p ON p.alicuota_id=a.id
             WHERE p.id=? AND a.conjunto_id=? AND NOT p.anulada FOR UPDATE OF p
@@ -369,6 +383,10 @@ public class Sprint2FinanceService {
 
     public Map<String, Object> voidIncome(int conjunto, long id, String reason, String actor) {
         if (reason == null || reason.isBlank()) throw badRequest("El motivo de anulación es obligatorio");
+        FinancialPeriodGuard.lock(jdbc, conjunto);
+        List<Date> dates = jdbc.queryForList("SELECT fecha_ingreso FROM ingresos WHERE id=? AND conjunto_id=? AND NOT anulada", Date.class, id, conjunto);
+        if (dates.isEmpty()) throw notFound("Ingreso no encontrado o ya anulado");
+        FinancialPeriodGuard.requireOpen(jdbc, conjunto, dates.get(0).toLocalDate());
         if (jdbc.update("UPDATE ingresos SET anulada=true,motivo_anulacion=?,anulada_por=?,anulada_at=CURRENT_TIMESTAMP WHERE id=? AND conjunto_id=? AND NOT anulada", reason, actor, id, conjunto) == 0)
             throw notFound("Ingreso no encontrado o ya anulado");
         return one("SELECT * FROM ingresos WHERE id=? AND conjunto_id=?", id, conjunto);

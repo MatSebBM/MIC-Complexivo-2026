@@ -25,9 +25,44 @@ import static org.junit.jupiter.api.Assertions.*;
 @Transactional
 class Sprint2FinanceServiceDatabaseTest {
     @Autowired Sprint2FinanceService sprint2;
+    @Autowired FinancesService finances;
     @Autowired JdbcTemplate jdbc;
     @MockBean ConjuntoAuthorization authorization;
     @MockBean MaintenanceBackupClient maintenance;
+
+    @Test
+    void cierreImpideRegistrarYAnularMovimientosDelMesSinModificarLosDatos() {
+        int conjunto = 921;
+        UUID vivienda = UUID.randomUUID();
+        var home = new LinkedHashMap<String, Object>(Map.of("id", vivienda, "codigo", "CASA-921", "alicuota_pct", "100"));
+        sprint2.generateExpensas(conjunto, new LinkedHashMap<>(Map.of("periodo", "2026-03", "valorBase", 100)), List.of(home), "admin");
+        var pago = sprint2.registerPayment(conjunto, new LinkedHashMap<>(Map.of("viviendaId", vivienda, "monto", 30, "referencia", "PAGO-921", "fechaPago", "2026-03-15")));
+        long pagoId = ((Number) ((Map<?, ?>) ((List<?>) pago.get("comprobantes")).get(0)).get("id")).longValue();
+        long rubro = ((Number) sprint2.createRubro(conjunto, new LinkedHashMap<>(Map.of("codigo", "I921", "nombre", "Ingreso", "tipo", "INGRESO"))).get("id")).longValue();
+        long ingreso = jdbc.queryForObject("INSERT INTO ingresos(conjunto_id,rubro_id,monto,concepto,fecha_ingreso,forma_pago,numero_recibo) VALUES (?,?,10,'Prueba','2026-03-12','EFECTIVO','I921') RETURNING id", Long.class, conjunto, rubro);
+        assertEquals(409, assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> sprint2.closeMonth(conjunto, "2026-03", "admin")).getStatusCode().value());
+        jdbc.update("UPDATE payment_proofs SET status='APROBADO' WHERE id=?", pagoId);
+        long pendiente = jdbc.queryForObject("INSERT INTO expenses(conjunto_id,amount,category,created_at,description,expense_date,supplier,approval_status,payment_method) VALUES (?,20,'OTROS',CURRENT_TIMESTAMP,'Pendiente','2026-03-01','Prueba','PENDIENTE','EFECTIVO') RETURNING id", Long.class, conjunto);
+        assertEquals(409, assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> sprint2.closeMonth(conjunto, "2026-03", "admin")).getStatusCode().value());
+        jdbc.update("UPDATE expenses SET approval_status='APROBADO' WHERE id=?", pendiente);
+        sprint2.closeMonth(conjunto, "2026-03", "admin");
+
+        assertEquals(409, assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> sprint2.voidPayment(conjunto, pagoId, "Motivo", "admin")).getStatusCode().value());
+        assertEquals(409, assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> sprint2.voidIncome(conjunto, ingreso, "Motivo", "admin")).getStatusCode().value());
+        assertEquals(409, assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> sprint2.registerPayment(conjunto, new LinkedHashMap<>(Map.of("viviendaId", vivienda, "monto", 10, "referencia", "OTRO", "fechaPago", "2026-03-20")))).getStatusCode().value());
+        assertFalse(jdbc.queryForObject("SELECT anulada FROM payment_proofs WHERE id=?", Boolean.class, pagoId));
+        assertFalse(jdbc.queryForObject("SELECT anulada FROM ingresos WHERE id=?", Boolean.class, ingreso));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM payment_proofs WHERE alicuota_id=(SELECT id FROM alicuota_obligations WHERE conjunto_id=? AND vivienda_id=?)", Integer.class, conjunto, vivienda));
+
+        // Simula registros anteriores a esta validación que ya quedaron pendientes en un mes cerrado.
+        jdbc.update("UPDATE payment_proofs SET status='PENDIENTE_VALIDACION' WHERE id=?", pagoId);
+        var review = new com.condominio.finances.dto.ReviewPaymentDTO(true, null, "admin");
+        assertEquals(409, assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> finances.reviewPayment(pagoId, review, conjunto, null)).getStatusCode().value());
+        long expense = jdbc.queryForObject("INSERT INTO expenses(conjunto_id,amount,category,created_at,description,expense_date,supplier,approval_status,payment_method,required_approval_role) VALUES (?,25,'OTROS',CURRENT_TIMESTAMP,'Egreso heredado','2026-03-01','Prueba','PENDIENTE','EFECTIVO','ADMIN') RETURNING id", Long.class, conjunto);
+        assertEquals(409, assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> finances.approveExpense(expense, conjunto, "ADMIN", "admin", "Prueba", null)).getStatusCode().value());
+        assertEquals(409, assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> finances.signExpense(expense, conjunto, "ADMIN", "admin")).getStatusCode().value());
+        assertEquals("PENDIENTE", jdbc.queryForObject("SELECT approval_status FROM expenses WHERE id=?", String.class, expense));
+    }
 
     @Test
     void obligacionesSinIdentificarImpidenDeclararSaldoCero() {

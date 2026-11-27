@@ -24,6 +24,11 @@ public final class FinancialPeriodGuard {
         return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM cierres_mensuales WHERE conjunto_id=? AND periodo=?)", Boolean.class, conjunto, Date.valueOf(period.atDay(1))));
     }
 
+    public static void requireOpen(JdbcTemplate jdbc, int conjunto, LocalDate date) {
+        if (closed(jdbc, conjunto, YearMonth.from(date)))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "El período está cerrado y no admite cambios");
+    }
+
     public static void requireOpenAndPreviousClosed(JdbcTemplate jdbc, int conjunto, YearMonth period) {
         if (closed(jdbc, conjunto, period)) throw new ResponseStatusException(HttpStatus.CONFLICT, "El período ya está cerrado");
         Boolean earlier = jdbc.queryForObject("""

@@ -261,6 +261,10 @@ public class FinancesServiceImpl implements FinancesService {
 
     @Override
     public PaymentProof submitPayment(SubmitPaymentDTO dto, int conjuntoId) {
+        if (jdbc != null) {
+            FinancialPeriodGuard.lock(jdbc, conjuntoId);
+            FinancialPeriodGuard.requireOpen(jdbc, conjuntoId, dto.paymentDate() != null ? dto.paymentDate() : LocalDate.now());
+        }
         AlicuotaObligation alicuota = getAlicuotaById(dto.alicuotaId());
         if (!Integer.valueOf(conjuntoId).equals(alicuota.getConjuntoId())) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "La obligación no pertenece al conjunto activo");
@@ -270,6 +274,7 @@ public class FinancesServiceImpl implements FinancesService {
 
     @Override
     public PaymentProof reviewPayment(Long id, ReviewPaymentDTO dto, int conjuntoId, JsonNode versiones) {
+        if (jdbc != null) FinancialPeriodGuard.lock(jdbc, conjuntoId);
         PaymentProof proof = paymentRepo.findForUpdate(id)
                 .orElseThrow(() -> new IllegalArgumentException("Comprobante no encontrado con ID: " + id));
 
@@ -282,6 +287,7 @@ public class FinancesServiceImpl implements FinancesService {
         if (!Integer.valueOf(conjuntoId).equals(alicuota.getConjuntoId())) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Comprobante no encontrado en el conjunto activo");
         }
+        if (jdbc != null) FinancialPeriodGuard.requireOpen(jdbc, conjuntoId, proof.getPaymentDate());
         if (Boolean.TRUE.equals(dto.approved()) && alicuota.getStatus() != ObligationStatus.PAGADO && alicuota.getDueDate().isBefore(LocalDate.now())) {
             recalculateLateFee(alicuota, versiones, LocalDate.now());
         }
@@ -366,8 +372,10 @@ public class FinancesServiceImpl implements FinancesService {
 
     @Override
     public Expense approveExpense(Long id, int conjuntoId, String actorRole, String actorName, String comment, JsonNode versiones) {
+        if (jdbc != null) FinancialPeriodGuard.lock(jdbc, conjuntoId);
         Expense expense = expenseRepo.findForUpdate(id, conjuntoId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Egreso no encontrado en el conjunto activo"));
+        if (jdbc != null) FinancialPeriodGuard.requireOpen(jdbc, conjuntoId, expense.getExpenseDate());
         if (expense.getApprovalStatus() == ExpenseApprovalStatus.RECHAZADO) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El egreso ya fue rechazado");
         }
@@ -383,8 +391,10 @@ public class FinancesServiceImpl implements FinancesService {
 
     @Override
     public Expense signExpense(Long id, int conjuntoId, String role, String signer) {
+        if (jdbc != null) FinancialPeriodGuard.lock(jdbc, conjuntoId);
         Expense expense = expenseRepo.findForUpdate(id, conjuntoId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Egreso no encontrado en el conjunto activo"));
+        if (jdbc != null) FinancialPeriodGuard.requireOpen(jdbc, conjuntoId, expense.getExpenseDate());
         if (expense.getApprovalStatus() != ExpenseApprovalStatus.PENDIENTE) throw new ResponseStatusException(HttpStatus.CONFLICT, "El egreso ya fue finalizado");
         if ("PRESIDENTE".equals(role)) expense.setPresidentSignedBy(signer);
         else if ("TESORERO".equals(role) || "ADMIN".equals(role)) expense.setTreasurerOrAdminSignedBy(signer);

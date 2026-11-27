@@ -30,25 +30,25 @@ public class AlicuotaController {
 
     @GetMapping
     public ResponseEntity<List<AlicuotaObligation>> getAllAlicuotas(@RequestHeader(value = "Authorization", required = false) String token) {
-        int conjuntoId = conjuntoAuthorization.verifyActiveUser(token, "ADMIN", "PRESIDENTE", "SECRETARIO", "TESORERO", "RESIDENTE", "CLIENTE").conjuntoId();
+        int conjuntoId = conjuntoAuthorization.verifyActiveUser(token, "ADMIN", "PRESIDENTE", "SECRETARIO", "TESORERO").conjuntoId();
         return ResponseEntity.ok(financesService.getAllAlicuotas(conjuntoId));
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<AlicuotaObligation> getAlicuotaById(@PathVariable Long id, @RequestHeader(value = "Authorization", required = false) String token) {
-        int conjuntoId = conjuntoAuthorization.verifyActiveUser(token, "ADMIN", "PRESIDENTE", "SECRETARIO", "TESORERO", "RESIDENTE", "CLIENTE").conjuntoId();
+        int conjuntoId = conjuntoAuthorization.verifyActiveUser(token, "ADMIN", "PRESIDENTE", "SECRETARIO", "TESORERO").conjuntoId();
         return ResponseEntity.ok(financesService.getAlicuotaById(id, conjuntoId));
     }
 
     @GetMapping("/unit/{unitId}")
     public ResponseEntity<List<AlicuotaObligation>> getByUnit(@PathVariable Long unitId, @RequestHeader(value = "Authorization", required = false) String token) {
-        int conjuntoId = conjuntoAuthorization.verifyActiveUser(token, "ADMIN", "PRESIDENTE", "SECRETARIO", "TESORERO", "RESIDENTE", "CLIENTE").conjuntoId();
+        int conjuntoId = conjuntoAuthorization.verifyActiveUser(token, "ADMIN", "PRESIDENTE", "SECRETARIO", "TESORERO").conjuntoId();
         return ResponseEntity.ok(financesService.getAlicuotasByUnit(unitId, conjuntoId));
     }
 
     @GetMapping("/resident/{residentId}")
     public ResponseEntity<List<AlicuotaObligation>> getByResident(@PathVariable Long residentId, @RequestHeader(value = "Authorization", required = false) String token) {
-        int conjuntoId = conjuntoAuthorization.verifyActiveUser(token, "ADMIN", "PRESIDENTE", "SECRETARIO", "TESORERO", "RESIDENTE", "CLIENTE").conjuntoId();
+        int conjuntoId = conjuntoAuthorization.verifyActiveUser(token, "ADMIN", "PRESIDENTE", "SECRETARIO", "TESORERO").conjuntoId();
         return ResponseEntity.ok(financesService.getAlicuotasByResident(residentId, conjuntoId));
     }
 

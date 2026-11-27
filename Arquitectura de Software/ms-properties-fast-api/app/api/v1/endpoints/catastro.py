@@ -12,7 +12,7 @@ from app.schemas.catastro import AnexoNuevo, AsignacionAnexoNueva, AsignacionSec
 from app.security.dependencies import require_roles
 
 router = APIRouter(prefix='/catastro', tags=['Viviendas y copropietarios'])
-LECTURA = ('ADMIN', 'PRESIDENTE', 'SECRETARIO', 'TESORERO', 'RESIDENTE')
+LECTURA = ('ADMIN', 'PRESIDENTE', 'SECRETARIO', 'TESORERO', 'RESIDENTE', 'CLIENTE')
 
 
 def _conflicto(db: Session):

@@ -71,6 +71,10 @@ public class Sprint2FinanceController {
     @PostMapping("/expensas/extraordinarias")
     public Map<String, Object> extraordinary(@RequestBody Map<String, Object> body, @RequestHeader("Authorization") String token) {
         var actor = user(token, "ADMIN", "PRESIDENTE", "TESORERO");
+        UUID viviendaId;
+        try { viviendaId = UUID.fromString(String.valueOf(body.get("viviendaId"))); }
+        catch (RuntimeException ex) { throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "Seleccione una vivienda válida"); }
+        authorization.verifyFinancialHome(token, viviendaId);
         return service.createExtraordinary(actor.conjuntoId(), body, actor.username());
     }
 
@@ -82,7 +86,10 @@ public class Sprint2FinanceController {
 
     @PostMapping("/pagos/distribuir")
     public List<Map<String, Object>> registerPayment(@RequestBody Map<String, Object> body, @RequestHeader("Authorization") String token) {
-        return (List<Map<String, Object>>) service.registerPayment(user(token, "ADMIN", "PRESIDENTE", "SECRETARIO", "TESORERO", "RESIDENTE", "CLIENTE").conjuntoId(), body).get("comprobantes");
+        UUID viviendaId;
+        try { viviendaId = UUID.fromString(String.valueOf(body.get("viviendaId"))); }
+        catch (RuntimeException ex) { throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.BAD_REQUEST, "viviendaId inválido"); }
+        return (List<Map<String, Object>>) service.registerPayment(authorization.verifyFinancialHome(token, viviendaId), body).get("comprobantes");
     }
 
     @PostMapping("/pagos/{id}/anular")
@@ -93,27 +100,27 @@ public class Sprint2FinanceController {
 
     @GetMapping("/cartera")
     public List<Map<String, Object>> receivables(@RequestHeader("Authorization") String token) {
-        return service.receivables(user(token, "ADMIN", "PRESIDENTE", "SECRETARIO", "TESORERO").conjuntoId());
+        return service.receivables(user(token, "ADMIN", "PRESIDENTE", "TESORERO").conjuntoId());
     }
 
     @GetMapping("/cartera/{viviendaId}/estado")
     public Map<String, Object> statement(@PathVariable UUID viviendaId, @RequestParam(required = false) String periodo, @RequestHeader("Authorization") String token) {
-        return service.statement(user(token, "ADMIN", "PRESIDENTE", "SECRETARIO", "TESORERO", "RESIDENTE", "CLIENTE").conjuntoId(), viviendaId, periodo);
+        return service.statement(authorization.verifyFinancialHome(token, viviendaId), viviendaId, periodo);
     }
 
     @GetMapping("/cartera/{viviendaId}/aviso")
     public List<Map<String, Object>> notice(@PathVariable UUID viviendaId, @RequestHeader("Authorization") String token) {
-        return service.collectionNotice(user(token, "ADMIN", "PRESIDENTE", "SECRETARIO", "TESORERO", "RESIDENTE", "CLIENTE").conjuntoId(), viviendaId);
+        return service.collectionNotice(authorization.verifyFinancialHome(token, viviendaId), viviendaId);
     }
 
     @GetMapping("/cartera/{viviendaId}/historial")
     public List<Map<String, Object>> history(@PathVariable UUID viviendaId, @RequestHeader("Authorization") String token) {
-        return service.paymentHistory(user(token, "ADMIN", "PRESIDENTE", "SECRETARIO", "TESORERO", "RESIDENTE", "CLIENTE").conjuntoId(), viviendaId);
+        return service.paymentHistory(authorization.verifyFinancialHome(token, viviendaId), viviendaId);
     }
 
     @GetMapping("/cartera/{viviendaId}/certificado")
     public Map<String, Object> certificate(@PathVariable UUID viviendaId, @RequestHeader("Authorization") String token) {
-        return service.goodStanding(user(token, "ADMIN", "PRESIDENTE", "SECRETARIO", "TESORERO", "RESIDENTE", "CLIENTE").conjuntoId(), viviendaId);
+        return service.goodStanding(authorization.verifyFinancialHome(token, viviendaId), viviendaId);
     }
 
     @PostMapping("/cartera/restricciones")
@@ -176,10 +183,15 @@ public class Sprint2FinanceController {
     private ConjuntoAuthorization.ActiveUser user(String token, String... roles) { return authorization.verifyActiveUser(token, roles); }
 
     private List<Map<String, Object>> homes(String token, Map<String, Object> body) {
-        if (body.get("viviendaId") != null) return List.of(body);
         JsonNode nodes = authorization.viviendas(token);
         List<Map<String, Object>> result = new ArrayList<>();
-        nodes.forEach(node -> result.add(mapper.convertValue(node, Map.class)));
+        String selected = body.get("viviendaId") == null ? null : body.get("viviendaId").toString();
+        nodes.forEach(node -> {
+            if (node.path("activa").asBoolean(false) && (selected == null || selected.equals(node.path("id").asText())))
+                result.add(mapper.convertValue(node, Map.class));
+        });
+        if (selected != null && result.isEmpty()) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Vivienda activa no encontrada en el conjunto");
+        if (result.isEmpty()) throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT, "No hay viviendas activas para generar expensas");
         return result;
     }
 

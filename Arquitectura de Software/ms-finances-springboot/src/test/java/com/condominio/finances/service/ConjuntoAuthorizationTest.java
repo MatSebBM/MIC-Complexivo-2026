@@ -15,6 +15,7 @@ class ConjuntoAuthorizationTest {
         UUID vivienda = UUID.randomUUID();
         AtomicReference<String> rol = new AtomicReference<>("ADMIN");
         AtomicReference<String> bearer = new AtomicReference<>();
+        AtomicReference<String> query = new AtomicReference<>();
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/api/v1/auth/me", exchange -> {
             bearer.set(exchange.getRequestHeaders().getFirst("Authorization"));
@@ -24,6 +25,7 @@ class ConjuntoAuthorizationTest {
             exchange.getResponseBody().write(data); exchange.close();
         });
         server.createContext("/api/v1/catastro/viviendas", exchange -> {
+            query.set(exchange.getRequestURI().getQuery());
             byte[] data = ("[{\"id\":\"" + vivienda + "\"}]").getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().set("Content-Type", "application/json");
             exchange.sendResponseHeaders(200, data.length);
@@ -40,8 +42,14 @@ class ConjuntoAuthorizationTest {
             rol.set("SECRETARIO");
             assertEquals(7, checker.verify("Bearer valido", vivienda));
             assertEquals(403, assertThrows(ResponseStatusException.class,
+                    () -> checker.verifyFinancialHome("Bearer valido", vivienda)).getStatusCode().value());
+            assertEquals(403, assertThrows(ResponseStatusException.class,
                     () -> checker.verifyAdmin("Bearer valido", vivienda)).getStatusCode().value());
             rol.set("RESIDENTE");
+            assertEquals(7, checker.verifyFinancialHome("Bearer valido", vivienda));
+            assertEquals("solo_mios=true", query.get());
+            assertEquals(404, assertThrows(ResponseStatusException.class,
+                    () -> checker.verifyFinancialHome("Bearer valido", UUID.randomUUID())).getStatusCode().value());
             assertEquals(403, assertThrows(ResponseStatusException.class,
                     () -> checker.verify("Bearer valido", vivienda)).getStatusCode().value());
             assertEquals(401, assertThrows(ResponseStatusException.class,

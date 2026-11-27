@@ -123,8 +123,9 @@ public class Sprint2FinanceService {
         for (Map<String, Object> home : homes) {
             if (home.get("id") == null && body.get("viviendaId") == null) continue;
             if (isClosed(conjunto, issue.withDayOfMonth(1))) throw conflict("El período está cerrado y no admite nuevas expensas", null);
-            BigDecimal percent = decimal(home.getOrDefault("alicuotaPct", home.getOrDefault("alicuota", 100)));
-            if (percent == null || percent.signum() <= 0) percent = BigDecimal.valueOf(100);
+            BigDecimal percent = decimal(home.getOrDefault("alicuota_pct", home.get("alicuotaPct")));
+            if (percent == null || percent.signum() <= 0 || percent.compareTo(BigDecimal.valueOf(100)) > 0)
+                throw conflict("La vivienda debe tener una alícuota válida mayor que cero", null);
             BigDecimal amount = base.multiply(percent).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
             UUID vivienda = uuid(home.get("id"));
             try {
@@ -133,7 +134,7 @@ public class Sprint2FinanceService {
                         period,type,issue_date,due_date,base_amount,late_fee,total_amount,status,created_at,updated_at,rubro_id)
                     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'PENDIENTE',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,?) RETURNING id
                     """, Long.class, longValue(home, "unitId", 0), conjunto, vivienda,
-                    home.getOrDefault("unitCode", "VIVIENDA").toString(), null, home.get("residentName"), period,
+                    home.getOrDefault("codigo", home.getOrDefault("unitCode", "VIVIENDA")).toString(), null, home.get("residentName"), period,
                     "ORDINARIA", Date.valueOf(issue), Date.valueOf(due), amount, BigDecimal.ZERO, amount, rubro);
                 generated.add(one("SELECT * FROM alicuota_obligations WHERE id=? AND conjunto_id=?", id, conjunto));
             } catch (DataAccessException ex) {
@@ -236,6 +237,7 @@ public class Sprint2FinanceService {
 
     @Transactional(readOnly = true)
     public Map<String, Object> statement(int conjunto, UUID vivienda, String period) {
+        requireVerifiedLegacyObligations();
         List<Map<String, Object>> rows = jdbc.queryForList("""
             SELECT a.id,a.period,a.type,a.issue_date,a.due_date,a.base_amount,a.late_fee,a.total_amount,a.status,
               COALESCE((SELECT SUM(p.amount) FROM payment_proofs p WHERE p.alicuota_id=a.id AND p.status='APROBADO' AND NOT p.anulada),0) pagado,
@@ -248,6 +250,7 @@ public class Sprint2FinanceService {
 
     @Transactional(readOnly = true)
     public Map<String, Object> goodStanding(int conjunto, UUID vivienda) {
+        requireVerifiedLegacyObligations();
         BigDecimal balance = jdbc.queryForObject("""
             SELECT COALESCE(SUM(a.total_amount-COALESCE((SELECT SUM(p.amount) FROM payment_proofs p WHERE p.alicuota_id=a.id AND p.status='APROBADO' AND NOT p.anulada),0)),0)
             FROM alicuota_obligations a WHERE a.conjunto_id=? AND a.vivienda_id=?
@@ -265,6 +268,11 @@ public class Sprint2FinanceService {
         Long id = jdbc.queryForObject("INSERT INTO acuerdos_pago(conjunto_id,vivienda_id,firmado_por,observacion) VALUES (?,?,?,?) RETURNING id", Long.class, conjunto, vivienda, actor, body.get("observacion"));
         jdbc.update("UPDATE restricciones_mora SET activa=false,levantada_at=CURRENT_TIMESTAMP WHERE conjunto_id=? AND vivienda_id=? AND activa", conjunto, vivienda);
         return one("SELECT * FROM acuerdos_pago WHERE id=? AND conjunto_id=?", id, conjunto);
+    }
+
+    private void requireVerifiedLegacyObligations() {
+        Boolean exists = jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM alicuota_obligations WHERE conjunto_id IS NULL OR vivienda_id IS NULL)", Boolean.class);
+        if (Boolean.TRUE.equals(exists)) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Existen obligaciones heredadas sin vivienda o conjunto verificados");
     }
 
     public Map<String, Object> createRestriction(int conjunto, Map<String, Object> body) {

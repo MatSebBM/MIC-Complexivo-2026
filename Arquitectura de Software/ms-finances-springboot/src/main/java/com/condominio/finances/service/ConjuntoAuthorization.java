@@ -61,6 +61,16 @@ public class ConjuntoAuthorization {
 
     public record ActiveUser(int conjuntoId, Set<String> roles, String username) {}
 
+    public int verifyFinancialHome(String authorization, UUID viviendaId) {
+        ActiveUser actor = verifyActiveUser(authorization, "ADMIN", "PRESIDENTE", "TESORERO", "RESIDENTE", "CLIENTE");
+        boolean financialRole = actor.roles().stream().anyMatch(Set.of("ADMIN", "PRESIDENTE", "TESORERO")::contains);
+        JsonNode homes = viviendas(authorization, !financialRole);
+        for (JsonNode home : homes) {
+            if (viviendaId.toString().equals(home.path("id").asText())) return actor.conjuntoId();
+        }
+        throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Vivienda no autorizada o inexistente");
+    }
+
     public JsonNode configuracion(String authorization) {
         try {
             JsonNode response = properties.get().uri("/api/v1/configuracion")
@@ -76,8 +86,12 @@ public class ConjuntoAuthorization {
 
     /** Viviendas verificadas por Catastro para generar expensas de todo el conjunto. */
     public JsonNode viviendas(String authorization) {
+        return viviendas(authorization, false);
+    }
+
+    private JsonNode viviendas(String authorization, boolean soloMios) {
         try {
-            JsonNode response = properties.get().uri("/api/v1/catastro/viviendas")
+            JsonNode response = properties.get().uri(soloMios ? "/api/v1/catastro/viviendas?solo_mios=true" : "/api/v1/catastro/viviendas")
                     .header("Authorization", authorization).retrieve().body(JsonNode.class);
             if (response == null || !response.isArray()) {
                 throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Viviendas no verificables");

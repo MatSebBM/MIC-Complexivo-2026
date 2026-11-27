@@ -2,6 +2,8 @@
 
 Rama: `feat/sprint-2` · historias HU-03, HU-04, HU-05 y HU-06 · RF-17 a RF-46.
 
+**Estado de revisión:** esta matriz identifica código y pruebas, pero no acredita por sí sola la aceptación completa. En particular, muchos endpoints aún no tienen recorrido completo en la interfaz, y deben verificarse los criterios de las historias, los permisos y la ejecución con datos reales antes de cerrar el sprint. Las referencias a `mvn test` no sustituyen pruebas individuales para cada requisito.
+
 La migración `ms-finances-springboot/migrations/005_sprint2_finanzas.sql` es incremental: crea las tablas nuevas y agrega columnas con `IF NOT EXISTS`, por lo que no reemplaza datos del sprint 1. Todas las consultas de la API Sprint 2 reciben el `conjunto_id` desde la sesión vigente; no se acepta el conjunto enviado por el cliente.
 
 | Requisito | Evidencia implementada | Verificación |

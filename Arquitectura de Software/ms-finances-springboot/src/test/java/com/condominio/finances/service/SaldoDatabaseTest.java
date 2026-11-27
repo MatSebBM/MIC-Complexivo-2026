@@ -105,11 +105,15 @@ class SaldoDatabaseTest {
             org.junit.jupiter.api.Assertions.assertEquals("REC-0000000100", receiptNumbers.next(7, higher, LocalDate.now()));
             org.junit.jupiter.api.Assertions.assertEquals("REC-0000000101", receiptNumbers.next(7, receiptVersions, LocalDate.now()));
         } finally { executor.shutdownNow(); }
-        obligations.saveAndFlush(new AlicuotaObligation(2L, "LEGACY", null, null, "2026-01", "ORDINARIA",
+        var legacy = obligations.saveAndFlush(new AlicuotaObligation(2L, "LEGACY", null, null, "2026-01", "ORDINARIA",
                 LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 10), new BigDecimal("10.00")));
-        api.perform(get(path).header("Authorization", "Bearer valido"))
-                .andExpect(status().isServiceUnavailable());
-        api.perform(post("/api/v1/interno/exportar-respaldo").header("Authorization", "Bearer valido"))
-                .andExpect(status().isConflict());
+        try {
+            api.perform(get(path).header("Authorization", "Bearer valido"))
+                    .andExpect(status().isServiceUnavailable());
+            api.perform(post("/api/v1/interno/exportar-respaldo").header("Authorization", "Bearer valido"))
+                    .andExpect(status().isConflict());
+        } finally {
+            obligations.delete(legacy);
+        }
     }
 }

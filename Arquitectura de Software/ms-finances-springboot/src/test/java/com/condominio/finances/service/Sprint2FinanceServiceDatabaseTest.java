@@ -30,6 +30,17 @@ class Sprint2FinanceServiceDatabaseTest {
     @MockBean MaintenanceBackupClient maintenance;
 
     @Test
+    void generaExpensaConLaAlicuotaDeCatastro() {
+        UUID vivienda = UUID.randomUUID();
+        Map<String, Object> home = new LinkedHashMap<>();
+        home.put("id", vivienda); home.put("codigo", "CASA-25"); home.put("alicuota_pct", "25.0000");
+        sprint2.generateExpensas(902, new LinkedHashMap<>(Map.of("periodo", "2026-08", "valorBase", 200)), List.of(home), "admin");
+        Map<String, Object> row = jdbc.queryForMap("SELECT base_amount,unit_code FROM alicuota_obligations WHERE conjunto_id=? AND vivienda_id=?", 902, vivienda);
+        assertEquals(0, new BigDecimal("50.00").compareTo((BigDecimal) row.get("base_amount")));
+        assertEquals("CASA-25", row.get("unit_code"));
+    }
+
+    @Test
     void presupuestoExpensasAnticipoCierreCarteraYReportes() {
         int conjunto = 901;
         String actor = "admin-sprint2";

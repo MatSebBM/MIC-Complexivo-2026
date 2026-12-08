@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { AccountMenu } from './AccountMenu';
-import { ThemeSwitcher } from './ThemeSwitcher';
 import type { RoleType } from '../types/auth';
 import { moduleAccess } from '../config/moduleAccess';
 
@@ -251,10 +250,6 @@ export const MainLayout: React.FC = () => {
               );
             })}
           </nav>
-        </div>
-
-        <div className="protected-sidebar-footer">
-          <ThemeSwitcher />
         </div>
       </aside>
 

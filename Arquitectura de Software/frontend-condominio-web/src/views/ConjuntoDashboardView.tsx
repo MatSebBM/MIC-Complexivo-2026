@@ -1,19 +1,21 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiClient } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { ConjuntoPlanMap } from '../components/ConjuntoPlanMap';
 import type { SectorItem, ViviendaItem } from '../components/ConjuntoEstructuraPanel';
 
-type Estado = { saldoConocido: number | string; saldoCompleto: boolean };
+type EstadoApi = { saldoConocido: number | string; saldoCompleto: boolean };
+type SaldoCacheEntry =
+  | { estado: 'cargando' }
+  | { estado: 'error' }
+  | { estado: 'disponible'; saldo: number; completo: boolean };
 
 export function ConjuntoDashboardView() {
   const { user } = useAuth();
   const [viviendas, setViviendas] = useState<ViviendaItem[]>([]);
   const [sectores, setSectores] = useState<SectorItem[]>([]);
-  const [seleccion, setSeleccion] = useState<string | null>(null);
-  const [saldo, setSaldo] = useState<number | null>(null);
-  const [saldoCompleto, setSaldoCompleto] = useState(false);
-  const [saldoEstado, setSaldoEstado] = useState<'inicial' | 'cargando' | 'disponible' | 'error'>('inicial');
+  const [saldosCache, setSaldosCache] = useState<Record<string, SaldoCacheEntry>>({});
+  const inFlightRef = useRef<Set<string>>(new Set());
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
   const puedeVerSaldo =
@@ -23,9 +25,8 @@ export function ConjuntoDashboardView() {
     let vigente = true;
     setCargando(true);
     setError('');
-    setSeleccion(null);
-    setSaldo(null);
-    setSaldoEstado('inicial');
+    setSaldosCache({});
+    inFlightRef.current.clear();
     Promise.all([
       apiClient.get<ViviendaItem[]>('/catastro/viviendas'),
       apiClient.get<SectorItem[]>('/catastro/sectores'),
@@ -51,68 +52,93 @@ export function ConjuntoDashboardView() {
     };
   }, [user?.activeConjunto?.id]);
 
-  useEffect(() => {
-    let vigente = true;
-    setSaldo(null);
-    if (!seleccion || !puedeVerSaldo) {
-      setSaldoEstado('inicial');
-      return;
-    }
-    setSaldoEstado('cargando');
-    apiClient
-      .get<Estado>(`/sprint2/cartera/${seleccion}/resumen`)
-      .then(({ data }) => {
-        const value = Number(data.saldoConocido);
-        if (vigente) {
+  const handleHoverVivienda = useCallback(
+    (viviendaId: string | null) => {
+      if (!viviendaId || !puedeVerSaldo) return;
+      if (saldosCache[viviendaId] || inFlightRef.current.has(viviendaId)) return;
+
+      inFlightRef.current.add(viviendaId);
+      setSaldosCache((prev) => ({ ...prev, [viviendaId]: { estado: 'cargando' } }));
+
+      apiClient
+        .get<EstadoApi>(`/sprint2/cartera/${viviendaId}/resumen`)
+        .then(({ data }) => {
+          const value = Number(data.saldoConocido);
           if (
             data.saldoConocido == null ||
             typeof data.saldoCompleto !== 'boolean' ||
             !Number.isFinite(value) ||
             value < 0
           ) {
-            setSaldoEstado('error');
+            setSaldosCache((prev) => ({ ...prev, [viviendaId]: { estado: 'error' } }));
           } else {
-            setSaldo(value);
-            setSaldoCompleto(data.saldoCompleto);
-            setSaldoEstado('disponible');
+            setSaldosCache((prev) => ({
+              ...prev,
+              [viviendaId]: { estado: 'disponible', saldo: value, completo: data.saldoCompleto },
+            }));
           }
-        }
-      })
-      .catch(() => {
-        if (vigente) setSaldoEstado('error');
-      });
-    return () => {
-      vigente = false;
-    };
-  }, [seleccion, puedeVerSaldo, user?.activeConjunto?.id]);
+        })
+        .catch(() => {
+          setSaldosCache((prev) => ({ ...prev, [viviendaId]: { estado: 'error' } }));
+        })
+        .finally(() => {
+          inFlightRef.current.delete(viviendaId);
+        });
+    },
+    [puedeVerSaldo, saldosCache],
+  );
 
-  const vivienda = viviendas.find((v) => v.id === seleccion);
+  const renderSaldoHover = useCallback(
+    (v: ViviendaItem) => {
+      if (!puedeVerSaldo) return null;
+      const entry = saldosCache[v.id];
+      if (!entry) return null;
 
-  const rutaSector = (sectorId: string | null) => {
-    if (!sectorId) return 'Sin sector asignado';
-    const partes: string[] = [];
-    let actual = sectores.find((s) => s.id === sectorId);
-    const visitados = new Set<string>();
-    while (actual && !visitados.has(actual.id)) {
-      visitados.add(actual.id);
-      partes.unshift(`${actual.codigo} (${actual.nombre})`);
-      actual = actual.padre_id ? sectores.find((s) => s.id === actual!.padre_id) : undefined;
-    }
-    return partes.length ? partes.join(' / ') : 'Sin sector asignado';
-  };
+      const tone =
+        entry.estado === 'disponible'
+          ? entry.saldo === 0 && entry.completo
+            ? 'success'
+            : 'warning'
+          : 'info';
+
+      return (
+        <div
+          role="status"
+          className={`alert-banner ${tone}`}
+          style={{ marginTop: '.6rem', marginBottom: 0, padding: '.45rem .6rem', fontSize: '.78rem' }}
+        >
+          <i
+            className={`pi ${
+              entry.estado === 'disponible' && entry.saldo === 0 && entry.completo ? 'pi-check-circle' : 'pi-wallet'
+            }`}
+            aria-hidden="true"
+          />
+          <span className="alert-body">
+            {entry.estado === 'cargando'
+              ? 'Consultando saldo…'
+              : entry.estado === 'error'
+                ? 'Saldo no disponible.'
+                : entry.saldo === 0
+                  ? entry.completo
+                    ? 'Al día'
+                    : 'Saldo total no verificable.'
+                  : `${entry.completo ? 'Saldo pendiente' : 'Deuda conocida'}: $${entry.saldo.toFixed(2)}`}
+          </span>
+        </div>
+      );
+    },
+    [puedeVerSaldo, saldosCache],
+  );
 
   return (
-    <div className="page-stack">
-      <header className="protected-card page-header">
+    <div className="map-viewport-page">
+      <header className="protected-card page-header map-viewport-header">
         <div className="page-header-title">
           <span className="page-header-icon" aria-hidden="true">
             <i className="pi pi-map" />
           </span>
           <div>
             <h1>Mapa del conjunto</h1>
-            <p>
-              {user?.activeConjunto?.nombre} · Vista jerárquica esquemática (Etapa → Manzana → Casas / Bloques → Pisos).
-            </p>
           </div>
         </div>
         <div className="toolbar-actions">
@@ -128,7 +154,7 @@ export function ConjuntoDashboardView() {
       </header>
 
       {error && (
-        <div className="alert-banner danger" role="alert">
+        <div className="alert-banner danger" role="alert" style={{ marginBottom: 0 }}>
           <i className="pi pi-exclamation-triangle" aria-hidden="true" />
           <span className="alert-body">{error}</span>
           <button type="button" className="button compact danger" onClick={() => window.location.reload()}>
@@ -139,120 +165,24 @@ export function ConjuntoDashboardView() {
       )}
 
       {cargando ? (
-        <section className="protected-card loading-state">
+        <section className="protected-card loading-state map-viewport-card">
           <div className="isoj-spinner" role="status" aria-label="Cargando mapa" />
           <span>Cargando mapa…</span>
         </section>
       ) : !error && viviendas.length === 0 && sectores.length === 0 ? (
-        <section className="protected-card empty-state">
+        <section className="protected-card empty-state map-viewport-card">
           <i className="pi pi-map" aria-hidden="true" />
           <span>No hay viviendas disponibles para mostrar.</span>
         </section>
       ) : (
-        <div className="plan-split">
-          <section className="protected-card">
-            <ConjuntoPlanMap
-              conjuntoNombre={user?.activeConjunto?.nombre}
-              sectores={sectores}
-              viviendas={viviendas}
-              selectedId={seleccion}
-              onSelect={(id) => {
-                if (seleccion !== id) {
-                  setSaldo(null);
-                  setSaldoEstado('cargando');
-                  setSeleccion(id);
-                }
-              }}
-            />
-          </section>
-
-          <section className="protected-card">
-            <div className="card-header-bar">
-              <h2>
-                <i className="pi pi-info-circle" style={{ color: 'var(--primary)' }} aria-hidden="true" />
-                Detalle de vivienda
-              </h2>
-            </div>
-            {vivienda ? (
-              <>
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '.5rem',
-                    marginBottom: '.75rem',
-                  }}
-                >
-                  <h3 style={{ margin: 0 }}>
-                    {vivienda.tipo === 'CASA' ? 'Casa' : 'Departamento'} {vivienda.codigo}
-                  </h3>
-                  <span className={`status-badge ${vivienda.activa ? 'success' : 'danger'}`}>
-                    {vivienda.activa ? 'Activa' : 'Inactiva'}
-                  </span>
-                </div>
-                <dl className="profile-details">
-                  <div>
-                    <dt>Ruta jerárquica</dt>
-                    <dd>{rutaSector(vivienda.sector_id)}</dd>
-                  </div>
-                  <div>
-                    <dt>Ubicación</dt>
-                    <dd>{vivienda.ubicacion}</dd>
-                  </div>
-                  <div>
-                    <dt>Área</dt>
-                    <dd>{vivienda.area_m2} m²</dd>
-                  </div>
-                  <div>
-                    <dt>Estado</dt>
-                    <dd>{vivienda.activa ? 'Activa' : 'Inactiva'}</dd>
-                  </div>
-                </dl>
-                {puedeVerSaldo && (
-                  <div
-                    role="status"
-                    className={`alert-banner ${
-                      saldoEstado === 'disponible'
-                        ? saldo === 0 && saldoCompleto
-                          ? 'success'
-                          : 'warning'
-                        : 'info'
-                    }`}
-                    style={{ marginTop: '.85rem', marginBottom: 0 }}
-                  >
-                    <i
-                      className={`pi ${
-                        saldoEstado === 'disponible' && saldo === 0 && saldoCompleto
-                          ? 'pi-check-circle'
-                          : 'pi-wallet'
-                      }`}
-                      aria-hidden="true"
-                    />
-                    <span className="alert-body">
-                      {saldoEstado === 'cargando'
-                        ? 'Consultando saldo…'
-                        : saldoEstado === 'error'
-                          ? 'Saldo no disponible; no se puede verificar si está al día.'
-                          : saldoEstado === 'disponible'
-                            ? saldo === 0
-                              ? saldoCompleto
-                                ? 'Al día'
-                                : 'Saldo total no disponible; hay obligaciones sin identificar.'
-                              : `${saldoCompleto ? 'Saldo pendiente' : 'Deuda conocida'}: $${saldo?.toFixed(2)}${saldoCompleto ? '' : ' · Saldo total no verificable.'}`
-                            : ''}
-                    </span>
-                  </div>
-                )}
-              </>
-            ) : (
-              <div className="empty-state" style={{ padding: '1.5rem .5rem' }}>
-                <i className="pi pi-map-marker" aria-hidden="true" />
-                <span>Seleccione una vivienda para consultar su información.</span>
-              </div>
-            )}
-          </section>
-        </div>
+        <section className="protected-card map-viewport-card">
+          <ConjuntoPlanMap
+            sectores={sectores}
+            viviendas={viviendas}
+            onHoverVivienda={handleHoverVivienda}
+            renderViviendaExtra={renderSaldoHover}
+          />
+        </section>
       )}
     </div>
   );

@@ -1523,50 +1523,98 @@ fieldset {
 }
 
 .plan-map {
-  padding: .85rem;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: .65rem;
   border: 1px solid var(--control-line);
-  border-radius: .85rem;
+  border-radius: .75rem;
   background-color: var(--page);
   background-image:
     linear-gradient(var(--line) 1px, transparent 1px),
     linear-gradient(90deg, var(--line) 1px, transparent 1px);
   background-size: 1.25rem 1.25rem;
+  overflow: hidden;
 }
 
-.plan-map-header {
-  margin-bottom: .75rem;
+.map-viewport-page {
+  height: calc(100dvh - 3.45rem - 2 * clamp(.85rem, 2vw, 1.5rem));
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: .5rem;
+  flex-direction: column;
+  gap: .65rem;
+  overflow: hidden;
+}
+
+.map-viewport-header {
+  flex: none;
+  padding: .6rem 1rem;
+}
+
+.map-viewport-header h1 {
+  font-size: 1.2rem;
+}
+
+.map-viewport-card {
+  flex: 1;
+  min-height: 0;
+  padding: .6rem;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.plan-fit-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.plan-fit-canvas {
+  width: 100%;
+  transform-origin: top center;
+  will-change: transform;
+}
+
+.plan-etapas-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));
+  gap: .65rem;
+  align-items: start;
+}
+
+.plan-bloques-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+  gap: .45rem;
+  align-items: start;
 }
 
 .plan-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--plan-column-min, 15rem)), 1fr));
-  gap: .7rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--plan-column-min, 13.5rem)), 1fr));
+  gap: .55rem;
   align-items: stretch;
 }
 
 .plan-parcel {
   min-width: 0;
   border: 1px solid var(--control-line);
-  border-radius: .65rem;
+  border-radius: .6rem;
   background: var(--surface);
 }
 
 .plan-manzanas {
-  padding: .65rem;
+  padding: .55rem;
   background: var(--surface-alt);
 }
 
 .plan-sector-title {
   display: flex;
   align-items: center;
-  gap: .45rem;
-  margin: 0 0 .55rem;
-  font-size: .88rem;
+  gap: .4rem;
+  margin: 0 0 .42rem;
+  font-size: .84rem;
   font-weight: 700;
   color: var(--text);
 }
@@ -1577,19 +1625,19 @@ fieldset {
 
 .plan-units-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(7.2rem, 1fr));
-  gap: .45rem;
+  grid-template-columns: repeat(auto-fill, minmax(5.75rem, 1fr));
+  gap: .35rem;
 }
 
 .plan-parcel-button {
   display: flex;
   align-items: center;
-  gap: .45rem;
+  gap: .38rem;
   width: 100%;
-  min-height: 2.6rem;
-  padding: .4rem .55rem;
+  min-height: 2.2rem;
+  padding: .3rem .45rem;
   border: 1px solid var(--line);
-  border-radius: .48rem;
+  border-radius: .45rem;
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -1601,23 +1649,23 @@ fieldset {
 .plan-parcel-button > .pi {
   display: grid;
   place-items: center;
-  width: 1.65rem;
-  height: 1.65rem;
-  border-radius: .35rem;
+  width: 1.45rem;
+  height: 1.45rem;
+  border-radius: .32rem;
   background: var(--highlight);
   color: var(--primary);
-  font-size: .82rem;
+  font-size: .76rem;
   flex: none;
 }
 
 .plan-parcel-button span {
   display: grid;
-  gap: .05rem;
+  gap: .02rem;
   min-width: 0;
 }
 
 .plan-parcel-button strong {
-  font-size: .85rem;
+  font-size: .78rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1625,7 +1673,8 @@ fieldset {
 
 .plan-parcel-button small {
   color: var(--muted);
-  font-size: .7rem;
+  font-size: .65rem;
+  line-height: 1.1;
 }
 
 .plan-parcel-button:hover,
@@ -1643,6 +1692,111 @@ fieldset {
 .plan-parcel-button[data-inactive="true"] > .pi {
   background: transparent;
   color: var(--danger);
+}
+
+.plan-sector-hoverable {
+  cursor: default;
+  border-radius: .35rem;
+  padding: .15rem .35rem;
+  margin-inline: -.35rem;
+  transition: background-color .15s ease;
+}
+
+.plan-sector-hoverable:hover {
+  background: var(--highlight);
+}
+
+.plan-piso-card {
+  padding: .45rem;
+  transition: border-color .15s ease, background-color .15s ease;
+}
+
+.plan-piso-card:hover {
+  border-color: var(--primary);
+}
+
+.plan-hover-popover {
+  position: fixed;
+  z-index: 60;
+  width: 19rem;
+  max-width: calc(100vw - 1.5rem);
+  padding: .85rem .95rem;
+  border: 1px solid var(--control-line);
+  border-top: 3px solid var(--primary);
+  border-radius: .75rem;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-lg, 0 14px 36px rgba(15, 23, 42, 0.16));
+  pointer-events: none;
+  animation: plan-popover-in .12s ease-out;
+}
+
+@keyframes plan-popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.plan-hover-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  padding-bottom: .5rem;
+  margin-bottom: .55rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.plan-hover-title {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  font-size: .92rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.plan-hover-title .pi {
+  color: var(--primary);
+}
+
+.plan-hover-meta {
+  display: grid;
+  gap: .4rem;
+  margin: 0;
+}
+
+.plan-hover-row {
+  display: grid;
+  gap: .08rem;
+}
+
+.plan-hover-row dt {
+  font-size: .68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--muted);
+}
+
+.plan-hover-row dd {
+  margin: 0;
+  font-size: .82rem;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.plan-hover-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .5rem;
+  padding-top: .35rem;
+  border-top: 1px solid var(--line);
 }
 
 /* ==========================================================================

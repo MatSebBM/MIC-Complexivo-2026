@@ -7,7 +7,6 @@ import {
   type SectorItem,
   type ViviendaItem,
 } from '../components/ConjuntoEstructuraPanel';
-import { ConjuntoPlanMap } from '../components/ConjuntoPlanMap';
 import { apiClient } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { moduleAccess } from '../config/moduleAccess';
@@ -76,7 +75,6 @@ export function UnitsView() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [mensaje, setMensaje] = useState('');
-  const [mapaSeleccion, setMapaSeleccion] = useState<string | null>(null);
 
   const cargar = useCallback(async () => {
     setLoading(true);
@@ -239,8 +237,6 @@ export function UnitsView() {
         .includes(filtroPadron.toLowerCase()),
   );
 
-  const selectedMapUnit = viviendas.find((item) => item.id === mapaSeleccion);
-
   return (
     <div className="page-stack">
       <header className="protected-card page-header">
@@ -288,80 +284,6 @@ export function UnitsView() {
           <dd>{personas.length}</dd>
         </div>
       </dl>
-
-      <section className="protected-card" aria-label="Mapa esquemático del conjunto">
-        <div className="card-header-bar">
-          <div>
-            <h2>
-              <i className="pi pi-map" style={{ color: 'var(--primary)' }} aria-hidden="true" />
-              Mapa del conjunto
-            </h2>
-            <p className="card-subtitle">
-              Vista jerárquica por etapa, manzana, casas, bloques y pisos; seleccione una unidad para ver su detalle.
-            </p>
-          </div>
-        </div>
-
-        {loading ? (
-          <div className="loading-state">
-            <div className="isoj-spinner" role="status" />
-            <span>Cargando mapa…</span>
-          </div>
-        ) : !viviendas.length && !sectores.length ? (
-          <p>No hay estructura ni viviendas registradas para mostrar.</p>
-        ) : (
-          <div className="plan-split">
-            <ConjuntoPlanMap
-              conjuntoNombre={user?.activeConjunto?.nombre}
-              sectores={sectores}
-              viviendas={viviendas}
-              selectedId={mapaSeleccion}
-              onSelect={setMapaSeleccion}
-            />
-
-            <div className="sub-panel">
-              {selectedMapUnit ? (
-                <>
-                  <h3 style={{ marginTop: 0 }}>
-                    {selectedMapUnit.tipo === 'CASA' ? 'Casa' : 'Departamento'} {selectedMapUnit.codigo}
-                  </h3>
-                  <dl className="profile-details">
-                    <div>
-                      <dt>Ruta jerárquica</dt>
-                      <dd>{nombreSector(selectedMapUnit.sector_id)}</dd>
-                    </div>
-                    <div>
-                      <dt>Ubicación</dt>
-                      <dd>{selectedMapUnit.ubicacion}</dd>
-                    </div>
-                    <div>
-                      <dt>Área</dt>
-                      <dd>{selectedMapUnit.area_m2} m²</dd>
-                    </div>
-                    <div>
-                      <dt>Alícuota</dt>
-                      <dd>{selectedMapUnit.alicuota_pct} %</dd>
-                    </div>
-                    <div>
-                      <dt>Estado</dt>
-                      <dd>
-                        <span className={`status-badge ${selectedMapUnit.activa ? 'success' : 'danger'}`}>
-                          {selectedMapUnit.activa ? 'Activa' : 'Inactiva'}
-                        </span>
-                      </dd>
-                    </div>
-                  </dl>
-                </>
-              ) : (
-                <div className="empty-state" style={{ padding: '1.25rem .5rem' }}>
-                  <i className="pi pi-info-circle" aria-hidden="true" />
-                  <span>Seleccione una vivienda para ver su información.</span>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-      </section>
 
       {error && (
         <div className="alert-banner danger" role="alert">

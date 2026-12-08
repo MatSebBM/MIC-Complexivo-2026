@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { AccountMenu } from './AccountMenu';
+import { ThemeSwitcher } from './ThemeSwitcher';
 import type { RoleType } from '../types/auth';
 import { moduleAccess } from '../config/moduleAccess';
 
@@ -13,67 +14,86 @@ interface NavItem {
   category: 'ADMINISTRACIÓN' | 'OPERACIONES' | 'RESIDENCIA';
 }
 
+const categoryMeta: Record<NavItem['category'], { label: string; icon: string }> = {
+  ADMINISTRACIÓN: { label: 'Administración', icon: 'pi-th-large' },
+  OPERACIONES: { label: 'Operaciones', icon: 'pi-briefcase' },
+  RESIDENCIA: { label: 'Residencia', icon: 'pi-home' },
+};
+
 export const MainLayout: React.FC = () => {
   const { user, selectConjunto } = useAuth();
   const location = useLocation();
   const [switchingConjunto, setSwitchingConjunto] = useState(false);
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
 
   const allNavItems: NavItem[] = [
-    { to: '/dashboard', label: 'Mapa del conjunto', icon: 'bi-map', allowedRoles: moduleAccess.dashboard.roles, category: 'ADMINISTRACIÓN' },
-    { to: '/configuracion', label: 'Configuración', icon: 'bi-gear', allowedRoles: moduleAccess.configuracion.roles, category: 'ADMINISTRACIÓN' },
+    {
+      to: '/dashboard',
+      label: 'Mapa del conjunto',
+      icon: 'pi-map',
+      allowedRoles: moduleAccess.dashboard.roles,
+      category: 'ADMINISTRACIÓN',
+    },
+    {
+      to: '/configuracion',
+      label: 'Configuración',
+      icon: 'pi-cog',
+      allowedRoles: moduleAccess.configuracion.roles,
+      category: 'ADMINISTRACIÓN',
+    },
     {
       to: '/units',
       label: 'Viviendas e Inmuebles',
-      icon: 'bi-houses',
+      icon: 'pi-building',
       allowedRoles: moduleAccess.units.roles,
       category: 'ADMINISTRACIÓN',
     },
     {
       to: '/users',
       label: 'Usuarios & Roles',
-      icon: 'bi-people-fill',
+      icon: 'pi-users',
       allowedRoles: moduleAccess.users.roles,
+      category: 'ADMINISTRACIÓN',
+    },
+    {
+      to: '/property-extras',
+      label: 'Anexos y Visitas',
+      icon: 'pi-key',
+      allowedRoles: moduleAccess.propertyExtras.roles,
       category: 'ADMINISTRACIÓN',
     },
     {
       to: '/backups',
       label: 'Respaldos',
-      icon: 'bi-database-fill-down',
+      icon: 'pi-database',
       allowedRoles: moduleAccess.backups.roles,
       category: 'ADMINISTRACIÓN',
     },
     {
       to: '/finances',
       label: 'Finanzas y Egresos',
-      icon: 'bi-wallet2',
+      icon: 'pi-wallet',
       allowedRoles: moduleAccess.finances.roles,
       category: 'OPERACIONES',
     },
     {
-      to: '/property-extras',
-      label: 'Anexos y Visitas',
-      icon: 'bi-p-square-fill',
-      allowedRoles: moduleAccess.propertyExtras.roles,
-      category: 'ADMINISTRACIÓN',
-    },
-    {
       to: '/occupancies',
       label: 'Control de Ocupación',
-      icon: 'bi-person-badge',
+      icon: 'pi-id-card',
       allowedRoles: moduleAccess.occupancies.roles,
       category: 'OPERACIONES',
     },
     {
       to: '/vehicles',
       label: 'Censo Vehicular & Garita',
-      icon: 'bi-car-front',
+      icon: 'pi-car',
       allowedRoles: moduleAccess.vehicles.roles,
       category: 'OPERACIONES',
     },
     {
       to: '/resident',
       label: 'Mi Residencia & Vivienda',
-      icon: 'bi-house-heart',
+      icon: 'pi-home',
       allowedRoles: moduleAccess.resident.roles,
       category: 'RESIDENCIA',
     },
@@ -84,6 +104,13 @@ export const MainLayout: React.FC = () => {
     const userRoles = user.activeRole ? [user.activeRole, ...user.roles] : user.roles;
     return userRoles.some((role) => item.allowedRoles.includes(role));
   });
+
+  const groupedCategories = (['ADMINISTRACIÓN', 'OPERACIONES', 'RESIDENCIA'] as const)
+    .map((category) => ({
+      category,
+      items: visibleNavItems.filter((item) => item.category === category),
+    }))
+    .filter((group) => group.items.length > 0);
 
   const handleConjuntoChange = async (e: React.ChangeEvent<HTMLSelectElement>) => {
     const newConjuntoId = parseInt(e.target.value, 10);
@@ -101,113 +128,115 @@ export const MainLayout: React.FC = () => {
   const currentItem = allNavItems.find((item) => item.to === location.pathname);
 
   return (
-    <div className="d-flex min-vh-100 flex-column flex-md-row">
-      {/* Sidebar estilo Bootstrap Admin Pro */}
-      <aside
-        className="d-flex flex-column flex-shrink-0 p-3 text-white bg-dark border-end border-secondary border-opacity-25 shadow"
-        style={{ width: '100%', maxWidth: '280px', backgroundColor: '#0f172a' }}
-      >
-        {/* Brand Header */}
-        <div className="d-flex align-items-center pb-3 mb-3 border-bottom border-secondary border-opacity-25 gap-2">
-          <div className="bg-primary bg-opacity-25 p-2 rounded-3 text-primary d-flex align-items-center justify-content-center">
-            <i className="bi bi-buildings-fill fs-4"></i>
-          </div>
-          <div>
-            <span className="fs-6 fw-bold text-white d-block lh-1">Gestión Condominal</span>
-            <small className="text-secondary" style={{ fontSize: '0.72rem' }}>
-              Administración residencial
-            </small>
-          </div>
-        </div>
+    <div className="protected-shell">
+      <aside className="protected-sidebar">
+        <Link to="/" className="protected-brand" aria-label="Gestión Condominal, inicio">
+          <span className="protected-brand-icon">
+            <i className="pi pi-sitemap" aria-hidden="true" />
+          </span>
+          <span className="protected-brand-text">
+            <strong>Gestión Condominal</strong>
+            <small>Administración residencial</small>
+          </span>
+        </Link>
 
-        {/* Selector de conjunto habitacional activo */}
         {user?.conjuntos && user.conjuntos.length > 0 && (
-          <div className="mb-3 p-2 rounded-2 bg-secondary bg-opacity-10 border border-secondary border-opacity-25">
-            <label className="d-block text-white-50 small mb-1" >
-              <i className="bi bi-geo-alt-fill me-1 text-warning"></i>
-              CONJUNTO ACTIVO:
+          <div className="sidebar-conjunto-box">
+            <label htmlFor="active-conjunto-select" className="sidebar-conjunto-label">
+              <i className="pi pi-map-marker" aria-hidden="true" />
+              Conjunto activo
             </label>
-            <select
-              className="form-select form-select-sm bg-dark text-white border-secondary"
-              value={user.activeConjunto?.id || ''}
-              onChange={handleConjuntoChange}
-              disabled={switchingConjunto}
-            >
-              {user.conjuntos.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nombre} ({c.codigo})
-                </option>
-              ))}
-            </select>
+            <div className="sidebar-conjunto-select">
+              <select
+                id="active-conjunto-select"
+                value={user.activeConjunto?.id || ''}
+                onChange={handleConjuntoChange}
+                disabled={switchingConjunto}
+              >
+                {user.conjuntos.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nombre} ({c.codigo})
+                  </option>
+                ))}
+              </select>
+              <i className="pi pi-angle-down" aria-hidden="true" />
+            </div>
             {switchingConjunto && (
-              <small className="text-info d-block mt-1" style={{ fontSize: '0.65rem' }}>
-                <i className="bi bi-arrow-repeat spinner-border spinner-border-sm me-1"></i>
-                Cambiando conjunto...
+              <small style={{ display: 'block', marginTop: '.3rem', fontSize: '.72rem', color: 'var(--sidebar-muted)' }}>
+                Cambiando conjunto…
               </small>
             )}
           </div>
         )}
 
-        {/* Menú de Navegación con Iconos de Bootstrap */}
-        <div className="flex-grow-1 overflow-auto">
-          <ul className="nav nav-pills flex-column gap-1">
-            {visibleNavItems.map((item) => (
-              <li className="nav-item" key={item.to}>
-                <NavLink
-                  to={item.to}
-                  className={({ isActive }) =>
-                    `nav-link d-flex align-items-center py-2 px-3 rounded-3 transition-all ${
-                      isActive
-                        ? 'active bg-primary text-white shadow-sm fw-semibold'
-                        : 'text-white-50 hover-bg-secondary hover-text-white'
-                    }`
-                  }
-                >
-                  <i className={`bi ${item.icon} me-2.5 fs-5`}></i>
-                  <span>{item.label}</span>
-                </NavLink>
-              </li>
-            ))}
-          </ul>
+        <div className="protected-sidebar-nav">
+          <nav className="role-panel-menu" aria-label="Menú principal">
+            {groupedCategories.map(({ category, items }) => {
+              const isOpen = !collapsed[category];
+              const meta = categoryMeta[category];
+              return (
+                <div className="panel-menu-group" key={category}>
+                  <button
+                    type="button"
+                    className="panel-menu-root"
+                    aria-expanded={isOpen}
+                    onClick={() =>
+                      setCollapsed((prev) => ({ ...prev, [category]: !prev[category] }))
+                    }
+                  >
+                    <i className={`pi ${meta.icon}`} aria-hidden="true" />
+                    <span>{meta.label}</span>
+                    <i className="pi pi-angle-down panel-menu-chevron" aria-hidden="true" />
+                  </button>
+                  {isOpen && (
+                    <ul className="panel-menu-list">
+                      {items.map((item) => (
+                        <li key={item.to}>
+                          <NavLink
+                            to={item.to}
+                            className="panel-menu-entry"
+                            aria-current={location.pathname === item.to ? 'page' : undefined}
+                          >
+                            <i className={`pi ${item.icon}`} aria-hidden="true" />
+                            <span>{item.label}</span>
+                          </NavLink>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              );
+            })}
+          </nav>
         </div>
 
+        <div className="protected-sidebar-footer">
+          <ThemeSwitcher />
+        </div>
       </aside>
 
-      {/* Contenido Principal */}
-      <div className="d-flex flex-column flex-grow-1 min-vw-0 bg-light">
-        {/* Barra Superior */}
-        <header className="navbar navbar-expand navbar-light bg-white border-bottom px-4 py-2.5 shadow-xs sticky-top">
-          <div className="container-fluid p-0 d-flex justify-content-between align-items-center">
-            {/* Breadcrumb / Título */}
-            <div className="d-flex align-items-center gap-2">
-              <span className="text-secondary small">
-                <i className="bi bi-house-door me-1"></i> Panel
+      <div className="protected-body">
+        <header className="protected-topbar">
+          <div className="protected-location">
+            <i className="pi pi-th-large" aria-hidden="true" />
+            <span>Espacio de trabajo</span>
+            <strong>{currentItem ? currentItem.label : 'Inicio'}</strong>
+            {user?.activeConjunto && (
+              <span className="status-badge primary" style={{ marginInlineStart: '.35rem' }}>
+                <i className="pi pi-building" aria-hidden="true" />
+                {user.activeConjunto.nombre}
               </span>
-              <span className="text-muted small">/</span>
-              <span className="fw-semibold text-dark small">
-                {currentItem ? currentItem.label : 'Inicio'}
-              </span>
-              {user?.activeConjunto && (
-                <span className="badge bg-secondary bg-opacity-10 text-dark border ms-2 small">
-                  <i className="bi bi-building me-1 text-primary"></i>
-                  {user.activeConjunto.nombre}
-                </span>
-              )}
-            </div>
-
+            )}
+          </div>
+          <div className="protected-account">
             <AccountMenu />
           </div>
         </header>
 
-        {/* Vista del Módulo */}
-        <main className="p-2 flex-grow-1">
-          <div className="container-fluid p-0">
-            <Outlet key={user?.activeConjunto?.id ?? 'sin-conjunto'} />
-          </div>
+        <main className="protected-main">
+          <Outlet key={user?.activeConjunto?.id ?? 'sin-conjunto'} />
         </main>
       </div>
-
-
     </div>
   );
 };

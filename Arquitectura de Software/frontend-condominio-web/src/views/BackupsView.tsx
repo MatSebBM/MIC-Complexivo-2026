@@ -1,5 +1,5 @@
-import { SectionTabs } from '../components/SectionTabs';
 import React, { useCallback, useEffect, useState } from 'react';
+import { SectionTabs } from '../components/SectionTabs';
 import { apiClient } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { moduleAccess } from '../config/moduleAccess';
@@ -52,9 +52,7 @@ export const BackupsView: React.FC = () => {
   const checkStatus = useCallback(async () => {
     if (!activeConjuntoId || !isAdmin) return;
     try {
-      const { data } = await apiClient.get<{ writingPaused: boolean }>(
-        `/backups/status/${activeConjuntoId}`,
-      );
+      const { data } = await apiClient.get<{ writingPaused: boolean }>(`/backups/status/${activeConjuntoId}`);
       setWritingPaused(data.writingPaused);
     } catch {
       // La API mantiene la decisión autoritativa aunque falle el indicador.
@@ -79,9 +77,11 @@ export const BackupsView: React.FC = () => {
       setGenerating(true);
       setError(null);
       setSuccess(null);
-      const { data } = await apiClient.post<BackupPackage>('/backups/export', {
-        conjuntoId: activeConjuntoId,
-      }, { timeout: 60000 });
+      const { data } = await apiClient.post<BackupPackage>(
+        '/backups/export',
+        { conjuntoId: activeConjuntoId },
+        { timeout: 60000 },
+      );
       setLastBackup(data);
       setSuccess('Copia completa generada. Descárguela y trátela como información sensible.');
       await checkStatus();
@@ -141,8 +141,11 @@ export const BackupsView: React.FC = () => {
 
   if (!isAdmin || !activeConjuntoId) {
     return (
-      <div className="alert alert-warning">
-        El respaldo está disponible únicamente para un Administrador con un conjunto activo.
+      <div className="alert-banner warning" role="alert">
+        <i className="pi pi-exclamation-triangle" aria-hidden="true" />
+        <span className="alert-body">
+          El respaldo está disponible únicamente para un Administrador con un conjunto activo.
+        </span>
       </div>
     );
   }
@@ -150,94 +153,185 @@ export const BackupsView: React.FC = () => {
   const counts = lastBackup?.manifest.conteo_registros ?? {};
 
   return (
-    <div className="container-fluid p-0">
-      <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center pb-3 mb-4 border-bottom gap-3">
-        <div>
-          <h1 className="h3 fw-bold text-dark mb-1">
-            <i className="bi bi-database-fill-down text-primary me-2" />Respaldo del conjunto
-          </h1>
-          <p className="text-secondary small mb-0">
-            Crea y verifica copias de seguridad del conjunto.
-          </p>
+    <div className="page-stack">
+      <header className="protected-card page-header">
+        <div className="page-header-title">
+          <span className="page-header-icon" aria-hidden="true">
+            <i className="pi pi-database" />
+          </span>
+          <div>
+            <h1>Respaldo del conjunto</h1>
+            <p>Crea y verifica copias de seguridad íntegras del conjunto habitacional.</p>
+          </div>
         </div>
-        <span className={`badge ${writingPaused ? 'bg-danger-subtle text-danger' : 'bg-success-subtle text-success'} border px-3 py-2`}>
-          <i className={`bi ${writingPaused ? 'bi-pause-circle-fill' : 'bi-play-circle-fill'} me-1`} />
+        <span className={`status-badge ${writingPaused ? 'danger' : 'success'}`}>
+          <i className={`pi ${writingPaused ? 'pi-pause-circle' : 'pi-check-circle'}`} aria-hidden="true" />
           {writingPaused ? 'Escrituras pausadas' : 'Operación normal'}
         </span>
-      </div>
+      </header>
 
-      {error && <div className="alert alert-danger">{error}</div>}
-      {success && <div className="alert alert-success">{success}</div>}
+      {error && (
+        <div className="alert-banner danger" role="alert">
+          <i className="pi pi-exclamation-triangle" aria-hidden="true" />
+          <span className="alert-body">{error}</span>
+        </div>
+      )}
+      {success && (
+        <div className="alert-banner success" role="status">
+          <i className="pi pi-check-circle" aria-hidden="true" />
+          <span className="alert-body">{success}</span>
+        </div>
+      )}
 
-      <SectionTabs sections={[{ id: 'generate', label: 'Generar respaldo', allowedRoles: moduleAccess.backups.tabs.generate, content: <div>
-          <div className="card shadow-sm border-0 mb-4">
-            <div className="card-header bg-white d-flex justify-content-between align-items-center">
-              <strong>Generar copia por conjunto</strong>
-              <span className="badge bg-light text-dark border">
-                {activeConjunto?.nombre} ({activeConjunto?.codigo})
-              </span>
-            </div>
-            <div className="card-body">
-              <p className="small text-secondary">
-                Se pausarán brevemente los cambios mientras se prepara la copia.
-              </p>
-              <div className="d-flex gap-2 flex-wrap">
-                <button className="btn btn-primary" type="button" onClick={() => void handleGenerateBackup()} disabled={generating}>
-                  {generating ? <><span className="spinner-border spinner-border-sm me-2" />Generando…</> : <><i className="bi bi-cloud-arrow-down-fill me-2" />Generar respaldo</>}
-                </button>
-                <button className="btn btn-outline-secondary" type="button" onClick={() => void checkStatus()} disabled={generating}>
-                  <i className="bi bi-arrow-clockwise me-2" />Actualizar estado
-                </button>
-                {lastBackup && <button className="btn btn-success" type="button" onClick={handleDownloadBackup}>
-                  <i className="bi bi-download me-2" />Descargar JSON
-                </button>}
-              </div>
-            </div>
-          </div>
-
-          {lastBackup && (
-            <div className="card shadow-sm border-0 border-top border-primary border-3">
-              <div className="card-body small">
-                <h2 className="h6 fw-bold">Manifiesto de integridad</h2>
-                <dl className="row mb-3">
-                  <dt className="col-sm-4">Versión</dt><dd className="col-sm-8">{lastBackup.manifest.version}</dd>
-                  <dt className="col-sm-4">Fecha UTC</dt><dd className="col-sm-8">{lastBackup.manifest.timestamp}</dd>
-                  <dt className="col-sm-4">Solicitado por</dt><dd className="col-sm-8 text-break">{lastBackup.manifest.solicitado_por}</dd>
-                  <dt className="col-sm-4">SHA-256</dt><dd className="col-sm-8"><code className="text-break">{lastBackup.manifest.sha256_checksum}</code></dd>
-                </dl>
-                <h3 className="h6">Registros incluidos</h3>
-                <div className="row g-2">
-                  {Object.entries(counts).map(([table, count]) => (
-                    <div className="col-12 col-md-6" key={table}>
-                      <span className="d-flex justify-content-between border rounded p-2"><span>{table}</span><strong>{count}</strong></span>
+      <section className="protected-card">
+        <SectionTabs
+          sections={[
+            {
+              id: 'generate',
+              label: 'Generar respaldo',
+              icon: 'pi-cloud-download',
+              allowedRoles: moduleAccess.backups.tabs.generate,
+              content: (
+                <div className="form-grid">
+                  <div className="sub-panel">
+                    <div className="card-header-bar">
+                      <h2>Generar copia por conjunto</h2>
+                      <span className="status-badge primary">
+                        {activeConjunto?.nombre} ({activeConjunto?.codigo})
+                      </span>
                     </div>
-                  ))}
+                    <p>Se pausarán brevemente los cambios mientras se prepara la copia.</p>
+                    <div className="toolbar-actions">
+                      <button
+                        className="button primary session-button"
+                        type="button"
+                        onClick={() => void handleGenerateBackup()}
+                        disabled={generating}
+                      >
+                        <i className={`pi ${generating ? 'pi-spin pi-spinner' : 'pi-cloud-download'}`} aria-hidden="true" />
+                        {generating ? 'Generando…' : 'Generar respaldo'}
+                      </button>
+                      <button
+                        className="button session-button"
+                        type="button"
+                        onClick={() => void checkStatus()}
+                        disabled={generating}
+                      >
+                        <i className="pi pi-refresh" aria-hidden="true" />
+                        Actualizar estado
+                      </button>
+                      {lastBackup && (
+                        <button
+                          className="button success session-button"
+                          type="button"
+                          onClick={handleDownloadBackup}
+                        >
+                          <i className="pi pi-download" aria-hidden="true" />
+                          Descargar JSON
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {lastBackup && (
+                    <div className="sub-panel" style={{ borderTop: '3px solid var(--primary)' }}>
+                      <h2>Manifiesto de integridad</h2>
+                      <dl className="profile-details profile-columns">
+                        <div>
+                          <dt>Versión</dt>
+                          <dd>{lastBackup.manifest.version}</dd>
+                        </div>
+                        <div>
+                          <dt>Fecha UTC</dt>
+                          <dd>{lastBackup.manifest.timestamp}</dd>
+                        </div>
+                        <div>
+                          <dt>Solicitado por</dt>
+                          <dd>{lastBackup.manifest.solicitado_por}</dd>
+                        </div>
+                        <div>
+                          <dt>SHA-256</dt>
+                          <dd>
+                            <code>{lastBackup.manifest.sha256_checksum}</code>
+                          </dd>
+                        </div>
+                      </dl>
+                      <h3 style={{ marginTop: '1rem' }}>Registros incluidos</h3>
+                      <ul className="protected-modules">
+                        {Object.entries(counts).map(([table, count]) => (
+                          <li key={table}>
+                            <span>{table}</span>
+                            <strong>{count}</strong>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                 </div>
-              </div>
-            </div>
-          )}
-        </div> }, { id: 'verify', label: 'Verificar respaldo', allowedRoles: moduleAccess.backups.tabs.verify, content: <div>
-          <div className="card shadow-sm border-0 mb-4">
-            <div className="card-header bg-white"><strong>Verificar paquete aislado</strong></div>
-            <div className="card-body">
-              <p className="small text-secondary">
-                Comprueba la integridad del archivo. Esta acción <strong>no restaura</strong> datos.
-              </p>
-              <input type="file" accept=".json,application/json" className="form-control form-control-sm" onChange={handleFileUpload} disabled={verifying} />
-              {verifying && <div className="text-primary small mt-3"><span className="spinner-border spinner-border-sm me-2" />Verificando integridad…</div>}
-              {verification && (
-                <div className={`alert mt-3 mb-0 ${verification.valid ? 'alert-success' : 'alert-danger'}`}>
-                  <strong>{verification.valid ? 'Integridad verificada' : 'Paquete rechazado'}</strong>
-                  <div className="small">Estado: <code>{verification.status}</code></div>
-                  {verification.message && <div className="small mt-1">{verification.message}</div>}
+              ),
+            },
+            {
+              id: 'verify',
+              label: 'Verificar respaldo',
+              icon: 'pi-verified',
+              allowedRoles: moduleAccess.backups.tabs.verify,
+              content: (
+                <div className="form-grid">
+                  <div className="sub-panel">
+                    <h2>Verificar paquete aislado</h2>
+                    <p>
+                      Comprueba la integridad del archivo. Esta acción <strong>no restaura</strong> datos.
+                    </p>
+                    <div className="profile-dropzone">
+                      <label className="crud-field" style={{ width: '100%', maxWidth: '28rem' }}>
+                        Archivo de respaldo (.json)
+                        <input
+                          type="file"
+                          accept=".json,application/json"
+                          onChange={handleFileUpload}
+                          disabled={verifying}
+                        />
+                      </label>
+                      <small>Tamaño máximo: 20 MB</small>
+                    </div>
+                    {verifying && (
+                      <div className="loading-state" style={{ padding: '1rem' }}>
+                        <div className="isoj-spinner sm" role="status" />
+                        <span>Verificando integridad…</span>
+                      </div>
+                    )}
+                    {verification && (
+                      <div
+                        className={`alert-banner ${verification.valid ? 'success' : 'danger'}`}
+                        style={{ marginTop: '1rem', marginBottom: 0 }}
+                      >
+                        <i
+                          className={`pi ${verification.valid ? 'pi-check-circle' : 'pi-times-circle'}`}
+                          aria-hidden="true"
+                        />
+                        <div className="alert-body">
+                          <strong>{verification.valid ? 'Integridad verificada' : 'Paquete rechazado'}</strong>
+                          <div>
+                            Estado: <code>{verification.status}</code>
+                          </div>
+                          {verification.message && <div>{verification.message}</div>}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="alert-banner warning" style={{ marginBottom: 0 }}>
+                    <i className="pi pi-shield" aria-hidden="true" />
+                    <span className="alert-body">
+                      El respaldo contiene información sensible. Guárdalo en un lugar seguro.
+                    </span>
+                  </div>
                 </div>
-              )}
-            </div>
-          </div>
-          <div className="alert alert-warning small">
-            <i className="bi bi-shield-exclamation me-1" />El respaldo contiene información sensible. Guárdalo en un lugar seguro.
-          </div>
-        </div> }]} />
+              ),
+            },
+          ]}
+        />
+      </section>
     </div>
   );
 };

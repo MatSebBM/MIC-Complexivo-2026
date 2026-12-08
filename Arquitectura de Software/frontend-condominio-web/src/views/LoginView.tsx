@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { GoogleLogin } from '@react-oauth/google';
 import { useAuth } from '../context/AuthContext';
+import { ThemeSwitcher } from '../components/ThemeSwitcher';
 
 export const LoginView: React.FC = () => {
   const [identifier, setIdentifier] = useState('');
@@ -14,6 +15,7 @@ export const LoginView: React.FC = () => {
   const location = useLocation();
 
   const isExpired = new URLSearchParams(location.search).get('expired') === 'true';
+
   const handleGoogleSuccess = async (credentialResponse: any) => {
     if (!credentialResponse.credential) {
       setErrorMsg('No se recibió la credencial de autenticación de Google.');
@@ -69,124 +71,101 @@ export const LoginView: React.FC = () => {
   };
 
   return (
-    <div className="bg-light min-vh-100 d-flex align-items-center py-5">
-      <div className="container">
-        <div className="row justify-content-center">
-          <div className="col-12 col-md-10 col-lg-8 col-xl-7">
-            <div className="card shadow-lg border-0 rounded-4 overflow-hidden">
-              <div className="card-body p-4 p-md-5 login-body">
-                {/* Encabezado con Icono Bootstrap */}
-                <div className="text-center mb-4">
-                  <div className="bg-primary bg-opacity-10 text-primary p-3 rounded-circle d-inline-flex mb-3 shadow-xs">
-                    <i className="bi bi-buildings-fill fs-1 text-primary"></i>
-                  </div>
-                  <h4 className="fw-bold text-dark mb-1">Gestión Condominal</h4>
-                  <p className="text-secondary small mb-0">Sistema de Administración de Conjuntos</p>
-                </div>
+    <main className="login-page">
+      <div className="login-theme-bar">
+        <ThemeSwitcher />
+      </div>
 
-                {isExpired && (
-                  <div className="alert alert-warning py-2.5 px-3 small mb-3 d-flex align-items-center gap-2 border-0 shadow-xs" role="alert">
-                    <i className="bi bi-exclamation-triangle-fill text-warning fs-5"></i>
-                    <span>Tu sesión expiró. Por favor ingresa nuevamente.</span>
-                  </div>
-                )}
-
-                {errorMsg && (
-                  <div className="alert alert-danger py-2.5 px-3 small mb-3 d-flex align-items-center gap-2 border-0 shadow-xs" role="alert">
-                    <i className="bi bi-shield-x text-danger fs-5"></i>
-                    <span>{errorMsg}</span>
-                  </div>
-                )}
-
-                {/* Google OAuth 2.0 */}
-                <div className="d-flex justify-content-center my-3">
-                  <GoogleLogin
-                    onSuccess={handleGoogleSuccess}
-                    onError={handleGoogleError}
-                    shape="rectangular"
-                    size="large"
-                    width="100%"
-                    theme="outline"
-                    text="continue_with"
-                  />
-                </div>
-
-                <div className="position-relative text-center my-4">
-                  <hr className="text-muted opacity-25" />
-                  <span className="position-absolute top-50 start-50 translate-middle bg-white px-3 text-muted small fw-medium">
-                    o con credenciales
-                  </span>
-                </div>
-
-                {/* Formulario Estándar Bootstrap con Input Groups e Iconos */}
-                <form onSubmit={handleSubmit}>
-                  <div className="mb-3">
-                    <label htmlFor="login-user" className="form-label fw-semibold text-secondary mb-1">
-                      Usuario o Correo
-                    </label>
-                    <div className="input-group">
-                      <span className="input-group-text bg-light border-end-0 text-secondary">
-                        <i className="bi bi-person"></i>
-                      </span>
-                      <input
-                        id="login-user"
-                        type="text"
-                        required
-                        value={identifier}
-                        onChange={(e) => setIdentifier(e.target.value)}
-                        placeholder="Tu usuario o correo"
-                        className="form-control border-start-0"
-                        autoComplete="username"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="mb-4">
-                    <label htmlFor="login-password" className="form-label fw-semibold text-secondary mb-1">
-                      Contraseña
-                    </label>
-                    <div className="input-group">
-                      <span className="input-group-text bg-light border-end-0 text-secondary">
-                        <i className="bi bi-lock"></i>
-                      </span>
-                      <input
-                        id="login-password"
-                        type="password"
-                        required
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        placeholder="••••••••••••"
-                        className="form-control border-start-0"
-                        autoComplete="current-password"
-                      />
-                    </div>
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={isSubmitting}
-                    className="btn btn-primary w-100 py-2.5 fw-semibold d-flex align-items-center justify-content-center gap-2 shadow-sm"
-                  >
-                    {isSubmitting ? (
-                      <>
-                        <span className="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
-                        <span>Verificando...</span>
-                      </>
-                    ) : (
-                      <>
-                        <i className="bi bi-box-arrow-in-right fs-5"></i>
-                        <span>Iniciar Sesión</span>
-                      </>
-                    )}
-                  </button>
-                </form>
-              </div>
-
-
-            </div>
+      <section className="panel login-panel" aria-labelledby="login-heading">
+        <div className="brand-row">
+          <span className="brand-emblem" aria-hidden="true">
+            <i className="pi pi-sitemap" />
+          </span>
+          <div>
+            <span className="brand">Gestión Condominal</span>
+            <span className="brand-subtitle">Sistema de Administración de Conjuntos</span>
           </div>
         </div>
-      </div>
-    </div>
+
+        <h1 id="login-heading">Iniciar sesión</h1>
+        <p style={{ marginTop: '.4rem', marginBottom: '1rem' }}>
+          Ingresa con tu cuenta institucional o credenciales asignadas.
+        </p>
+
+        {isExpired && (
+          <div className="alert-banner warning" role="alert">
+            <i className="pi pi-exclamation-triangle" aria-hidden="true" />
+            <span className="alert-body">Tu sesión expiró. Por favor ingresa nuevamente.</span>
+          </div>
+        )}
+
+        {errorMsg && (
+          <div className="alert-banner danger" role="alert">
+            <i className="pi pi-times-circle" aria-hidden="true" />
+            <span className="alert-body">{errorMsg}</span>
+          </div>
+        )}
+
+        <div className="google-login-wrap">
+          <GoogleLogin
+            onSuccess={handleGoogleSuccess}
+            onError={handleGoogleError}
+            shape="rectangular"
+            size="large"
+            width="100%"
+            theme="outline"
+            text="continue_with"
+          />
+        </div>
+
+        <div className="login-divider">
+          <span>o con credenciales</span>
+        </div>
+
+        <form className="login-form" onSubmit={handleSubmit}>
+          <label htmlFor="login-user">Usuario o correo electrónico</label>
+          <div className="input-with-icon">
+            <i className="pi pi-user" aria-hidden="true" />
+            <input
+              id="login-user"
+              type="text"
+              required
+              value={identifier}
+              onChange={(e) => setIdentifier(e.target.value)}
+              placeholder="Tu usuario o correo"
+              autoComplete="username"
+            />
+          </div>
+
+          <label htmlFor="login-password">Contraseña</label>
+          <div className="input-with-icon">
+            <i className="pi pi-lock" aria-hidden="true" />
+            <input
+              id="login-password"
+              type="password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••••••"
+              autoComplete="current-password"
+            />
+          </div>
+
+          <button type="submit" disabled={isSubmitting} className="button primary session-button">
+            {isSubmitting ? (
+              <>
+                <span className="isoj-spinner sm" aria-hidden="true" />
+                <span>Iniciando sesión…</span>
+              </>
+            ) : (
+              <>
+                <i className="pi pi-sign-in" aria-hidden="true" />
+                <span>Iniciar sesión</span>
+              </>
+            )}
+          </button>
+        </form>
+      </section>
+    </main>
   );
 };

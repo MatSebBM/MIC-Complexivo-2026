@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { apiClient } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import type { RoleType } from '../types/auth';
 import { UserForm } from '../components/UserForm';
+import { TableFilters, TablePagination, useTableControls } from '../components/TableControls';
 
 interface ConjuntoUserRole {
   id: string;
@@ -27,14 +28,12 @@ export const UsersManagementView: React.FC = () => {
   const { user } = useAuth();
   const [users, setUsers] = useState<ConjuntoUserRole[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
-  const [searchTerm, setSearchTerm] = useState<string>('');
   const [roleFilter, setRoleFilter] = useState<string>('TODOS');
   const [feedbackMessage, setFeedbackMessage] = useState<{
     type: 'success' | 'danger';
     text: string;
   } | null>(null);
 
-  // Modales
   const [assignModalOpen, setAssignModalOpen] = useState<boolean>(false);
   const [revokeModalOpen, setRevokeModalOpen] = useState<boolean>(false);
   const [deactivateModalOpen, setDeactivateModalOpen] = useState<boolean>(false);
@@ -42,7 +41,6 @@ export const UsersManagementView: React.FC = () => {
   const [editingUser, setEditingUser] = useState<ConjuntoUserRole | undefined>();
   const esAdmin = user?.roles.includes('ADMIN') ?? false;
 
-  // Estados de formulario
   const [selectedUser, setSelectedUser] = useState<ConjuntoUserRole | null>(null);
   const [assignRoleName, setAssignRoleName] = useState<RoleType>('RESIDENTE');
   const [actionMotivo, setActionMotivo] = useState<string>('');
@@ -50,13 +48,11 @@ export const UsersManagementView: React.FC = () => {
 
   const activeConjuntoId = user?.activeConjunto?.id;
 
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async () => {
     try {
       if (!activeConjuntoId) throw new Error('No hay conjunto activo');
       setLoading(true);
-      const { data } = await apiClient.get<ConjuntoUserRole[]>(
-        `/users/conjunto/${activeConjuntoId}`
-      );
+      const { data } = await apiClient.get<ConjuntoUserRole[]>(`/users/conjunto/${activeConjuntoId}`);
       setUsers(data);
     } catch {
       setFeedbackMessage({
@@ -66,27 +62,23 @@ export const UsersManagementView: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    fetchUsers();
   }, [activeConjuntoId]);
 
-  // Filtrado
-  const filteredUsers = users.filter((u) => {
-    const matchesSearch =
-      u.username.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      u.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      `${u.nombres} ${u.apellidos}`.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (u.cedula && u.cedula.includes(searchTerm));
+  useEffect(() => {
+    void fetchUsers();
+  }, [fetchUsers]);
 
-    const matchesRole =
-      roleFilter === 'TODOS' || u.rol === roleFilter;
+  const roleFiltered = users.filter((u) => roleFilter === 'TODOS' || u.rol === roleFilter);
 
-    return matchesSearch && matchesRole;
-  });
+  const table = useTableControls(
+    roleFiltered,
+    useCallback(
+      (u: ConjuntoUserRole) => `${u.username} ${u.email} ${u.nombres} ${u.apellidos} ${u.cedula || ''} ${u.rol}`,
+      [],
+    ),
+    10,
+  );
 
-  // 1. Asignar rol
   const handleAssignRole = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedUser) return;
@@ -101,7 +93,7 @@ export const UsersManagementView: React.FC = () => {
         text: `Rol ${assignRoleName} asignado correctamente a ${selectedUser.username}.`,
       });
       setAssignModalOpen(false);
-      fetchUsers();
+      void fetchUsers();
     } catch {
       setFeedbackMessage({
         type: 'danger',
@@ -112,7 +104,6 @@ export const UsersManagementView: React.FC = () => {
     }
   };
 
-  // 2. Revocar rol
   const handleRevokeRole = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedUser) return;
@@ -133,7 +124,7 @@ export const UsersManagementView: React.FC = () => {
       });
       setRevokeModalOpen(false);
       setActionMotivo('');
-      fetchUsers();
+      void fetchUsers();
     } catch {
       setFeedbackMessage({
         type: 'danger',
@@ -144,7 +135,6 @@ export const UsersManagementView: React.FC = () => {
     }
   };
 
-  // 3. Desactivar cuenta de usuario
   const handleDeactivateUser = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedUser) return;
@@ -163,7 +153,7 @@ export const UsersManagementView: React.FC = () => {
       });
       setDeactivateModalOpen(false);
       setActionMotivo('');
-      fetchUsers();
+      void fetchUsers();
     } catch {
       setFeedbackMessage({
         type: 'danger',
@@ -177,167 +167,177 @@ export const UsersManagementView: React.FC = () => {
   const getRoleBadge = (role: RoleType) => {
     switch (role) {
       case 'ADMIN':
-        return <span className="badge bg-primary">Administrador</span>;
+        return <span className="status-badge primary">Administrador</span>;
       case 'PRESIDENTE':
-        return <span className="badge bg-danger">Presidente</span>;
+        return <span className="status-badge danger">Presidente</span>;
       case 'SECRETARIO':
-        return <span className="badge bg-warning text-dark">Secretario</span>;
+        return <span className="status-badge warning">Secretario</span>;
       case 'TESORERO':
-        return <span className="badge bg-info text-dark">Tesorero</span>;
+        return <span className="status-badge info">Tesorero</span>;
       case 'RESIDENTE':
-        return <span className="badge bg-success">Residente</span>;
+        return <span className="status-badge success">Residente</span>;
       default:
-        return <span className="badge bg-secondary">{role}</span>;
+        return <span className="status-badge">{role}</span>;
     }
   };
 
+  const activeCount = users.filter((u) => u.asignacionEstado).length;
+  const inactiveCount = users.length - activeCount;
+
   return (
-    <div className="container-fluid p-0">
-      {/* Encabezado y Contexto */}
-      <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center pb-3 mb-4 border-bottom gap-3">
-        <div>
-          <h1 className="h3 fw-bold text-dark mb-1 d-flex align-items-center gap-2">
-            <i className="bi bi-people-fill text-primary"></i>
-            Usuarios y roles
-          </h1>
-        </div>
-        <div className="d-flex align-items-center gap-2 flex-shrink-0">
-          <span className="badge bg-light text-primary border border-primary-subtle px-3 py-2 text-nowrap">
-            <i className="bi bi-building me-1"></i>
-            Conjunto: {user?.activeConjunto?.nombre || 'General'}
+    <div className="page-stack">
+      <header className="protected-card page-header">
+        <div className="page-header-title">
+          <span className="page-header-icon" aria-hidden="true">
+            <i className="pi pi-users" />
           </span>
-          {esAdmin && <button type="button" className="btn btn-primary btn-sm text-nowrap" onClick={() => { setEditingUser(undefined); setFormOpen(true); }}>Crear usuario</button>}
+          <div>
+            <h1>Usuarios y roles</h1>
+            <p>Conjunto: {user?.activeConjunto?.nombre || 'General'}</p>
+          </div>
+        </div>
+        <div className="toolbar-actions">
+          {esAdmin && (
+            <button
+              type="button"
+              className="button primary session-button"
+              onClick={() => {
+                setEditingUser(undefined);
+                setFormOpen(true);
+              }}
+            >
+              <i className="pi pi-plus" aria-hidden="true" />
+              Crear usuario
+            </button>
+          )}
           <button
-            onClick={fetchUsers}
+            onClick={() => void fetchUsers()}
             disabled={loading}
-            className="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1.5 text-nowrap"
+            className="button session-button"
             type="button"
           >
-            <i className={`bi bi-arrow-clockwise ${loading ? 'spinner-border spinner-border-sm' : ''}`}></i>
-            <span>Actualizar</span>
+            <i className="pi pi-refresh" aria-hidden="true" />
+            Actualizar
           </button>
         </div>
-      </div>
+      </header>
 
-      {/* Alerta de Notificación */}
+      <dl className="dashboard-stats">
+        <div className="protected-card dashboard-stat">
+          <span className="dashboard-stat-icon" aria-hidden="true">
+            <i className="pi pi-users" />
+          </span>
+          <dt>Asignaciones totales</dt>
+          <dd>{users.length}</dd>
+        </div>
+        <div className="protected-card dashboard-stat">
+          <span className="dashboard-stat-icon success" aria-hidden="true">
+            <i className="pi pi-user-plus" />
+          </span>
+          <dt>Asignaciones activas</dt>
+          <dd>{activeCount}</dd>
+        </div>
+        <div className="protected-card dashboard-stat">
+          <span className="dashboard-stat-icon danger" aria-hidden="true">
+            <i className="pi pi-user-minus" />
+          </span>
+          <dt>Asignaciones inactivas</dt>
+          <dd>{inactiveCount}</dd>
+        </div>
+      </dl>
+
       {feedbackMessage && (
-        <div
-          className={`alert alert-${feedbackMessage.type} alert-dismissible fade show d-flex align-items-center gap-2 shadow-sm`}
-          role="alert"
-        >
+        <div className={`alert-banner ${feedbackMessage.type}`} role="alert">
           <i
-            className={`bi ${
-              feedbackMessage.type === 'success'
-                ? 'bi-check-circle-fill'
-                : 'bi-exclamation-triangle-fill'
-            } fs-5`}
-          ></i>
-          <div className="small flex-grow-1">{feedbackMessage.text}</div>
+            className={`pi ${feedbackMessage.type === 'success' ? 'pi-check-circle' : 'pi-exclamation-triangle'}`}
+            aria-hidden="true"
+          />
+          <span className="alert-body">{feedbackMessage.text}</span>
           <button
             type="button"
-            className="btn-close"
+            className="alert-dismiss"
             onClick={() => setFeedbackMessage(null)}
             aria-label="Cerrar"
-          ></button>
+          >
+            <i className="pi pi-times" aria-hidden="true" />
+          </button>
         </div>
       )}
 
-      {/* Barra de Filtros y Búsqueda */}
-      <div className="card shadow-sm border-0 mb-4 bg-white">
-        <div className="card-body p-3">
-          <div className="row g-3 align-items-center">
-            <div className="col-12 col-md-6">
-              <div className="input-group input-group-sm">
-                <span className="input-group-text bg-light text-muted border-end-0">
-                  <i className="bi bi-search"></i>
-                </span>
-                <input
-                  type="text"
-                  className="form-control border-start-0"
-                  placeholder="Buscar por nombre, email, usuario o cédula..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                />
-              </div>
-            </div>
-            <div className="col-12 col-md-4">
-              <div className="d-flex align-items-center gap-2">
-                <label className="small text-secondary mb-0 text-nowrap">Filtrar Rol:</label>
-                <select
-                  className="form-select form-select-sm"
-                  value={roleFilter}
-                  onChange={(e) => setRoleFilter(e.target.value)}
-                >
-                  <option value="TODOS">Todos los roles</option>
-                  <option value="ADMIN">Administrador</option>
-                  <option value="PRESIDENTE">Presidente</option>
-                  <option value="SECRETARIO">Secretario</option>
-                  <option value="TESORERO">Tesorero</option>
-                  <option value="RESIDENTE">Residente</option>
-                </select>
-              </div>
-            </div>
-            <div className="col-12 col-md-2 text-md-end text-muted small">
-              Total: <strong>{filteredUsers.length}</strong> asignaciones
-            </div>
-          </div>
+      <section className="protected-card">
+        <div className="roles-table-toolbar">
+          <TableFilters
+            table={table}
+            label="Buscar"
+            placeholder="Nombre, correo, usuario o cédula…"
+          >
+            <label className="crud-field" style={{ minWidth: '12rem' }}>
+              Filtrar rol
+              <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
+                <option value="TODOS">Todos los roles</option>
+                <option value="ADMIN">Administrador</option>
+                <option value="PRESIDENTE">Presidente</option>
+                <option value="SECRETARIO">Secretario</option>
+                <option value="TESORERO">Tesorero</option>
+                <option value="RESIDENTE">Residente</option>
+              </select>
+            </label>
+          </TableFilters>
+          <span style={{ color: 'var(--muted)', fontSize: '.85rem' }}>
+            Total: <strong>{table.total}</strong> asignaciones
+          </span>
         </div>
-      </div>
 
-      {/* Tabla de Usuarios y Roles */}
-      <div className="card shadow-sm border-0">
-        <div className="table-responsive">
-          <table className="table table-hover align-middle mb-0">
-            <thead className="table-light text-secondary small text-uppercase fw-semibold">
+        <div className="crud-table-scroll">
+          <table className="admin-records" aria-label="Usuarios y roles del conjunto">
+            <thead>
               <tr>
-                <th scope="col" className="ps-3">Usuario & Nombre</th>
+                <th scope="col">Usuario y nombre</th>
                 <th scope="col">Contacto</th>
-                <th scope="col">Cédula / Doc</th>
-                <th scope="col">Rol Asignado</th>
+                <th scope="col">Cédula</th>
+                <th scope="col">Rol asignado</th>
                 <th scope="col">Estado</th>
                 <th scope="col">Asignación</th>
-                <th scope="col" className="text-end pe-3">Acciones</th>
+                <th scope="col" className="table-actions">
+                  Acciones
+                </th>
               </tr>
             </thead>
-            <tbody className="small">
+            <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="text-center py-5 text-muted">
-                    <div className="spinner-border text-primary spinner-border-sm me-2" role="status"></div>
-                    Cargando usuarios y asignaciones del conjunto...
+                  <td colSpan={7}>
+                    <div className="loading-state" style={{ padding: '1.5rem' }}>
+                      <div className="isoj-spinner sm" role="status" />
+                      <span>Cargando usuarios y asignaciones del conjunto…</span>
+                    </div>
                   </td>
                 </tr>
-              ) : filteredUsers.length === 0 ? (
+              ) : table.rows.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="text-center py-5 text-muted">
-                    <i className="bi bi-inbox fs-2 d-block mb-2 text-secondary opacity-50"></i>
-                    No se encontraron usuarios asignados que coincidan con la búsqueda.
-                  </td>
+                  <td colSpan={7}>No se encontraron usuarios asignados que coincidan con la búsqueda.</td>
                 </tr>
               ) : (
-                filteredUsers.map((u) => (
+                table.rows.map((u) => (
                   <tr key={u.asignacionId}>
-                    <td className="ps-3">
-                      <div className="d-flex align-items-center gap-2">
-                        <div
-                          className="bg-primary bg-opacity-10 text-primary rounded-circle d-flex align-items-center justify-content-center fw-bold"
-                          style={{ width: '34px', height: '34px' }}
-                        >
+                    <td>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '.6rem' }}>
+                        <span className="account-avatar account-initials" aria-hidden="true">
                           {u.username.substring(0, 2).toUpperCase()}
-                        </div>
+                        </span>
                         <div>
-                          <span className="fw-semibold text-dark d-block">{u.username}</span>
-                          <span className="text-muted" style={{ fontSize: '0.75rem' }}>
+                          <strong style={{ display: 'block' }}>{u.username}</strong>
+                          <small style={{ color: 'var(--muted)' }}>
                             {u.nombres} {u.apellidos}
-                          </span>
+                          </small>
                         </div>
                       </div>
                     </td>
                     <td>
-                      <span className="d-block">{u.email}</span>
+                      <div>{u.email}</div>
                       {u.telefono && (
-                        <small className="text-muted">
-                          <i className="bi bi-telephone me-1"></i>
+                        <small style={{ color: 'var(--muted)' }}>
+                          <i className="pi pi-phone" style={{ fontSize: '.7rem', marginInlineEnd: '.25rem' }} aria-hidden="true" />
                           {u.telefono}
                         </small>
                       )}
@@ -347,70 +347,81 @@ export const UsersManagementView: React.FC = () => {
                     </td>
                     <td>{getRoleBadge(u.rol)}</td>
                     <td>
-                      {u.asignacionEstado ? (
-                        <span className="badge bg-success-subtle text-success border border-success-subtle">
-                          <i className="bi bi-check-circle me-1"></i>
-                          Activo
-                        </span>
-                      ) : (
-                        <span className="badge bg-danger-subtle text-danger border border-danger-subtle">
-                          <i className="bi bi-x-circle me-1"></i>
-                          Inactivo
-                        </span>
-                      )}
+                      <span className={`status-badge ${u.asignacionEstado ? 'success' : 'danger'}`}>
+                        <i className={`pi ${u.asignacionEstado ? 'pi-check-circle' : 'pi-times-circle'}`} aria-hidden="true" />
+                        {u.asignacionEstado ? 'Activo' : 'Inactivo'}
+                      </span>
                     </td>
                     <td>
-                      <span className="d-block text-muted" style={{ fontSize: '0.75rem' }}>
+                      <div style={{ fontSize: '.82rem', color: 'var(--muted)' }}>
                         {u.fechaAsignacion ? new Date(u.fechaAsignacion).toLocaleDateString() : 'N/A'}
-                      </span>
+                      </div>
                       {u.asignadoPor && (
-                        <span className="text-muted" style={{ fontSize: '0.70rem' }}>
-                          Por: {u.asignadoPor}
-                        </span>
+                        <small style={{ color: 'var(--muted)', fontSize: '.74rem' }}>Por: {u.asignadoPor}</small>
                       )}
                     </td>
-                    <td className="text-end pe-3">
-                      {esAdmin && <div className="btn-group btn-group-sm">
-                        {u.asignacionEstado && <button type="button" className="btn btn-outline-secondary" title="Editar usuario" onClick={() => { setEditingUser(u); setFormOpen(true); }}><i className="bi bi-pencil"></i></button>}
-                        <button
-                          type="button"
-                          className="btn btn-outline-primary"
-                          title="Asignar otro rol"
-                          onClick={() => {
-                            setSelectedUser(u);
-                            setAssignRoleName('RESIDENTE');
-                            setAssignModalOpen(true);
-                          }}
-                        >
-                          <i className="bi bi-person-plus"></i>
-                        </button>
-                        {u.asignacionEstado && <button
-                          type="button"
-                          className="btn btn-outline-warning"
-                          title="Revocar este rol"
-                          onClick={() => {
-                            setSelectedUser(u);
-                            setActionMotivo('');
-                            setRevokeModalOpen(true);
-                          }}
-                        >
-                          <i className="bi bi-person-dash"></i>
-                        </button>}
-                        {u.asignacionEstado && (
+                    <td className="table-actions">
+                      {esAdmin && (
+                        <div className="role-actions">
+                          {u.asignacionEstado && (
+                            <button
+                              type="button"
+                              className="button icon-button"
+                              title="Editar usuario"
+                              aria-label={`Editar usuario ${u.username}`}
+                              onClick={() => {
+                                setEditingUser(u);
+                                setFormOpen(true);
+                              }}
+                            >
+                              <i className="pi pi-pencil" aria-hidden="true" />
+                            </button>
+                          )}
                           <button
                             type="button"
-                            className="btn btn-outline-danger"
-                            title="Desactivar pertenencia en este conjunto"
+                            className="button icon-button"
+                            title="Asignar otro rol"
+                            aria-label={`Asignar rol a ${u.username}`}
                             onClick={() => {
                               setSelectedUser(u);
-                              setActionMotivo('');
-                              setDeactivateModalOpen(true);
+                              setAssignRoleName('RESIDENTE');
+                              setAssignModalOpen(true);
                             }}
                           >
-                            <i className="bi bi-slash-circle"></i>
+                            <i className="pi pi-user-plus" aria-hidden="true" />
                           </button>
-                        )}
-                      </div>}
+                          {u.asignacionEstado && (
+                            <button
+                              type="button"
+                              className="button icon-button warning-icon"
+                              title="Revocar este rol"
+                              aria-label={`Revocar rol a ${u.username}`}
+                              onClick={() => {
+                                setSelectedUser(u);
+                                setActionMotivo('');
+                                setRevokeModalOpen(true);
+                              }}
+                            >
+                              <i className="pi pi-user-minus" aria-hidden="true" />
+                            </button>
+                          )}
+                          {u.asignacionEstado && (
+                            <button
+                              type="button"
+                              className="button icon-button danger-icon"
+                              title="Desactivar pertenencia en este conjunto"
+                              aria-label={`Desactivar ${u.username}`}
+                              onClick={() => {
+                                setSelectedUser(u);
+                                setActionMotivo('');
+                                setDeactivateModalOpen(true);
+                              }}
+                            >
+                              <i className="pi pi-ban" aria-hidden="true" />
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))
@@ -418,191 +429,189 @@ export const UsersManagementView: React.FC = () => {
             </tbody>
           </table>
         </div>
-      </div>
+        <TablePagination table={table} />
+      </section>
 
-      {formOpen && <UserForm usuario={editingUser} onClose={() => setFormOpen(false)} onSaved={() => { setFormOpen(false); setFeedbackMessage({ type: 'success', text: 'Usuario guardado.' }); void fetchUsers(); }} />}
-      {/* Modal 1: Asignar Rol */}
+      {formOpen && (
+        <UserForm
+          usuario={editingUser}
+          onClose={() => setFormOpen(false)}
+          onSaved={() => {
+            setFormOpen(false);
+            setFeedbackMessage({ type: 'success', text: 'Usuario guardado.' });
+            void fetchUsers();
+          }}
+        />
+      )}
+
       {assignModalOpen && selectedUser && (
-        <div className="modal show d-block" tabIndex={-1} style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}>
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content shadow border-0">
+        <>
+          <div className="backdrop" onClick={() => !submitting && setAssignModalOpen(false)} />
+          <div className="dialog-positioner" role="dialog" aria-modal="true" aria-label="Asignar perfil">
+            <div className="dialog">
               <form onSubmit={handleAssignRole}>
-                <div className="modal-header bg-light">
-                  <h5 className="modal-title h6 fw-bold">
-                    <i className="bi bi-person-plus-fill text-primary me-2"></i>
-                    Asignar Perfil en Conjunto Activo
-                  </h5>
+                <div className="dialog-header">
+                  <h2 className="dialog-title">
+                    <i className="pi pi-user-plus" aria-hidden="true" />
+                    Asignar perfil en conjunto activo
+                  </h2>
                   <button
                     type="button"
-                    className="btn-close"
-                    onClick={() => setAssignModalOpen(false)}
-                  ></button>
-                </div>
-                <div className="modal-body">
-                  <p className="small text-secondary mb-3">
-                    Asignar un rol a <strong>{selectedUser.username}</strong> ({selectedUser.email}) en el conjunto activo.
-                  </p>
-                  <div className="mb-3">
-                    <label className="form-label small fw-semibold">Seleccionar Rol:</label>
-                    <select
-                      className="form-select form-select-sm"
-                      value={assignRoleName}
-                      onChange={(e) => setAssignRoleName(e.target.value as RoleType)}
-                    >
-                      <option value="ADMIN">Administrador</option>
-                      <option value="PRESIDENTE">Presidente</option>
-                      <option value="SECRETARIO">Secretario</option>
-                      <option value="TESORERO">Tesorero</option>
-                      <option value="RESIDENTE">Residente / Copropietario</option>
-                    </select>
-                  </div>
-                </div>
-                <div className="modal-footer bg-light">
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
+                    className="button icon-button"
+                    aria-label="Cerrar"
                     onClick={() => setAssignModalOpen(false)}
                   >
+                    <i className="pi pi-times" aria-hidden="true" />
+                  </button>
+                </div>
+                <p>
+                  Asignar un rol a <strong>{selectedUser.username}</strong> ({selectedUser.email}) en el conjunto activo.
+                </p>
+                <label className="crud-field">
+                  Seleccionar rol
+                  <select
+                    value={assignRoleName}
+                    onChange={(e) => setAssignRoleName(e.target.value as RoleType)}
+                  >
+                    <option value="ADMIN">Administrador</option>
+                    <option value="PRESIDENTE">Presidente</option>
+                    <option value="SECRETARIO">Secretario</option>
+                    <option value="TESORERO">Tesorero</option>
+                    <option value="RESIDENTE">Residente / Copropietario</option>
+                  </select>
+                </label>
+                <div className="actions">
+                  <button
+                    type="button"
+                    className="button session-button"
+                    onClick={() => setAssignModalOpen(false)}
+                  >
+                    <i className="pi pi-times" aria-hidden="true" />
                     Cancelar
                   </button>
-                  <button
-                    type="submit"
-                    className="btn btn-primary btn-sm d-flex align-items-center gap-1.5"
-                    disabled={submitting}
-                  >
-                    {submitting && <div className="spinner-border spinner-border-sm" role="status"></div>}
-                    <span>Guardar Asignación</span>
+                  <button type="submit" className="button primary session-button" disabled={submitting}>
+                    <i className="pi pi-save" aria-hidden="true" />
+                    {submitting ? 'Guardando…' : 'Guardar asignación'}
                   </button>
                 </div>
               </form>
             </div>
           </div>
-        </div>
+        </>
       )}
 
-      {/* Modal 2: Revocar Rol */}
       {revokeModalOpen && selectedUser && (
-        <div className="modal show d-block" tabIndex={-1} style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}>
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content shadow border-0">
+        <>
+          <div className="backdrop" onClick={() => !submitting && setRevokeModalOpen(false)} />
+          <div className="dialog-positioner" role="dialog" aria-modal="true" aria-label="Revocar rol">
+            <div className="dialog">
               <form onSubmit={handleRevokeRole}>
-                <div className="modal-header bg-warning bg-opacity-10 border-warning-subtle">
-                  <h5 className="modal-title h6 fw-bold text-dark">
-                    <i className="bi bi-person-dash-fill text-warning me-2"></i>
-                    Revocar Rol - Registro Histórico
-                  </h5>
+                <div className="dialog-header">
+                  <h2 className="dialog-title warning">
+                    <i className="pi pi-user-minus" aria-hidden="true" />
+                    Revocar rol — Registro histórico
+                  </h2>
                   <button
                     type="button"
-                    className="btn-close"
-                    onClick={() => setRevokeModalOpen(false)}
-                  ></button>
-                </div>
-                <div className="modal-body">
-                  <p className="small text-secondary mb-3">
-                    ¿Está seguro de revocar el rol <strong>{selectedUser.rol}</strong> al usuario{' '}
-                    <strong>{selectedUser.username}</strong>? Las sesiones asociadas serán invalidadas inmediatamente.
-                  </p>
-                  <div className="mb-3">
-                    <label className="form-label small fw-semibold text-danger">
-                      * Motivo de la revocación (obligatorio):
-                    </label>
-                    <textarea
-                      className="form-control form-control-sm"
-                      rows={3}
-                      required
-                      placeholder="Describa obligatoriamente el motivo formal o resolución de baja..."
-                      value={actionMotivo}
-                      onChange={(e) => setActionMotivo(e.target.value)}
-                    ></textarea>
-                    <small className="text-muted" style={{ fontSize: '0.72rem' }}>
-                      Este registro quedará auditado con fecha, motivo y el usuario responsable en la base de datos.
-                    </small>
-                  </div>
-                </div>
-                <div className="modal-footer bg-light">
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
+                    className="button icon-button"
+                    aria-label="Cerrar"
                     onClick={() => setRevokeModalOpen(false)}
                   >
+                    <i className="pi pi-times" aria-hidden="true" />
+                  </button>
+                </div>
+                <p>
+                  ¿Está seguro de revocar el rol <strong>{selectedUser.rol}</strong> al usuario{' '}
+                  <strong>{selectedUser.username}</strong>? Las sesiones asociadas serán invalidadas inmediatamente.
+                </p>
+                <label className="crud-field">
+                  Motivo de la revocación (obligatorio)
+                  <textarea
+                    rows={3}
+                    required
+                    placeholder="Describa obligatoriamente el motivo formal o resolución de baja…"
+                    value={actionMotivo}
+                    onChange={(e) => setActionMotivo(e.target.value)}
+                  />
+                  <small>
+                    Este registro quedará auditado con fecha, motivo y el usuario responsable en la base de datos.
+                  </small>
+                </label>
+                <div className="actions">
+                  <button
+                    type="button"
+                    className="button session-button"
+                    onClick={() => setRevokeModalOpen(false)}
+                  >
+                    <i className="pi pi-times" aria-hidden="true" />
                     Cancelar
                   </button>
-                  <button
-                    type="submit"
-                    className="btn btn-warning btn-sm d-flex align-items-center gap-1.5"
-                    disabled={submitting}
-                  >
-                    {submitting && <div className="spinner-border spinner-border-sm" role="status"></div>}
-                    <span>Confirmar Revocación</span>
+                  <button type="submit" className="button warning session-button" disabled={submitting}>
+                    <i className="pi pi-check" aria-hidden="true" />
+                    {submitting ? 'Procesando…' : 'Confirmar revocación'}
                   </button>
                 </div>
               </form>
             </div>
           </div>
-        </div>
+        </>
       )}
 
-      {/* Modal 3: Desactivar Cuenta de Usuario */}
       {deactivateModalOpen && selectedUser && (
-        <div className="modal show d-block" tabIndex={-1} style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}>
-          <div className="modal-dialog modal-dialog-centered">
-            <div className="modal-content shadow border-0">
+        <>
+          <div className="backdrop" onClick={() => !submitting && setDeactivateModalOpen(false)} />
+          <div className="dialog-positioner" role="dialog" aria-modal="true" aria-label="Desactivar pertenencia">
+            <div className="dialog">
               <form onSubmit={handleDeactivateUser}>
-                <div className="modal-header bg-danger text-white">
-                  <h5 className="modal-title h6 fw-bold">
-                    <i className="bi bi-slash-circle-fill me-2"></i>
+                <div className="dialog-header">
+                  <h2 className="dialog-title danger">
+                    <i className="pi pi-ban" aria-hidden="true" />
                     Desactivar pertenencia en el conjunto
-                  </h5>
+                  </h2>
                   <button
                     type="button"
-                    className="btn-close btn-close-white"
-                    onClick={() => setDeactivateModalOpen(false)}
-                  ></button>
-                </div>
-                <div className="modal-body">
-                  <div className="alert alert-danger d-flex align-items-center gap-2 small mb-3">
-                    <i className="bi bi-exclamation-triangle-fill fs-5"></i>
-                    <div>
-                      Se revocarán los roles de <strong>{selectedUser.username}</strong> en este conjunto y se cerrarán sus sesiones activas.
-                    </div>
-                  </div>
-                  <div className="mb-3">
-                    <label className="form-label small fw-semibold text-danger">
-                      * Motivo de Desactivación (obligatorio):
-                    </label>
-                    <textarea
-                      className="form-control form-control-sm"
-                      rows={3}
-                      required
-                      placeholder="Ingrese el motivo de baja o anulación de la cuenta..."
-                      value={actionMotivo}
-                      onChange={(e) => setActionMotivo(e.target.value)}
-                    ></textarea>
-                  </div>
-                </div>
-                <div className="modal-footer bg-light">
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm"
+                    className="button icon-button"
+                    aria-label="Cerrar"
                     onClick={() => setDeactivateModalOpen(false)}
                   >
+                    <i className="pi pi-times" aria-hidden="true" />
+                  </button>
+                </div>
+                <div className="alert-banner danger">
+                  <i className="pi pi-exclamation-triangle" aria-hidden="true" />
+                  <span className="alert-body">
+                    Se revocarán los roles de <strong>{selectedUser.username}</strong> en este conjunto y se cerrarán sus sesiones activas.
+                  </span>
+                </div>
+                <label className="crud-field">
+                  Motivo de desactivación (obligatorio)
+                  <textarea
+                    rows={3}
+                    required
+                    placeholder="Ingrese el motivo de baja o anulación de la cuenta…"
+                    value={actionMotivo}
+                    onChange={(e) => setActionMotivo(e.target.value)}
+                  />
+                </label>
+                <div className="actions">
+                  <button
+                    type="button"
+                    className="button session-button"
+                    onClick={() => setDeactivateModalOpen(false)}
+                  >
+                    <i className="pi pi-times" aria-hidden="true" />
                     Cancelar
                   </button>
-                  <button
-                    type="submit"
-                    className="btn btn-danger btn-sm d-flex align-items-center gap-1.5"
-                    disabled={submitting}
-                  >
-                    {submitting && <div className="spinner-border spinner-border-sm" role="status"></div>}
-                    <span>Desactivar pertenencia</span>
+                  <button type="submit" className="button danger-solid session-button" disabled={submitting}>
+                    <i className="pi pi-ban" aria-hidden="true" />
+                    {submitting ? 'Desactivando…' : 'Desactivar pertenencia'}
                   </button>
                 </div>
               </form>
             </div>
           </div>
-        </div>
+        </>
       )}
     </div>
   );
 };
-

@@ -51,11 +51,11 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
       });
 
       setSuccessMessage(
-        'Contraseña actualizada exitosamente. Sus sesiones anteriores han sido invalidadas. Redirigiendo al inicio de sesión...'
+        'Contraseña actualizada exitosamente. Sus sesiones anteriores han sido invalidadas. Redirigiendo al inicio de sesión...',
       );
 
       setTimeout(() => {
-        logout();
+        void logout();
       }, 2500);
     } catch (err: any) {
       const msg =
@@ -68,158 +68,126 @@ export const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({
   };
 
   return (
-    <div
-      className="modal show d-block"
-      tabIndex={-1}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="change-password-title"
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && !submitting && !successMessage) onClose();
-      }}
-      style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}
-    >
-      <div className="modal-dialog modal-dialog-centered">
-        <div className="modal-content shadow border-0">
+    <>
+      <div className="backdrop" onClick={() => !submitting && !successMessage && onClose()} />
+      <div
+        className="dialog-positioner"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="change-password-title"
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && !submitting && !successMessage) onClose();
+        }}
+      >
+        <div className="dialog">
           <form onSubmit={handleSubmit}>
-            {/* Modal Header */}
-            <div className="modal-header bg-dark text-white">
-              <h5 id="change-password-title" className="modal-title h6 fw-bold d-flex align-items-center gap-2">
-                <i className="bi bi-shield-lock-fill text-warning"></i>
+            <div className="dialog-header">
+              <h2 id="change-password-title" className="dialog-title">
+                <i className="pi pi-shield" aria-hidden="true" />
                 Cambiar contraseña
-              </h5>
+              </h2>
               <button
                 type="button"
-                className="btn-close btn-close-white"
+                className="button icon-button"
+                aria-label="Cerrar"
                 onClick={onClose}
                 disabled={submitting || !!successMessage}
-              ></button>
+              >
+                <i className="pi pi-times" aria-hidden="true" />
+              </button>
             </div>
 
-            {/* Modal Body */}
-            <div className="modal-body p-4">
-              {errorMessage && (
-                <div className="alert alert-danger d-flex align-items-center gap-2 small mb-3">
-                  <i className="bi bi-exclamation-triangle-fill fs-5"></i>
-                  <div>{errorMessage}</div>
-                </div>
-              )}
-
-              {successMessage && (
-                <div className="alert alert-success d-flex align-items-center gap-2 small mb-3">
-                  <i className="bi bi-check-circle-fill fs-5"></i>
-                  <div>{successMessage}</div>
-                </div>
-              )}
-
-              <p className="text-secondary small mb-3">
-                Ingresa tu contraseña actual y define una nueva clave para proteger tu cuenta.
-              </p>
-
-              <div className="mb-3">
-                <label className="form-label small fw-semibold text-dark">
-                  Contraseña Actual:
-                </label>
-                <div className="input-group input-group-sm">
-                  <span className="input-group-text bg-light">
-                    <i className="bi bi-key"></i>
-                  </span>
-                  <input
-                    type={showPasswords ? 'text' : 'password'}
-                    className="form-control"
-                    required
-                    autoFocus
-                    placeholder="Ingrese su contraseña actual"
-                    value={currentPassword}
-                    onChange={(e) => setCurrentPassword(e.target.value)}
-                    disabled={submitting || !!successMessage}
-                  />
-                </div>
+            {errorMessage && (
+              <div className="alert-banner danger" role="alert">
+                <i className="pi pi-exclamation-triangle" aria-hidden="true" />
+                <span className="alert-body">{errorMessage}</span>
               </div>
+            )}
 
-              <div className="mb-3">
-                <label className="form-label small fw-semibold text-dark">
-                  Nueva Contraseña:
-                </label>
-                <div className="input-group input-group-sm">
-                  <span className="input-group-text bg-light">
-                    <i className="bi bi-lock"></i>
-                  </span>
-                  <input
-                    type={showPasswords ? 'text' : 'password'}
-                    className="form-control"
-                    required
-                    minLength={8}
-                    placeholder="Mínimo 8 caracteres"
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    disabled={submitting || !!successMessage}
-                  />
-                </div>
+            {successMessage && (
+              <div className="alert-banner success" role="status">
+                <i className="pi pi-check-circle" aria-hidden="true" />
+                <span className="alert-body">{successMessage}</span>
               </div>
+            )}
 
-              <div className="mb-3">
-                <label className="form-label small fw-semibold text-dark">
-                  Confirmar Nueva Contraseña:
-                </label>
-                <div className="input-group input-group-sm">
-                  <span className="input-group-text bg-light">
-                    <i className="bi bi-lock-fill"></i>
-                  </span>
-                  <input
-                    type={showPasswords ? 'text' : 'password'}
-                    className="form-control"
-                    required
-                    minLength={8}
-                    placeholder="Repita la nueva contraseña"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    disabled={submitting || !!successMessage}
-                  />
-                </div>
-              </div>
+            <p style={{ fontSize: '.875rem', marginBottom: '1rem' }}>
+              Ingresa tu contraseña actual y define una nueva clave para proteger tu cuenta.
+            </p>
 
-              <div className="form-check form-switch small mb-3">
+            <div className="form-grid">
+              <label className="crud-field">
+                Contraseña actual
                 <input
-                  className="form-check-input"
+                  type={showPasswords ? 'text' : 'password'}
+                  required
+                  autoFocus
+                  placeholder="Ingrese su contraseña actual"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  disabled={submitting || !!successMessage}
+                />
+              </label>
+
+              <label className="crud-field">
+                Nueva contraseña
+                <input
+                  type={showPasswords ? 'text' : 'password'}
+                  required
+                  minLength={8}
+                  placeholder="Mínimo 8 caracteres"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  disabled={submitting || !!successMessage}
+                />
+              </label>
+
+              <label className="crud-field">
+                Confirmar nueva contraseña
+                <input
+                  type={showPasswords ? 'text' : 'password'}
+                  required
+                  minLength={8}
+                  placeholder="Repita la nueva contraseña"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  disabled={submitting || !!successMessage}
+                />
+              </label>
+
+              <label className="checkbox-row">
+                <input
                   type="checkbox"
                   id="showPasswordCheck"
                   checked={showPasswords}
                   onChange={(e) => setShowPasswords(e.target.checked)}
                 />
-                <label className="form-check-label text-muted" htmlFor="showPasswordCheck">
-                  Mostrar contraseñas en texto visible
-                </label>
-              </div>
-
+                Mostrar contraseñas en texto visible
+              </label>
             </div>
 
-            {/* Modal Footer */}
-            <div className="modal-footer bg-light p-3">
+            <div className="actions">
               <button
                 type="button"
-                className="btn btn-secondary btn-sm"
+                className="button session-button"
                 onClick={onClose}
                 disabled={submitting || !!successMessage}
               >
+                <i className="pi pi-times" aria-hidden="true" />
                 Cancelar
               </button>
               <button
                 type="submit"
-                className="btn btn-primary btn-sm d-flex align-items-center gap-1.5"
+                className="button primary session-button"
                 disabled={submitting || !!successMessage}
               >
-                {submitting && (
-                  <div className="spinner-border spinner-border-sm" role="status"></div>
-                )}
-                <i className="bi bi-shield-check"></i>
-                <span>Actualizar Contraseña</span>
+                <i className="pi pi-check" aria-hidden="true" />
+                {submitting ? 'Actualizando…' : 'Actualizar contraseña'}
               </button>
             </div>
           </form>
         </div>
       </div>
-    </div>
+    </>
   );
 };
-

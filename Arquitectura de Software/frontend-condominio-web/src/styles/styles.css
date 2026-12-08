@@ -1751,6 +1751,115 @@ fieldset {
   border-width: 2px;
 }
 
+/* ==========================================================================
+   Collapsible Accordion Panels (Compact Form Sections)
+   ========================================================================== */
+
+.collapse-stack {
+  display: grid;
+  gap: .55rem;
+}
+
+.collapse-panel {
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+  background: var(--surface);
+  overflow: hidden;
+  transition: border-color .15s ease;
+}
+
+.collapse-panel[data-open="true"] {
+  border-color: var(--control-line);
+}
+
+.collapse-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  width: 100%;
+  padding: .68rem .9rem;
+  border: 0;
+  background: var(--surface-alt);
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color .15s ease;
+}
+
+.collapse-trigger:hover {
+  background: var(--highlight);
+}
+
+.collapse-trigger-title {
+  display: inline-flex;
+  align-items: center;
+  gap: .55rem;
+  font-size: .9rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.collapse-trigger-title .pi {
+  color: var(--primary);
+  font-size: .92rem;
+}
+
+.collapse-trigger-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: .6rem;
+  min-width: 0;
+}
+
+.collapse-summary {
+  font-size: .78rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 26rem;
+}
+
+.collapse-chevron {
+  font-size: .78rem;
+  color: var(--muted);
+  transition: transform .18s ease;
+  flex: none;
+}
+
+.collapse-panel[data-open="true"] .collapse-chevron {
+  transform: rotate(180deg);
+  color: var(--primary);
+}
+
+.collapse-body {
+  padding: .85rem .95rem .95rem;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.cargo-inline-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, .85fr) minmax(0, .95fr) minmax(0, 1.15fr) auto;
+  gap: .6rem;
+  align-items: end;
+  padding: .55rem .65rem;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  background: var(--surface-alt);
+}
+
+@media (max-width: 960px) {
+  .collapse-summary {
+    display: none;
+  }
+  .cargo-inline-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @keyframes isoj-spin {
   to { transform: rotate(360deg); }
 }

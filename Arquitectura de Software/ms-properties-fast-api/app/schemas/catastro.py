@@ -1,31 +1,90 @@
 from datetime import date
 from decimal import Decimal
+import re
 from typing import Literal
 from uuid import UUID
 from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
+TipoEntidadCodigo = Literal['ETAPA', 'MANZANA', 'BLOQUE', 'PISO', 'CASA', 'DEPARTAMENTO']
+
+PREFIJOS_CODIGO: dict[str, str] = {
+    'ETAPA': 'ETP',
+    'MANZANA': 'MZN',
+    'BLOQUE': 'BLQ',
+    'PISO': 'PIS',
+    'CASA': 'CAS',
+    'DEPARTAMENTO': 'DEP',
+}
+
+ETIQUETAS_ENTIDAD: dict[str, str] = {
+    'ETAPA': 'Etapa',
+    'MANZANA': 'Manzana',
+    'BLOQUE': 'Bloque',
+    'PISO': 'Piso',
+    'CASA': 'Casa',
+    'DEPARTAMENTO': 'Departamento',
+}
+
+
+def validar_formato_codigo(tipo: str, codigo: str) -> str:
+    prefijo = PREFIJOS_CODIGO[tipo]
+    limpio = codigo.strip().upper()
+    if not re.fullmatch(rf'{prefijo}-\d{{3}}', limpio) or limpio == f'{prefijo}-000':
+        raise ValueError(
+            f'El código de {tipo} debe seguir la regla de negocio {prefijo}-000 (ej. {prefijo}-001)'
+        )
+    return limpio
+
 
 class ViviendaNueva(BaseModel):
-    codigo: str = Field(min_length=1, max_length=50)
+    codigo: str | None = Field(default=None, max_length=50)
     tipo: Literal['CASA', 'DEPARTAMENTO']
-    ubicacion: str = Field(min_length=1, max_length=200)
+    ubicacion: str | None = Field(default=None, max_length=200)
     area_m2: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
     alicuota_pct: Decimal = Field(ge=0, le=100, max_digits=7, decimal_places=4)
     sector_id: UUID | None = None
 
+    @model_validator(mode='after')
+    def normalizar(self):
+        if self.codigo is not None:
+            limpio = self.codigo.strip().upper()
+            self.codigo = validar_formato_codigo(self.tipo, limpio) if limpio else None
+        if self.ubicacion is not None:
+            self.ubicacion = self.ubicacion.strip() or None
+        return self
+
+
+class ViviendasMasivasNueva(BaseModel):
+    sector_id: UUID
+    cantidad: int = Field(ge=1, le=200)
+    area_m2: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
+    alicuota_pct: Decimal = Field(ge=0, le=100, max_digits=7, decimal_places=4)
+    ubicacion_base: str | None = Field(default=None, max_length=150)
+
+    @model_validator(mode='after')
+    def normalizar(self):
+        if self.ubicacion_base is not None:
+            self.ubicacion_base = self.ubicacion_base.strip() or None
+        return self
+
 
 class SectorNuevo(BaseModel):
-    tipo: Literal['ETAPA', 'MANZANA', 'BLOQUE']
-    codigo: str = Field(min_length=1, max_length=50)
-    nombre: str = Field(min_length=1, max_length=150)
+    tipo: Literal['ETAPA', 'MANZANA', 'BLOQUE', 'PISO']
+    codigo: str | None = Field(default=None, max_length=50)
+    nombre: str | None = Field(default=None, max_length=150)
     padre_id: UUID | None = None
+    descripcion: str | None = Field(default=None, max_length=700)
+    numero_nivel: int | None = Field(default=None, ge=-20, le=200)
 
     @model_validator(mode='after')
     def texto_no_vacio(self):
-        self.codigo = self.codigo.strip().upper()
-        self.nombre = self.nombre.strip()
-        if not self.codigo or not self.nombre:
-            raise ValueError('El código y nombre son obligatorios')
+        if self.codigo is not None:
+            limpio = self.codigo.strip().upper()
+            self.codigo = validar_formato_codigo(self.tipo, limpio) if limpio else None
+        if self.nombre is not None:
+            self.nombre = self.nombre.strip() or None
+        if self.descripcion is not None:
+            self.descripcion = self.descripcion.strip() or None
         return self
 
 
@@ -169,7 +228,8 @@ class Cancelacion(BaseModel):
 
     @model_validator(mode='after')
     def motivo_no_vacio(self):
-        if not self.motivo.strip(): raise ValueError('El motivo es obligatorio')
+        if not self.motivo.strip():
+            raise ValueError('El motivo es obligatorio')
         return self
 
 

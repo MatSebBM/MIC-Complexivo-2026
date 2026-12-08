@@ -11,7 +11,7 @@ type Proyecto = {
   representante_legal: string;
   reglamento: string;
   tipo_proyecto: 'CONJUNTO' | 'CONDOMINIO';
-  tipo_desarrollo: 'HORIZONTAL' | 'VERTICAL';
+  tipo_desarrollo: 'HORIZONTAL' | 'VERTICAL' | 'MIXTO';
   regimen_propiedad: string;
 };
 type Cargo = {
@@ -89,6 +89,8 @@ const errorTexto = (error: unknown) => {
   return 'No se pudo completar la operación.';
 };
 
+type ParamSection = 'cobro' | 'asamblea' | 'numeracion' | 'cargos';
+
 export function ConfiguracionView() {
   const { user } = useAuth();
   const esAdmin = user?.roles.includes('ADMIN') ?? false;
@@ -101,6 +103,11 @@ export function ConfiguracionView() {
   const [cargando, setCargando] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [mensaje, setMensaje] = useState<{ tipo: 'success' | 'danger'; texto: string } | null>(null);
+  const [openSection, setOpenSection] = useState<ParamSection | null>('cobro');
+
+  const toggleSection = (section: ParamSection) => {
+    setOpenSection((prev) => (prev === section ? null : section));
+  };
 
   const cargar = useCallback(async () => {
     setCargando(true);
@@ -155,6 +162,16 @@ export function ConfiguracionView() {
 
   const guardarParametros = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (!vigencia) {
+      setOpenSection('cobro');
+      setMensaje({ tipo: 'danger', texto: 'Indique la fecha de vigencia antes de registrar la versión.' });
+      return;
+    }
+    if (parametros.cargos.some((c) => !c.nombre.trim())) {
+      setOpenSection('cargos');
+      setMensaje({ tipo: 'danger', texto: 'Todos los cargos del directorio deben tener un nombre.' });
+      return;
+    }
     setGuardando(true);
     setMensaje(null);
     try {
@@ -249,9 +266,15 @@ export function ConfiguracionView() {
                 <form onSubmit={guardarProyecto}>
                   <div className="card-header-bar">
                     <h2>Datos generales</h2>
+                    {esAdmin && (
+                      <button type="submit" className="button primary session-button" disabled={guardando}>
+                        <i className="pi pi-save" aria-hidden="true" />
+                        Guardar datos
+                      </button>
+                    )}
                   </div>
                   {(!['CONJUNTO', 'CONDOMINIO'].includes(proyecto.tipo_proyecto) ||
-                    !['HORIZONTAL', 'VERTICAL'].includes(proyecto.tipo_desarrollo)) && (
+                    !['HORIZONTAL', 'VERTICAL', 'MIXTO'].includes(proyecto.tipo_desarrollo)) && (
                     <div className="alert-banner warning">
                       <i className="pi pi-exclamation-triangle" aria-hidden="true" />
                       <span className="alert-body">
@@ -259,7 +282,7 @@ export function ConfiguracionView() {
                       </span>
                     </div>
                   )}
-                  <fieldset disabled={!esAdmin || guardando} className="form-grid-2">
+                  <fieldset disabled={!esAdmin || guardando} className="form-grid-3">
                     {input('Nombre', proyecto.nombre, (v) => setProyecto({ ...proyecto, nombre: v }))}
                     {input('Dirección', proyecto.direccion, (v) => setProyecto({ ...proyecto, direccion: v }))}
                     {input('Representante legal', proyecto.representante_legal, (v) =>
@@ -296,32 +319,25 @@ export function ConfiguracionView() {
                           })
                         }
                       >
-                        {!['HORIZONTAL', 'VERTICAL'].includes(proyecto.tipo_desarrollo) && (
+                        {!['HORIZONTAL', 'VERTICAL', 'MIXTO'].includes(proyecto.tipo_desarrollo) && (
                           <option value={proyecto.tipo_desarrollo} disabled>
                             Valor heredado: {proyecto.tipo_desarrollo || 'sin definir'}
                           </option>
                         )}
-                        <option value="HORIZONTAL">Horizontal</option>
-                        <option value="VERTICAL">Vertical</option>
+                        <option value="HORIZONTAL">Horizontal (Casas)</option>
+                        <option value="VERTICAL">Vertical (Edificios / Pisos)</option>
+                        <option value="MIXTO">Mixto (Casas y Edificios)</option>
                       </select>
                     </label>
                     <label className="crud-field form-grid-span-full">
                       Reglamento vigente
                       <textarea
                         required
-                        rows={3}
+                        rows={2}
                         value={proyecto.reglamento}
                         onChange={(e) => setProyecto({ ...proyecto, reglamento: e.target.value })}
                       />
                     </label>
-                    {esAdmin && (
-                      <div className="form-grid-span-full" style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                        <button type="submit" className="button primary session-button" disabled={guardando}>
-                          <i className="pi pi-save" aria-hidden="true" />
-                          Guardar datos
-                        </button>
-                      </div>
-                    )}
                   </fieldset>
                 </form>
               ),
@@ -342,224 +358,331 @@ export function ConfiguracionView() {
                               Los cambios posteriores a la primera versión rigen desde el primer día de un mes futuro.
                             </p>
                           </div>
+                          {esAdmin && (
+                            <button type="submit" className="button primary session-button" disabled={guardando}>
+                              <i className="pi pi-save" aria-hidden="true" />
+                              Registrar versión
+                            </button>
+                          )}
                         </div>
-                        <fieldset disabled={!esAdmin || guardando} className="form-grid-2">
-                          {input('Vigente desde', vigencia, setVigencia, 'date')}
-                          {input(
-                            'Día límite de pago',
-                            parametros.cobro.dia_limite,
-                            (v) => setParametros({ ...parametros, cobro: { ...parametros.cobro, dia_limite: Number(v) } }),
-                            'number',
-                            { min: 1, max: 31 },
-                          )}
-                          <label className="crud-field">
-                            Tipo de mora
-                            <select
-                              value={parametros.cobro.tipo_mora}
-                              onChange={(e) =>
-                                setParametros({
-                                  ...parametros,
-                                  cobro: { ...parametros.cobro, tipo_mora: e.target.value as Parametros['cobro']['tipo_mora'] },
-                                })
-                              }
-                            >
-                              <option value="INTERES">Interés</option>
-                              <option value="PORCENTAJE">Porcentaje</option>
-                            </select>
-                          </label>
-                          {input(
-                            parametros.cobro.tipo_mora === 'INTERES'
-                              ? 'Tasa anual de interés (%)'
-                              : 'Multa por mora (%)',
-                            parametros.cobro.valor_mora,
-                            (v) => setParametros({ ...parametros, cobro: { ...parametros.cobro, valor_mora: Number(v) } }),
-                            'number',
-                            { min: 0, step: 'any' },
-                          )}
-                          {input(
-                            'Fondo de reserva (%)',
-                            parametros.cobro.fondo_reserva_pct,
-                            (v) =>
-                              setParametros({
-                                ...parametros,
-                                cobro: { ...parametros.cobro, fondo_reserva_pct: Number(v) },
-                              }),
-                            'number',
-                            { min: 0, max: 100, step: 'any' },
-                          )}
-                          {input(
-                            'Periodicidad de asamblea (meses)',
-                            parametros.asamblea.periodicidad_meses,
-                            (v) =>
-                              setParametros({
-                                ...parametros,
-                                asamblea: { ...parametros.asamblea, periodicidad_meses: Number(v) },
-                              }),
-                            'number',
-                            { min: 1 },
-                          )}
-                          {input(
-                            'Convocatoria (días)',
-                            parametros.asamblea.plazo_convocatoria_dias,
-                            (v) =>
-                              setParametros({
-                                ...parametros,
-                                asamblea: { ...parametros.asamblea, plazo_convocatoria_dias: Number(v) },
-                              }),
-                            'number',
-                            { min: 0 },
-                          )}
-                          {input(
-                            'Quórum (%)',
-                            parametros.asamblea.quorum_pct,
-                            (v) =>
-                              setParametros({
-                                ...parametros,
-                                asamblea: { ...parametros.asamblea, quorum_pct: Number(v) },
-                              }),
-                            'number',
-                            { min: 0, max: 100, step: 'any' },
-                          )}
-                          {input(
-                            'Segunda convocatoria (minutos)',
-                            parametros.asamblea.segunda_convocatoria_minutos,
-                            (v) =>
-                              setParametros({
-                                ...parametros,
-                                asamblea: { ...parametros.asamblea, segunda_convocatoria_minutos: Number(v) },
-                              }),
-                            'number',
-                            { min: 0 },
-                          )}
-                          <label className="crud-field">
-                            Forma de voto
-                            <select
-                              value={parametros.asamblea.voto}
-                              onChange={(e) =>
-                                setParametros({
-                                  ...parametros,
-                                  asamblea: { ...parametros.asamblea, voto: e.target.value as Parametros['asamblea']['voto'] },
-                                })
-                              }
-                            >
-                              <option value="PERSONA">Por persona</option>
-                              <option value="ALICUOTA">Por alícuota</option>
-                            </select>
-                          </label>
-                          {(['recibo', 'egreso', 'cheque'] as const).map((tipo) => {
-                            const key = `numero_inicial_${tipo}` as const;
-                            return (
-                              <React.Fragment key={key}>
-                                {input(
-                                  `Número inicial de ${tipo}`,
-                                  parametros[key],
-                                  (v) => setParametros({ ...parametros, [key]: Number(v) }),
-                                  'number',
-                                  { min: 1 },
-                                )}
-                              </React.Fragment>
-                            );
-                          })}
 
-                          <div className="form-grid-span-full" style={{ marginTop: '.5rem' }}>
-                            <h3>Cargos del directorio</h3>
-                            <div className="form-grid">
-                              {parametros.cargos.map((cargo, index) => {
-                                const actualizar = (c: Cargo) =>
-                                  setParametros({
-                                    ...parametros,
-                                    cargos: parametros.cargos.map((item, i) => (i === index ? c : item)),
-                                  });
-                                return (
-                                  <div className="sub-panel form-grid-2" key={index}>
-                                    {input('Cargo', cargo.nombre, (v) => actualizar({ ...cargo, nombre: v }))}
-                                    {input(
-                                      'Límite de gasto',
-                                      cargo.limite_gasto,
-                                      (v) => actualizar({ ...cargo, limite_gasto: Number(v) }),
-                                      'number',
-                                      { min: 0, step: 'any' },
-                                    )}
-                                    <label className="crud-field">
-                                      Asignación
-                                      <select
-                                        value={cargo.asignacion}
-                                        onChange={(e) =>
-                                          actualizar({ ...cargo, asignacion: e.target.value as Cargo['asignacion'] })
-                                        }
-                                      >
-                                        <option value="ELECCION">Elección</option>
-                                        <option value="TURNO">Turno</option>
-                                      </select>
-                                    </label>
-                                    <label className="crud-field">
-                                      Unidad del límite
-                                      <select
-                                        value={cargo.unidad_limite}
-                                        onChange={(e) =>
-                                          actualizar({
-                                            ...cargo,
-                                            unidad_limite: e.target.value as Cargo['unidad_limite'],
+                        <div className="collapse-stack">
+                          {/* 1. Vigencia, cobro y mora */}
+                          <section className="collapse-panel" data-open={openSection === 'cobro'}>
+                            <button
+                              type="button"
+                              className="collapse-trigger"
+                              aria-expanded={openSection === 'cobro'}
+                              onClick={() => toggleSection('cobro')}
+                            >
+                              <span className="collapse-trigger-title">
+                                <i className="pi pi-wallet" aria-hidden="true" />
+                                Vigencia, cobro y mora
+                              </span>
+                              <span className="collapse-trigger-meta">
+                                <span className="collapse-summary">
+                                  Desde {vigencia} · Día límite {parametros.cobro.dia_limite} · Mora {parametros.cobro.valor_mora}% · Reserva {parametros.cobro.fondo_reserva_pct}%
+                                </span>
+                                <i className="pi pi-chevron-down collapse-chevron" aria-hidden="true" />
+                              </span>
+                            </button>
+                            {openSection === 'cobro' && (
+                              <div className="collapse-body">
+                                <fieldset disabled={!esAdmin || guardando} className="form-grid-3">
+                                  {input('Vigente desde', vigencia, setVigencia, 'date')}
+                                  {input(
+                                    'Día límite de pago',
+                                    parametros.cobro.dia_limite,
+                                    (v) =>
+                                      setParametros({ ...parametros, cobro: { ...parametros.cobro, dia_limite: Number(v) } }),
+                                    'number',
+                                    { min: 1, max: 31 },
+                                  )}
+                                  <label className="crud-field">
+                                    Tipo de mora
+                                    <select
+                                      value={parametros.cobro.tipo_mora}
+                                      onChange={(e) =>
+                                        setParametros({
+                                          ...parametros,
+                                          cobro: { ...parametros.cobro, tipo_mora: e.target.value as Parametros['cobro']['tipo_mora'] },
+                                        })
+                                      }
+                                    >
+                                      <option value="INTERES">Interés</option>
+                                      <option value="PORCENTAJE">Porcentaje</option>
+                                    </select>
+                                  </label>
+                                  {input(
+                                    parametros.cobro.tipo_mora === 'INTERES'
+                                      ? 'Tasa anual de interés (%)'
+                                      : 'Multa por mora (%)',
+                                    parametros.cobro.valor_mora,
+                                    (v) =>
+                                      setParametros({ ...parametros, cobro: { ...parametros.cobro, valor_mora: Number(v) } }),
+                                    'number',
+                                    { min: 0, step: 'any' },
+                                  )}
+                                  {input(
+                                    'Fondo de reserva (%)',
+                                    parametros.cobro.fondo_reserva_pct,
+                                    (v) =>
+                                      setParametros({
+                                        ...parametros,
+                                        cobro: { ...parametros.cobro, fondo_reserva_pct: Number(v) },
+                                      }),
+                                    'number',
+                                    { min: 0, max: 100, step: 'any' },
+                                  )}
+                                </fieldset>
+                              </div>
+                            )}
+                          </section>
+
+                          {/* 2. Asamblea y quórum */}
+                          <section className="collapse-panel" data-open={openSection === 'asamblea'}>
+                            <button
+                              type="button"
+                              className="collapse-trigger"
+                              aria-expanded={openSection === 'asamblea'}
+                              onClick={() => toggleSection('asamblea')}
+                            >
+                              <span className="collapse-trigger-title">
+                                <i className="pi pi-users" aria-hidden="true" />
+                                Asamblea y quórum
+                              </span>
+                              <span className="collapse-trigger-meta">
+                                <span className="collapse-summary">
+                                  Cada {parametros.asamblea.periodicidad_meses} meses · Quórum {parametros.asamblea.quorum_pct}% · {parametros.asamblea.voto === 'ALICUOTA' ? 'Por alícuota' : 'Por persona'}
+                                </span>
+                                <i className="pi pi-chevron-down collapse-chevron" aria-hidden="true" />
+                              </span>
+                            </button>
+                            {openSection === 'asamblea' && (
+                              <div className="collapse-body">
+                                <fieldset disabled={!esAdmin || guardando} className="form-grid-3">
+                                  {input(
+                                    'Periodicidad de asamblea (meses)',
+                                    parametros.asamblea.periodicidad_meses,
+                                    (v) =>
+                                      setParametros({
+                                        ...parametros,
+                                        asamblea: { ...parametros.asamblea, periodicidad_meses: Number(v) },
+                                      }),
+                                    'number',
+                                    { min: 1 },
+                                  )}
+                                  {input(
+                                    'Convocatoria (días)',
+                                    parametros.asamblea.plazo_convocatoria_dias,
+                                    (v) =>
+                                      setParametros({
+                                        ...parametros,
+                                        asamblea: { ...parametros.asamblea, plazo_convocatoria_dias: Number(v) },
+                                      }),
+                                    'number',
+                                    { min: 0 },
+                                  )}
+                                  {input(
+                                    'Quórum (%)',
+                                    parametros.asamblea.quorum_pct,
+                                    (v) =>
+                                      setParametros({
+                                        ...parametros,
+                                        asamblea: { ...parametros.asamblea, quorum_pct: Number(v) },
+                                      }),
+                                    'number',
+                                    { min: 0, max: 100, step: 'any' },
+                                  )}
+                                  {input(
+                                    'Segunda convocatoria (minutos)',
+                                    parametros.asamblea.segunda_convocatoria_minutos,
+                                    (v) =>
+                                      setParametros({
+                                        ...parametros,
+                                        asamblea: { ...parametros.asamblea, segunda_convocatoria_minutos: Number(v) },
+                                      }),
+                                    'number',
+                                    { min: 0 },
+                                  )}
+                                  <label className="crud-field">
+                                    Forma de voto
+                                    <select
+                                      value={parametros.asamblea.voto}
+                                      onChange={(e) =>
+                                        setParametros({
+                                          ...parametros,
+                                          asamblea: { ...parametros.asamblea, voto: e.target.value as Parametros['asamblea']['voto'] },
+                                        })
+                                      }
+                                    >
+                                      <option value="PERSONA">Por persona</option>
+                                      <option value="ALICUOTA">Por alícuota</option>
+                                    </select>
+                                  </label>
+                                </fieldset>
+                              </div>
+                            )}
+                          </section>
+
+                          {/* 3. Numeración inicial de documentos */}
+                          <section className="collapse-panel" data-open={openSection === 'numeracion'}>
+                            <button
+                              type="button"
+                              className="collapse-trigger"
+                              aria-expanded={openSection === 'numeracion'}
+                              onClick={() => toggleSection('numeracion')}
+                            >
+                              <span className="collapse-trigger-title">
+                                <i className="pi pi-hashtag" aria-hidden="true" />
+                                Numeración inicial de documentos
+                              </span>
+                              <span className="collapse-trigger-meta">
+                                <span className="collapse-summary">
+                                  Recibo #{parametros.numero_inicial_recibo} · Egreso #{parametros.numero_inicial_egreso} · Cheque #{parametros.numero_inicial_cheque}
+                                </span>
+                                <i className="pi pi-chevron-down collapse-chevron" aria-hidden="true" />
+                              </span>
+                            </button>
+                            {openSection === 'numeracion' && (
+                              <div className="collapse-body">
+                                <fieldset disabled={!esAdmin || guardando} className="form-grid-3">
+                                  {(['recibo', 'egreso', 'cheque'] as const).map((tipo) => {
+                                    const key = `numero_inicial_${tipo}` as const;
+                                    return (
+                                      <React.Fragment key={key}>
+                                        {input(
+                                          `Número inicial de ${tipo}`,
+                                          parametros[key],
+                                          (v) => setParametros({ ...parametros, [key]: Number(v) }),
+                                          'number',
+                                          { min: 1 },
+                                        )}
+                                      </React.Fragment>
+                                    );
+                                  })}
+                                </fieldset>
+                              </div>
+                            )}
+                          </section>
+
+                          {/* 4. Cargos del directorio */}
+                          <section className="collapse-panel" data-open={openSection === 'cargos'}>
+                            <button
+                              type="button"
+                              className="collapse-trigger"
+                              aria-expanded={openSection === 'cargos'}
+                              onClick={() => toggleSection('cargos')}
+                            >
+                              <span className="collapse-trigger-title">
+                                <i className="pi pi-briefcase" aria-hidden="true" />
+                                Cargos del directorio
+                              </span>
+                              <span className="collapse-trigger-meta">
+                                <span className="status-badge primary">
+                                  {parametros.cargos.length} {parametros.cargos.length === 1 ? 'cargo' : 'cargos'}
+                                </span>
+                                <i className="pi pi-chevron-down collapse-chevron" aria-hidden="true" />
+                              </span>
+                            </button>
+                            {openSection === 'cargos' && (
+                              <div className="collapse-body">
+                                <fieldset disabled={!esAdmin || guardando} className="form-grid">
+                                  {parametros.cargos.map((cargo, index) => {
+                                    const actualizar = (c: Cargo) =>
+                                      setParametros({
+                                        ...parametros,
+                                        cargos: parametros.cargos.map((item, i) => (i === index ? c : item)),
+                                      });
+                                    return (
+                                      <div className="cargo-inline-row" key={index}>
+                                        {input('Cargo', cargo.nombre, (v) => actualizar({ ...cargo, nombre: v }))}
+                                        {input(
+                                          'Límite de gasto',
+                                          cargo.limite_gasto,
+                                          (v) => actualizar({ ...cargo, limite_gasto: Number(v) }),
+                                          'number',
+                                          { min: 0, step: 'any' },
+                                        )}
+                                        <label className="crud-field">
+                                          Asignación
+                                          <select
+                                            value={cargo.asignacion}
+                                            onChange={(e) =>
+                                              actualizar({ ...cargo, asignacion: e.target.value as Cargo['asignacion'] })
+                                            }
+                                          >
+                                            <option value="ELECCION">Elección</option>
+                                            <option value="TURNO">Turno</option>
+                                          </select>
+                                        </label>
+                                        <label className="crud-field">
+                                          Unidad del límite
+                                          <select
+                                            value={cargo.unidad_limite}
+                                            onChange={(e) =>
+                                              actualizar({
+                                                ...cargo,
+                                                unidad_limite: e.target.value as Cargo['unidad_limite'],
+                                              })
+                                            }
+                                          >
+                                            <option value="SALARIOS_BASICOS">Salarios básicos</option>
+                                            <option value="ALICUOTAS">Alícuotas</option>
+                                          </select>
+                                        </label>
+                                        {esAdmin && parametros.cargos.length > 1 ? (
+                                          <button
+                                            type="button"
+                                            className="button compact danger"
+                                            title="Quitar cargo"
+                                            onClick={() =>
+                                              setParametros({
+                                                ...parametros,
+                                                cargos: parametros.cargos.filter((_, i) => i !== index),
+                                              })
+                                            }
+                                          >
+                                            <i className="pi pi-trash" aria-hidden="true" />
+                                            Quitar
+                                          </button>
+                                        ) : (
+                                          <span />
+                                        )}
+                                      </div>
+                                    );
+                                  })}
+
+                                  {esAdmin && (
+                                    <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                                      <button
+                                        type="button"
+                                        className="button compact"
+                                        onClick={() =>
+                                          setParametros({
+                                            ...parametros,
+                                            cargos: [
+                                              ...parametros.cargos,
+                                              {
+                                                nombre: '',
+                                                asignacion: 'ELECCION',
+                                                limite_gasto: 0,
+                                                unidad_limite: 'SALARIOS_BASICOS',
+                                              },
+                                            ],
                                           })
                                         }
                                       >
-                                        <option value="SALARIOS_BASICOS">Salarios básicos</option>
-                                        <option value="ALICUOTAS">Alícuotas</option>
-                                      </select>
-                                    </label>
-                                    {esAdmin && parametros.cargos.length > 1 && (
-                                      <div className="form-grid-span-full" style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                                        <button
-                                          type="button"
-                                          className="button compact danger"
-                                          onClick={() =>
-                                            setParametros({
-                                              ...parametros,
-                                              cargos: parametros.cargos.filter((_, i) => i !== index),
-                                            })
-                                          }
-                                        >
-                                          <i className="pi pi-trash" aria-hidden="true" />
-                                          Quitar
-                                        </button>
-                                      </div>
-                                    )}
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          </div>
-
-                          {esAdmin && (
-                            <div className="form-grid-span-full toolbar-actions" style={{ justifyContent: 'flex-end', marginTop: '.5rem' }}>
-                              <button
-                                type="button"
-                                className="button session-button"
-                                onClick={() =>
-                                  setParametros({
-                                    ...parametros,
-                                    cargos: [
-                                      ...parametros.cargos,
-                                      {
-                                        nombre: '',
-                                        asignacion: 'ELECCION',
-                                        limite_gasto: 0,
-                                        unidad_limite: 'SALARIOS_BASICOS',
-                                      },
-                                    ],
-                                  })
-                                }
-                              >
-                                <i className="pi pi-plus" aria-hidden="true" />
-                                Agregar cargo
-                              </button>
-                              <button type="submit" className="button primary session-button" disabled={guardando}>
-                                <i className="pi pi-save" aria-hidden="true" />
-                                Registrar versión
-                              </button>
-                            </div>
-                          )}
-                        </fieldset>
+                                        <i className="pi pi-plus" aria-hidden="true" />
+                                        Agregar cargo
+                                      </button>
+                                    </div>
+                                  )}
+                                </fieldset>
+                              </div>
+                            )}
+                          </section>
+                        </div>
                       </form>
                     ),
                   },

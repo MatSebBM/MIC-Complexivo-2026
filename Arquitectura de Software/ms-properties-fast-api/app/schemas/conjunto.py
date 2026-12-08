@@ -10,7 +10,7 @@ class DatosProyecto(BaseModel):
     representante_legal: str = Field(min_length=1, max_length=150)
     reglamento: str = Field(min_length=1)
     tipo_proyecto: Literal['CONJUNTO', 'CONDOMINIO']
-    tipo_desarrollo: Literal['HORIZONTAL', 'VERTICAL']
+    tipo_desarrollo: Literal['HORIZONTAL', 'VERTICAL', 'MIXTO']
     regimen_propiedad: str = Field(min_length=1, max_length=50)
 
 

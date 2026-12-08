@@ -2,27 +2,18 @@ import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { SectionTabs } from '../components/SectionTabs';
 import { TableFilters, TablePagination, useTableControls } from '../components/TableControls';
+import {
+  ConjuntoEstructuraPanel,
+  type SectorItem,
+  type ViviendaItem,
+} from '../components/ConjuntoEstructuraPanel';
+import { ConjuntoPlanMap } from '../components/ConjuntoPlanMap';
 import { apiClient } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { moduleAccess } from '../config/moduleAccess';
 
-type Vivienda = {
-  id: string;
-  codigo: string;
-  tipo: string;
-  ubicacion: string;
-  area_m2: string;
-  alicuota_pct: string;
-  activa: boolean;
-  sector_id: string | null;
-};
-type Sector = {
-  id: string;
-  tipo: 'ETAPA' | 'MANZANA' | 'BLOQUE';
-  codigo: string;
-  nombre: string;
-  padre_id: string | null;
-};
+type Vivienda = ViviendaItem;
+type Sector = SectorItem;
 type Persona = {
   id: string;
   identificacion: string;
@@ -63,8 +54,6 @@ const detalleError = (err: unknown) =>
     ? err.response.data.detail
     : 'No se pudo completar la operación. Verifique los datos.';
 
-const viviendaVacia = { codigo: '', tipo: 'CASA', ubicacion: '', area_m2: '', alicuota_pct: '', sector_id: '' };
-const sectorVacio = { tipo: 'ETAPA', codigo: '', nombre: '', padre_id: '' };
 const personaVacia = { identificacion: '', nombres: '', telefono: '', correo: '' };
 
 export function UnitsView() {
@@ -73,12 +62,10 @@ export function UnitsView() {
   const editaPersonas = admin || !!user?.roles.includes('SECRETARIO');
   const [viviendas, setViviendas] = useState<Vivienda[]>([]);
   const [sectores, setSectores] = useState<Sector[]>([]);
-  const [sector, setSector] = useState(sectorVacio);
   const [personas, setPersonas] = useState<Persona[]>([]);
   const [padron, setPadron] = useState<Padron[]>([]);
   const [filtroPadron, setFiltroPadron] = useState('');
   const [estadoPadron, setEstadoPadron] = useState('VIGENTE');
-  const [vivienda, setVivienda] = useState(viviendaVacia);
   const [persona, setPersona] = useState(personaVacia);
   const [titulares, setTitulares] = useState<Titular[]>([{ persona_id: '', porcentaje: '100', mandatario: false }]);
   const [seleccion, setSeleccion] = useState('');
@@ -120,10 +107,16 @@ export function UnitsView() {
 
   const nombreSector = useCallback(
     (id: string | null | undefined) => {
-      const actual = sectores.find((s) => s.id === id);
-      if (!actual) return 'Sin asignar';
-      const padre = sectores.find((s) => s.id === actual.padre_id);
-      return `${padre ? `${padre.codigo} / ` : ''}${actual.tipo} ${actual.codigo} — ${actual.nombre}`;
+      if (!id) return 'Sin asignar';
+      const partes: string[] = [];
+      let actual = sectores.find((s) => s.id === id);
+      const visitados = new Set<string>();
+      while (actual && !visitados.has(actual.id)) {
+        visitados.add(actual.id);
+        partes.unshift(`${actual.codigo} (${actual.nombre})`);
+        actual = actual.padre_id ? sectores.find((s) => s.id === actual!.padre_id) : undefined;
+      }
+      return partes.length ? partes.join(' / ') : 'Sin asignar';
     },
     [sectores],
   );
@@ -155,28 +148,12 @@ export function UnitsView() {
     }
   };
 
-  const guardarVivienda = (event: React.FormEvent) => {
-    event.preventDefault();
-    void ejecutar(async () => {
-      await apiClient.post('/catastro/viviendas', vivienda);
-      setVivienda(viviendaVacia);
-    }, 'Vivienda registrada.');
-  };
-
   const guardarPersona = (event: React.FormEvent) => {
     event.preventDefault();
     void ejecutar(async () => {
       await apiClient.post('/catastro/personas', persona);
       setPersona(personaVacia);
     }, 'Persona registrada.');
-  };
-
-  const guardarSector = (event: React.FormEvent) => {
-    event.preventDefault();
-    void ejecutar(async () => {
-      await apiClient.post('/catastro/sectores', { ...sector, padre_id: sector.padre_id || null });
-      setSector(sectorVacio);
-    }, 'Sector registrado.');
   };
 
   const guardarTitulares = (event: React.FormEvent) => {
@@ -293,7 +270,7 @@ export function UnitsView() {
           <span className="dashboard-stat-icon" aria-hidden="true">
             <i className="pi pi-th-large" />
           </span>
-          <dt>Sectores / Bloques</dt>
+          <dt>Sectores (Etapas / Mzn / Blq / Pisos)</dt>
           <dd>{sectores.length}</dd>
         </div>
         <div className="protected-card dashboard-stat">
@@ -320,7 +297,7 @@ export function UnitsView() {
               Mapa del conjunto
             </h2>
             <p className="card-subtitle">
-              Vista esquemática por sector; seleccione una vivienda para consultar sus datos. La posición no representa un plano geográfico.
+              Vista jerárquica por etapa, manzana, casas, bloques y pisos; seleccione una unidad para ver su detalle.
             </p>
           </div>
         </div>
@@ -330,49 +307,17 @@ export function UnitsView() {
             <div className="isoj-spinner" role="status" />
             <span>Cargando mapa…</span>
           </div>
-        ) : !viviendas.length ? (
-          <p>No hay viviendas registradas para mostrar.</p>
+        ) : !viviendas.length && !sectores.length ? (
+          <p>No hay estructura ni viviendas registradas para mostrar.</p>
         ) : (
           <div className="plan-split">
-            <div className="plan-map">
-              <div className="plan-grid">
-                {[
-                  ...sectores,
-                  ...(viviendas.some((v) => !v.sector_id)
-                    ? [{ id: 'sin-sector', nombre: 'Sin sector asignado', codigo: '', tipo: 'MANZANA' as const, padre_id: null }]
-                    : []),
-                ].map((s) => {
-                  const unidades = viviendas.filter((v) => (v.sector_id || 'sin-sector') === s.id);
-                  if (!unidades.length) return null;
-                  return (
-                    <section key={s.id} className="plan-parcel plan-manzanas">
-                      <h3 className="plan-sector-title">
-                        <i className={`pi ${s.tipo === 'BLOQUE' ? 'pi-building' : 'pi-th-large'}`} aria-hidden="true" />
-                        {s.nombre}
-                      </h3>
-                      <div className="plan-units-grid">
-                        {unidades.map((v) => (
-                          <button
-                            key={v.id}
-                            type="button"
-                            className="plan-parcel-button"
-                            data-inactive={!v.activa || undefined}
-                            onClick={() => setMapaSeleccion(v.id)}
-                            aria-pressed={mapaSeleccion === v.id}
-                          >
-                            <i className={`pi ${v.tipo === 'CASA' ? 'pi-home' : 'pi-building'}`} aria-hidden="true" />
-                            <span>
-                              <small>{v.tipo === 'CASA' ? 'Casa' : 'Depto.'}</small>
-                              <strong>{v.codigo}</strong>
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    </section>
-                  );
-                })}
-              </div>
-            </div>
+            <ConjuntoPlanMap
+              conjuntoNombre={user?.activeConjunto?.nombre}
+              sectores={sectores}
+              viviendas={viviendas}
+              selectedId={mapaSeleccion}
+              onSelect={setMapaSeleccion}
+            />
 
             <div className="sub-panel">
               {selectedMapUnit ? (
@@ -382,7 +327,7 @@ export function UnitsView() {
                   </h3>
                   <dl className="profile-details">
                     <div>
-                      <dt>Sector</dt>
+                      <dt>Ruta jerárquica</dt>
                       <dd>{nombreSector(selectedMapUnit.sector_id)}</dd>
                     </div>
                     <div>
@@ -466,7 +411,7 @@ export function UnitsView() {
                           <tr>
                             <th scope="col">Código</th>
                             <th scope="col">Tipo</th>
-                            <th scope="col">Sector</th>
+                            <th scope="col">Ruta / Sector</th>
                             <th scope="col">Ubicación</th>
                             <th scope="col">Área</th>
                             <th scope="col">Alícuota</th>
@@ -476,82 +421,89 @@ export function UnitsView() {
                           </tr>
                         </thead>
                         <tbody>
-                          {viviendasTable.rows.map((v) => (
-                            <tr key={v.id}>
-                              <td>
-                                <strong>{v.codigo}</strong>
-                              </td>
-                              <td>
-                                <span className="status-badge">{v.tipo}</span>
-                              </td>
-                              <td>
-                                <div>{nombreSector(v.sector_id)}</div>
-                                {admin && v.activa && !v.sector_id && (
-                                  <select
-                                    aria-label={`Asignar sector a ${v.codigo}`}
-                                    defaultValue=""
-                                    disabled={busy}
-                                    style={{
-                                      marginTop: '.3rem',
-                                      padding: '.25rem .45rem',
-                                      border: '1px solid var(--control-line)',
-                                      borderRadius: '.4rem',
-                                      background: 'var(--surface)',
-                                      color: 'var(--text)',
-                                      fontSize: '.8rem',
-                                    }}
-                                    onChange={(e) => {
-                                      if (e.target.value) {
-                                        void ejecutar(
-                                          () =>
-                                            apiClient.patch(`/catastro/viviendas/${v.id}/sector`, {
-                                              sector_id: e.target.value,
-                                            }),
-                                          'Sector asignado.',
-                                        );
-                                      }
-                                    }}
-                                  >
-                                    <option value="">Asignar sector</option>
-                                    {sectores.map((s) => (
-                                      <option key={s.id} value={s.id}>
-                                        {nombreSector(s.id)}
+                          {viviendasTable.rows.map((v) => {
+                            const sectoresCompatibles = sectores.filter((s) =>
+                              v.tipo === 'CASA' ? s.tipo === 'MANZANA' : s.tipo === 'PISO',
+                            );
+                            return (
+                              <tr key={v.id}>
+                                <td>
+                                  <code>{v.codigo}</code>
+                                </td>
+                                <td>
+                                  <span className="status-badge">{v.tipo}</span>
+                                </td>
+                                <td>
+                                  <div>{nombreSector(v.sector_id)}</div>
+                                  {admin && v.activa && !v.sector_id && (
+                                    <select
+                                      aria-label={`Asignar sector a ${v.codigo}`}
+                                      defaultValue=""
+                                      disabled={busy}
+                                      style={{
+                                        marginTop: '.3rem',
+                                        padding: '.25rem .45rem',
+                                        border: '1px solid var(--control-line)',
+                                        borderRadius: '.4rem',
+                                        background: 'var(--surface)',
+                                        color: 'var(--text)',
+                                        fontSize: '.8rem',
+                                      }}
+                                      onChange={(e) => {
+                                        if (e.target.value) {
+                                          void ejecutar(
+                                            () =>
+                                              apiClient.patch(`/catastro/viviendas/${v.id}/sector`, {
+                                                sector_id: e.target.value,
+                                              }),
+                                            'Sector asignado.',
+                                          );
+                                        }
+                                      }}
+                                    >
+                                      <option value="">
+                                        {v.tipo === 'CASA' ? 'Asignar manzana' : 'Asignar piso'}
                                       </option>
-                                    ))}
-                                  </select>
-                                )}
-                              </td>
-                              <td>{v.ubicacion}</td>
-                              <td>{v.area_m2} m²</td>
-                              <td>
-                                <code>{v.alicuota_pct} %</code>
-                              </td>
-                              <td className="table-actions">
-                                <div className="role-actions">
-                                  <button
-                                    type="button"
-                                    className="button compact"
-                                    onClick={() => void verHistorial(v.id)}
-                                  >
-                                    <i className="pi pi-history" aria-hidden="true" />
-                                    Historial
-                                  </button>
-                                  {admin && v.activa && (
+                                      {sectoresCompatibles.map((s) => (
+                                        <option key={s.id} value={s.id}>
+                                          {nombreSector(s.id)}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  )}
+                                </td>
+                                <td>{v.ubicacion}</td>
+                                <td>{v.area_m2} m²</td>
+                                <td>
+                                  <code>{v.alicuota_pct} %</code>
+                                </td>
+                                <td className="table-actions">
+                                  <div className="role-actions">
                                     <button
                                       type="button"
-                                      className="button icon-button danger-icon"
-                                      title="Deshabilitar vivienda"
-                                      aria-label={`Deshabilitar ${v.codigo}`}
-                                      disabled={busy}
-                                      onClick={() => void deshabilitar(v)}
+                                      className="button compact"
+                                      onClick={() => void verHistorial(v.id)}
                                     >
-                                      <i className="pi pi-ban" aria-hidden="true" />
+                                      <i className="pi pi-history" aria-hidden="true" />
+                                      Historial
                                     </button>
-                                  )}
-                                </div>
-                              </td>
-                            </tr>
-                          ))}
+                                    {admin && v.activa && (
+                                      <button
+                                        type="button"
+                                        className="button icon-button danger-icon"
+                                        title="Deshabilitar vivienda"
+                                        aria-label={`Deshabilitar ${v.codigo}`}
+                                        disabled={busy}
+                                        onClick={() => void deshabilitar(v)}
+                                      >
+                                        <i className="pi pi-ban" aria-hidden="true" />
+                                      </button>
+                                    )}
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
                           {!viviendasTable.rows.length && (
                             <tr>
                               <td colSpan={7}>No hay viviendas registradas.</td>
@@ -614,150 +566,18 @@ export function UnitsView() {
                 ? [
                     {
                       id: 'create',
-                      label: 'Registrar vivienda',
-                      icon: 'pi-plus-circle',
+                      label: 'Estructura y registro',
+                      icon: 'pi-sitemap',
                       allowedRoles: moduleAccess.units.tabs.create,
                       content: (
-                        <div className="form-grid">
-                          <form className="sub-panel" onSubmit={guardarSector}>
-                            <h2>Registrar etapa, manzana o bloque</h2>
-                            <div className="form-grid-4">
-                              <label className="crud-field">
-                                Tipo
-                                <select
-                                  value={sector.tipo}
-                                  onChange={(e) => setSector({ ...sector, tipo: e.target.value, padre_id: '' })}
-                                >
-                                  <option value="ETAPA">Etapa</option>
-                                  <option value="MANZANA">Manzana</option>
-                                  <option value="BLOQUE">Bloque</option>
-                                </select>
-                              </label>
-                              <label className="crud-field">
-                                Código
-                                <input
-                                  required
-                                  maxLength={50}
-                                  value={sector.codigo}
-                                  onChange={(e) => setSector({ ...sector, codigo: e.target.value })}
-                                />
-                              </label>
-                              <label className="crud-field">
-                                Nombre
-                                <input
-                                  required
-                                  maxLength={150}
-                                  value={sector.nombre}
-                                  onChange={(e) => setSector({ ...sector, nombre: e.target.value })}
-                                />
-                              </label>
-                              <label className="crud-field">
-                                Sector superior
-                                <select
-                                  value={sector.padre_id}
-                                  onChange={(e) => setSector({ ...sector, padre_id: e.target.value })}
-                                >
-                                  <option value="">Sin sector superior</option>
-                                  {sectores
-                                    .filter(
-                                      (s) =>
-                                        (sector.tipo === 'MANZANA' && s.tipo === 'ETAPA') ||
-                                        (sector.tipo === 'BLOQUE' && ['ETAPA', 'MANZANA'].includes(s.tipo)),
-                                    )
-                                    .map((s) => (
-                                      <option key={s.id} value={s.id}>
-                                        {nombreSector(s.id)}
-                                      </option>
-                                    ))}
-                                </select>
-                              </label>
-                            </div>
-                            <div style={{ marginTop: '.85rem' }}>
-                              <button type="submit" className="button session-button" disabled={busy}>
-                                <i className="pi pi-plus" aria-hidden="true" />
-                                Registrar sector
-                              </button>
-                            </div>
-                          </form>
-
-                          <form className="sub-panel" onSubmit={guardarVivienda}>
-                            <h2>Registrar vivienda</h2>
-                            <div className="form-grid-3">
-                              <label className="crud-field">
-                                Código
-                                <input
-                                  required
-                                  maxLength={50}
-                                  value={vivienda.codigo}
-                                  onChange={(e) => setVivienda({ ...vivienda, codigo: e.target.value })}
-                                />
-                              </label>
-                              <label className="crud-field">
-                                Tipo
-                                <select
-                                  value={vivienda.tipo}
-                                  onChange={(e) => setVivienda({ ...vivienda, tipo: e.target.value })}
-                                >
-                                  <option value="CASA">Casa</option>
-                                  <option value="DEPARTAMENTO">Departamento</option>
-                                </select>
-                              </label>
-                              <label className="crud-field">
-                                Ubicación
-                                <input
-                                  required
-                                  maxLength={200}
-                                  value={vivienda.ubicacion}
-                                  onChange={(e) => setVivienda({ ...vivienda, ubicacion: e.target.value })}
-                                />
-                              </label>
-                              <label className="crud-field">
-                                Sector
-                                <select
-                                  required
-                                  value={vivienda.sector_id}
-                                  onChange={(e) => setVivienda({ ...vivienda, sector_id: e.target.value })}
-                                >
-                                  <option value="">Seleccione o registre un sector</option>
-                                  {sectores.map((s) => (
-                                    <option key={s.id} value={s.id}>
-                                      {nombreSector(s.id)}
-                                    </option>
-                                  ))}
-                                </select>
-                              </label>
-                              <label className="crud-field">
-                                Área m²
-                                <input
-                                  required
-                                  type="number"
-                                  min="0.01"
-                                  step="0.01"
-                                  value={vivienda.area_m2}
-                                  onChange={(e) => setVivienda({ ...vivienda, area_m2: e.target.value })}
-                                />
-                              </label>
-                              <label className="crud-field">
-                                Alícuota %
-                                <input
-                                  required
-                                  type="number"
-                                  min="0"
-                                  max="100"
-                                  step="0.0001"
-                                  value={vivienda.alicuota_pct}
-                                  onChange={(e) => setVivienda({ ...vivienda, alicuota_pct: e.target.value })}
-                                />
-                              </label>
-                            </div>
-                            <div style={{ marginTop: '.85rem' }}>
-                              <button type="submit" className="button primary session-button" disabled={busy}>
-                                <i className="pi pi-save" aria-hidden="true" />
-                                Registrar vivienda
-                              </button>
-                            </div>
-                          </form>
-                        </div>
+                        <ConjuntoEstructuraPanel
+                          sectores={sectores}
+                          viviendas={viviendas}
+                          alicuotaActual={total}
+                          onRefresh={cargar}
+                          onFeedback={setMensaje}
+                          onError={setError}
+                        />
                       ),
                     },
                   ]
@@ -924,7 +744,7 @@ export function UnitsView() {
                                 </td>
                                 <td>{item.ubicacion}</td>
                                 <td>
-                                  <strong>{item.vivienda_codigo}</strong>
+                                  <code>{item.vivienda_codigo}</code>
                                 </td>
                                 <td>
                                   {item.nombres} — <code>{item.identificacion}</code>

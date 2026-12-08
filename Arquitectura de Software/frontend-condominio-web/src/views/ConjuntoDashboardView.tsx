@@ -1,23 +1,15 @@
 import { useEffect, useState } from 'react';
 import { apiClient } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { ConjuntoPlanMap } from '../components/ConjuntoPlanMap';
+import type { SectorItem, ViviendaItem } from '../components/ConjuntoEstructuraPanel';
 
-type Vivienda = {
-  id: string;
-  codigo: string;
-  tipo: string;
-  ubicacion: string;
-  area_m2: string;
-  activa: boolean;
-  sector_id: string | null;
-};
-type Sector = { id: string; codigo: string; nombre: string; tipo: string; padre_id: string | null };
 type Estado = { saldoConocido: number | string; saldoCompleto: boolean };
 
 export function ConjuntoDashboardView() {
   const { user } = useAuth();
-  const [viviendas, setViviendas] = useState<Vivienda[]>([]);
-  const [sectores, setSectores] = useState<Sector[]>([]);
+  const [viviendas, setViviendas] = useState<ViviendaItem[]>([]);
+  const [sectores, setSectores] = useState<SectorItem[]>([]);
   const [seleccion, setSeleccion] = useState<string | null>(null);
   const [saldo, setSaldo] = useState<number | null>(null);
   const [saldoCompleto, setSaldoCompleto] = useState(false);
@@ -34,7 +26,10 @@ export function ConjuntoDashboardView() {
     setSeleccion(null);
     setSaldo(null);
     setSaldoEstado('inicial');
-    Promise.all([apiClient.get<Vivienda[]>('/catastro/viviendas'), apiClient.get<Sector[]>('/catastro/sectores')])
+    Promise.all([
+      apiClient.get<ViviendaItem[]>('/catastro/viviendas'),
+      apiClient.get<SectorItem[]>('/catastro/sectores'),
+    ])
       .then(([v, s]) => {
         if (vigente) {
           setViviendas(v.data);
@@ -92,16 +87,19 @@ export function ConjuntoDashboardView() {
   }, [seleccion, puedeVerSaldo, user?.activeConjunto?.id]);
 
   const vivienda = viviendas.find((v) => v.id === seleccion);
-  const grupos = sectores.map((s) => ({
-    id: s.id,
-    nombre: `${s.tipo} ${s.codigo} · ${s.nombre}`,
-    tipo: s.tipo,
-    viviendas: viviendas.filter((v) => v.sector_id === s.id),
-  }));
-  const sinSector = viviendas.filter((v) => !sectores.some((s) => s.id === v.sector_id));
-  if (sinSector.length) {
-    grupos.push({ id: 'sin-sector', nombre: 'Sin sector asignado', tipo: '', viviendas: sinSector });
-  }
+
+  const rutaSector = (sectorId: string | null) => {
+    if (!sectorId) return 'Sin sector asignado';
+    const partes: string[] = [];
+    let actual = sectores.find((s) => s.id === sectorId);
+    const visitados = new Set<string>();
+    while (actual && !visitados.has(actual.id)) {
+      visitados.add(actual.id);
+      partes.unshift(`${actual.codigo} (${actual.nombre})`);
+      actual = actual.padre_id ? sectores.find((s) => s.id === actual!.padre_id) : undefined;
+    }
+    return partes.length ? partes.join(' / ') : 'Sin sector asignado';
+  };
 
   return (
     <div className="page-stack">
@@ -113,7 +111,7 @@ export function ConjuntoDashboardView() {
           <div>
             <h1>Mapa del conjunto</h1>
             <p>
-              {user?.activeConjunto?.nombre} · Vista esquemática, no representa posiciones geográficas.
+              {user?.activeConjunto?.nombre} · Vista jerárquica esquemática (Etapa → Manzana → Casas / Bloques → Pisos).
             </p>
           </div>
         </div>
@@ -133,11 +131,7 @@ export function ConjuntoDashboardView() {
         <div className="alert-banner danger" role="alert">
           <i className="pi pi-exclamation-triangle" aria-hidden="true" />
           <span className="alert-body">{error}</span>
-          <button
-            type="button"
-            className="button compact danger"
-            onClick={() => window.location.reload()}
-          >
+          <button type="button" className="button compact danger" onClick={() => window.location.reload()}>
             <i className="pi pi-refresh" aria-hidden="true" />
             Reintentar
           </button>
@@ -149,7 +143,7 @@ export function ConjuntoDashboardView() {
           <div className="isoj-spinner" role="status" aria-label="Cargando mapa" />
           <span>Cargando mapa…</span>
         </section>
-      ) : !error && viviendas.length === 0 ? (
+      ) : !error && viviendas.length === 0 && sectores.length === 0 ? (
         <section className="protected-card empty-state">
           <i className="pi pi-map" aria-hidden="true" />
           <span>No hay viviendas disponibles para mostrar.</span>
@@ -157,57 +151,19 @@ export function ConjuntoDashboardView() {
       ) : (
         <div className="plan-split">
           <section className="protected-card">
-            <div className="plan-map" aria-label="Plano esquemático del conjunto">
-              <div className="plan-map-header">
-                <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem' }}>
-                  <i className="pi pi-map" style={{ color: 'var(--primary)' }} aria-hidden="true" />
-                  <strong>{user?.activeConjunto?.nombre || 'Conjunto habitacional'}</strong>
-                </div>
-                <small style={{ color: 'var(--muted)' }}>Plano esquemático · sin escala</small>
-              </div>
-              <div className="plan-grid">
-                {grupos
-                  .filter((g) => g.viviendas.length > 0)
-                  .map((grupo) => (
-                    <section key={grupo.id} className="plan-parcel plan-manzanas">
-                      <h2 className="plan-sector-title">
-                        <i
-                          className={`pi ${grupo.tipo === 'BLOQUE' ? 'pi-building' : 'pi-th-large'}`}
-                          aria-hidden="true"
-                        />
-                        {grupo.nombre}
-                      </h2>
-                      <div className="plan-units-grid">
-                        {grupo.viviendas.map((v) => (
-                          <button
-                            type="button"
-                            key={v.id}
-                            className="plan-parcel-button"
-                            data-inactive={!v.activa || undefined}
-                            aria-pressed={seleccion === v.id}
-                            onClick={() => {
-                              if (seleccion !== v.id) {
-                                setSaldo(null);
-                                setSaldoEstado('cargando');
-                                setSeleccion(v.id);
-                              }
-                            }}
-                          >
-                            <i
-                              className={`pi ${v.tipo === 'CASA' ? 'pi-home' : 'pi-building'}`}
-                              aria-hidden="true"
-                            />
-                            <span>
-                              <small>{v.tipo === 'CASA' ? 'Casa' : 'Depto.'}</small>
-                              <strong>{v.codigo}</strong>
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    </section>
-                  ))}
-              </div>
-            </div>
+            <ConjuntoPlanMap
+              conjuntoNombre={user?.activeConjunto?.nombre}
+              sectores={sectores}
+              viviendas={viviendas}
+              selectedId={seleccion}
+              onSelect={(id) => {
+                if (seleccion !== id) {
+                  setSaldo(null);
+                  setSaldoEstado('cargando');
+                  setSeleccion(id);
+                }
+              }}
+            />
           </section>
 
           <section className="protected-card">
@@ -219,7 +175,15 @@ export function ConjuntoDashboardView() {
             </div>
             {vivienda ? (
               <>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '.5rem', marginBottom: '.75rem' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '.5rem',
+                    marginBottom: '.75rem',
+                  }}
+                >
                   <h3 style={{ margin: 0 }}>
                     {vivienda.tipo === 'CASA' ? 'Casa' : 'Departamento'} {vivienda.codigo}
                   </h3>
@@ -228,6 +192,10 @@ export function ConjuntoDashboardView() {
                   </span>
                 </div>
                 <dl className="profile-details">
+                  <div>
+                    <dt>Ruta jerárquica</dt>
+                    <dd>{rutaSector(vivienda.sector_id)}</dd>
+                  </div>
                   <div>
                     <dt>Ubicación</dt>
                     <dd>{vivienda.ubicacion}</dd>

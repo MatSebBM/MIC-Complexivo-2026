@@ -228,7 +228,8 @@ def cambiar_estado_miembro(
     row = db.execute(
         text(
             """UPDATE directorio_miembro
-               SET estado=:est, motivo_cambio=:mot, fecha_fin=COALESCE(:ff, CASE WHEN :est <> 'ACTIVO' THEN CURRENT_DATE ELSE NULL END)
+               SET estado=CAST(:est AS varchar), motivo_cambio=:mot,
+                   fecha_fin=COALESCE(CAST(:ff AS date), CASE WHEN CAST(:est AS varchar) <> 'ACTIVO' THEN CURRENT_DATE ELSE NULL END)
                WHERE id=:mid AND proyecto_id=:pid RETURNING *"""
         ),
         {"mid": miembro_id, "pid": pid, "est": payload.estado, "mot": payload.motivo_cambio.strip(), "ff": payload.fecha_fin},

@@ -190,8 +190,8 @@ def listar_asambleas(
                        FROM asamblea_acta ac WHERE ac.asamblea_id=a.id LIMIT 1) AS acta
                FROM asamblea a
                WHERE a.proyecto_id=:pid
-                 AND (:tipo IS NULL OR a.tipo=:tipo)
-                 AND (:estado IS NULL OR a.estado=:estado)
+                 AND (CAST(:tipo AS varchar) IS NULL OR a.tipo = CAST(:tipo AS varchar))
+                 AND (CAST(:estado AS varchar) IS NULL OR a.estado = CAST(:estado AS varchar))
                ORDER BY a.fecha_hora DESC"""
         ),
         {"pid": pid, "tipo": tipo.upper() if tipo else None, "estado": estado.upper() if estado else None},
@@ -382,10 +382,10 @@ def modificar_asamblea(
     updated = db.execute(
         text(
             """UPDATE asamblea SET
-                   titulo = COALESCE(:titulo, titulo),
-                   fecha_hora = COALESCE(:fh, fecha_hora),
-                   lugar = COALESCE(:lugar, lugar),
-                   modalidad = COALESCE(:mod, modalidad),
+                   titulo = COALESCE(CAST(:titulo AS varchar), titulo),
+                   fecha_hora = COALESCE(CAST(:fh AS timestamptz), fecha_hora),
+                   lugar = COALESCE(CAST(:lugar AS varchar), lugar),
+                   modalidad = COALESCE(CAST(:mod AS varchar), modalidad),
                    orden_del_dia = COALESCE(CAST(:orden AS jsonb), orden_del_dia),
                    motivo_cambio = :motivo
                WHERE id=:aid AND proyecto_id=:pid

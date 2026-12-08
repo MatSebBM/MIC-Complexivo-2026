@@ -7,15 +7,21 @@ services:
   - name: users-service
     url: http://users-service:3001
     routes:
-      - name: auth-route
+      - name: auth-login-route
         paths:
-          - /api/v1/auth
+          - /api/v1/auth/login
+          - /api/v1/auth/google
         strip_path: false
         plugins:
           - name: rate-limiting
             config:
               minute: 60
               policy: local
+
+      - name: auth-session-route
+        paths:
+          - /api/v1/auth
+        strip_path: false
 
       - name: users-management-route
         paths:

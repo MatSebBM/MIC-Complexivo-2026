@@ -9,7 +9,7 @@ import {
   Put,
 } from '@nestjs/common';
 
-import { Throttle } from '@nestjs/throttler';
+import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service.js';
 import { Public } from './decorators/public/public.decorator.js';
 import { LoginDto } from './dto/login.dto/login.dto.js';
@@ -31,7 +31,7 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @Throttle({
     default: {
-      limit: 15,
+      limit: 60,
       ttl: 60_000,
     },
   })
@@ -50,7 +50,7 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @Throttle({
     default: {
-      limit: 15,
+      limit: 60,
       ttl: 60_000,
     },
   })
@@ -94,6 +94,7 @@ export class AuthController {
    *
    * No requiere rol particular.
    */
+  @SkipThrottle()
   @Get('me')
   me(
     @CurrentUser()
@@ -102,6 +103,7 @@ export class AuthController {
     return user;
   }
 
+  @SkipThrottle()
   @Get('photo')
   photo(@CurrentUser() user: AuthenticatedUser) {
     return this.authService.getProfilePhoto(user.userId);

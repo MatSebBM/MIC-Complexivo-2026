@@ -1,4 +1,19 @@
 Dev - Develop = Desarrollo
 Ops - Operations = Produccion
 
-El concepto de DevOps busca reducir la brecha entre desarrollo y produccion.
+Concepto de DevOps busca reducir la brecha entre desarrollo y produccion.
+A nivel de correspondencia en requererimientos en el sentido desarrollo -> ops si ops detecta
+errores a nivel tecnico NO PUEDE realizar cambios, debe devolver el error a dev.
+
+
+Que es DevOps?
+- No existe una sola herramienta de DevOps que trabaje en colaboracion e integracion entre los equipos 
+de desarrolladores
+- Se define como una nueva forma de organizacion, una cultura o incluso una nueva forma de pensar.
+
+Que NO es DevOps?
+Hay gran diversidad de tecnologias empresariales y drivers a ser considerados para establecer la estrategia
+de adopcion para DevOps
+DevOps no es automatizacion y no se limita a herramientas Docker, Jenkins, Git
+DevOps no es equipo de trabajo nuevo y separado de las demas areas de T I 
+

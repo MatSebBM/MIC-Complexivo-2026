@@ -393,7 +393,7 @@ public class Sprint2FinanceService {
             SELECT vivienda_id, MIN(due_date) primer_vencimiento,
               SUM(total_amount - COALESCE((SELECT SUM(p.amount) FROM payment_proofs p WHERE p.alicuota_id=a.id AND p.status='APROBADO' AND NOT p.anulada),0)) saldo,
               GREATEST(0, CURRENT_DATE-MIN(due_date)) dias_mora
-            FROM alicuota_obligations a WHERE conjunto_id=? AND status <> 'PAGADO'
+            FROM alicuota_obligations a WHERE conjunto_id=? AND status NOT IN ('PAGADO','ANULADO')
             GROUP BY vivienda_id HAVING SUM(total_amount - COALESCE((SELECT SUM(p.amount) FROM payment_proofs p WHERE p.alicuota_id=a.id AND p.status='APROBADO' AND NOT p.anulada),0)) > 0
             ORDER BY saldo DESC
             """, conjunto);
@@ -410,7 +410,7 @@ public class Sprint2FinanceService {
         List<Map<String, Object>> rows = jdbc.queryForList("""
             SELECT a.id,a.period,a.type,a.issue_date,a.due_date,a.base_amount,a.late_fee,a.total_amount,a.status,
               COALESCE((SELECT SUM(p.amount) FROM payment_proofs p WHERE p.alicuota_id=a.id AND p.status='APROBADO' AND NOT p.anulada),0) pagado,
-              a.total_amount-COALESCE((SELECT SUM(p.amount) FROM payment_proofs p WHERE p.alicuota_id=a.id AND p.status='APROBADO' AND NOT p.anulada),0) saldo
+              CASE WHEN a.status='ANULADO' THEN 0 ELSE a.total_amount-COALESCE((SELECT SUM(p.amount) FROM payment_proofs p WHERE p.alicuota_id=a.id AND p.status='APROBADO' AND NOT p.anulada),0) END saldo
             FROM alicuota_obligations a WHERE a.conjunto_id=? AND a.vivienda_id=? AND (?::varchar IS NULL OR a.period=?) ORDER BY a.period,a.id
             """, conjunto, vivienda, period, period);
         BigDecimal balance = rows.stream().map(r -> decimal(r.get("saldo"))).reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -422,7 +422,7 @@ public class Sprint2FinanceService {
         BigDecimal known = jdbc.queryForObject("""
             SELECT COALESCE(SUM(a.total_amount-COALESCE((SELECT SUM(p.amount) FROM payment_proofs p
                 WHERE p.alicuota_id=a.id AND p.status='APROBADO' AND NOT p.anulada),0)),0)
-            FROM alicuota_obligations a WHERE a.conjunto_id=? AND a.vivienda_id=?
+            FROM alicuota_obligations a WHERE a.conjunto_id=? AND a.vivienda_id=? AND a.status <> 'ANULADO'
             """, BigDecimal.class, conjunto, vivienda);
         return result("saldoConocido", known, "saldoCompleto", !hasUnidentifiedObligations());
     }
@@ -432,13 +432,75 @@ public class Sprint2FinanceService {
         reconcileAgreements(conjunto, LocalDate.now());
         BigDecimal balance = jdbc.queryForObject("""
             SELECT COALESCE(SUM(a.total_amount-COALESCE((SELECT SUM(p.amount) FROM payment_proofs p WHERE p.alicuota_id=a.id AND p.status='APROBADO' AND NOT p.anulada),0)),0)
-            FROM alicuota_obligations a WHERE a.conjunto_id=? AND a.vivienda_id=?
+            FROM alicuota_obligations a WHERE a.conjunto_id=? AND a.vivienda_id=? AND a.status <> 'ANULADO'
             """, BigDecimal.class, conjunto, vivienda);
         Integer restrictions = jdbc.queryForObject("SELECT COUNT(*) FROM restricciones_mora WHERE conjunto_id=? AND vivienda_id=? AND activa", Integer.class, conjunto, vivienda);
         boolean clear = balance == null || balance.signum() == 0;
         return result("viviendaId", vivienda, "saldoPendiente", balance == null ? BigDecimal.ZERO : balance,
             "restriccionesActivas", restrictions == null ? 0 : restrictions, "habilitado", clear && restrictions == 0,
             "certificado", clear && restrictions == 0 ? "CERTIFICADO DE NO ADEUDAR" : null);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<String, Object> eligibility(int conjunto, UUID vivienda) {
+        BigDecimal balance = jdbc.queryForObject("""
+            SELECT COALESCE(SUM(a.total_amount-COALESCE((SELECT SUM(p.amount) FROM payment_proofs p
+                WHERE p.alicuota_id=a.id AND p.status='APROBADO' AND NOT p.anulada),0)),0)
+            FROM alicuota_obligations a WHERE a.conjunto_id=? AND a.vivienda_id=? AND a.status <> 'ANULADO'
+            """, BigDecimal.class, conjunto, vivienda);
+        List<Map<String, Object>> restrictions = jdbc.queryForList(
+            "SELECT id, tipo, motivo, created_at FROM restricciones_mora WHERE conjunto_id=? AND vivienda_id=? AND activa ORDER BY created_at DESC",
+            conjunto, vivienda);
+        boolean alDia = balance == null || balance.signum() <= 0;
+        boolean bloqueaServicios = restrictions.stream().anyMatch(r -> {
+            String t = String.valueOf(r.get("tipo")).toUpperCase();
+            return t.contains("SERVICIO") || t.contains("RESERVA") || t.contains("AREA") || t.contains("TOTAL") || t.contains("MORA");
+        });
+        boolean bloqueaVoto = restrictions.stream().anyMatch(r -> {
+            String t = String.valueOf(r.get("tipo")).toUpperCase();
+            return t.contains("VOTO") || t.contains("ELECCION") || t.contains("TOTAL") || t.contains("MORA");
+        });
+        return result(
+            "viviendaId", vivienda,
+            "saldoPendiente", balance == null ? BigDecimal.ZERO : balance,
+            "alDia", alDia,
+            "restriccionesActivas", restrictions.size(),
+            "restricciones", restrictions,
+            "puedeReservar", !bloqueaServicios && restrictions.isEmpty(),
+            "puedeVotar", alDia && !bloqueaVoto,
+            "puedeSerDirectorio", alDia && !bloqueaVoto
+        );
+    }
+
+    public Map<String, Object> createExternalCharge(int conjunto, Map<String, Object> body, String actor) {
+        UUID vivienda = uuid(body.get("viviendaId"));
+        if (vivienda == null) throw badRequest("viviendaId es obligatorio");
+        String unitCode = required(body, "unitCode");
+        String residentName = String.valueOf(body.getOrDefault("residentName", "Residente")).trim();
+        String tipo = String.valueOf(body.getOrDefault("tipo", "DANO")).trim().toUpperCase();
+        if (!List.of("DANO", "MULTA", "ALQUILER", "EXTRAORDINARIA").contains(tipo)) {
+            throw badRequest("Tipo de cargo externo inválido");
+        }
+        BigDecimal monto = money(body, "monto");
+        if (monto.signum() <= 0) throw badRequest("El monto debe ser mayor a cero");
+        LocalDate issue = date(body, "fechaEmision", LocalDate.now());
+        LocalDate due = date(body, "fechaVencimiento", issue.plusDays(10));
+        String period = String.valueOf(body.getOrDefault("periodo", YearMonth.from(issue).toString()));
+        String rubroCodigo = body.get("rubroCodigo") == null ? null : body.get("rubroCodigo").toString().trim();
+        Long rubroId = null;
+        if (rubroCodigo != null && !rubroCodigo.isBlank()) {
+            List<Long> found = jdbc.queryForList("SELECT id FROM rubros WHERE conjunto_id=? AND codigo=? AND activo", Long.class, conjunto, rubroCodigo);
+            if (!found.isEmpty()) rubroId = found.get(0);
+        }
+        Long id = jdbc.queryForObject("""
+            INSERT INTO alicuota_obligations(
+                unit_id, conjunto_id, vivienda_id, unit_code, resident_name, period, type,
+                issue_date, due_date, base_amount, late_fee, total_amount, status, created_at, updated_at, rubro_id
+            ) VALUES (0, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 'PENDIENTE', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, ?)
+            RETURNING id
+            """, Long.class, conjunto, vivienda, unitCode, residentName, period, tipo,
+                Date.valueOf(issue), Date.valueOf(due), monto, monto, rubroId);
+        return one("SELECT * FROM alicuota_obligations WHERE id=? AND conjunto_id=?", id, conjunto);
     }
 
     public Map<String, Object> createAgreement(int conjunto, Map<String, Object> body, String actor) {
@@ -464,7 +526,7 @@ public class Sprint2FinanceService {
         BigDecimal saldo = jdbc.queryForObject("""
             SELECT COALESCE(SUM(a.total_amount-COALESCE((SELECT SUM(p.amount) FROM payment_proofs p
               WHERE p.alicuota_id=a.id AND p.status='APROBADO' AND NOT p.anulada),0)),0)
-            FROM alicuota_obligations a WHERE a.conjunto_id=? AND a.vivienda_id=?
+            FROM alicuota_obligations a WHERE a.conjunto_id=? AND a.vivienda_id=? AND a.status <> 'ANULADO'
             """, BigDecimal.class, conjunto, vivienda);
         if (saldo.signum() <= 0 || total.compareTo(saldo) > 0) throw conflict("El cronograma supera la deuda verificable de la vivienda", null);
         Long id = jdbc.queryForObject("INSERT INTO acuerdos_pago(conjunto_id,vivienda_id,firmado_por,observacion) VALUES (?,?,?,?) RETURNING id", Long.class, conjunto, vivienda, actor, body.get("observacion"));

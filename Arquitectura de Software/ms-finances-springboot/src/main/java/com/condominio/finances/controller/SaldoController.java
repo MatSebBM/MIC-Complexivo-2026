@@ -37,6 +37,9 @@ public class SaldoController {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Existen obligaciones sin conjunto o vivienda verificados");
         }
         boolean pendiente = obligations.findByConjuntoIdAndViviendaId(conjuntoId, viviendaId).stream().anyMatch(obligation -> {
+            if (obligation.getStatus() == ObligationStatus.ANULADO) {
+                return false;
+            }
             // La mora puede incrementar obligaciones pendientes. Exigir además un estado
             // liquidado evita que la deuda aumente tras una comprobación de saldo cero.
             if (obligation.getStatus() != ObligationStatus.PAGADO) {

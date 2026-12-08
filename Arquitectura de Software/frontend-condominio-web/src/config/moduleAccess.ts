@@ -51,10 +51,23 @@ export const moduleAccess = {
       register: roles('ADMIN', 'SECRETARIO'),
     },
   },
+  amenities: {
+    roles: roles('ADMIN', 'PRESIDENTE', 'SECRETARIO', 'TESORERO', 'RESIDENTE', 'CLIENTE'),
+  },
+  maintenance: {
+    roles: roles('ADMIN', 'PRESIDENTE', 'SECRETARIO', 'TESORERO'),
+  },
+  multas: {
+    roles: roles('ADMIN', 'PRESIDENTE', 'SECRETARIO', 'TESORERO', 'RESIDENTE', 'CLIENTE'),
+  },
+  sugerencias: {
+    roles: roles('ADMIN', 'PRESIDENTE', 'SECRETARIO', 'TESORERO', 'RESIDENTE', 'CLIENTE'),
+  },
   resident: {
     roles: roles('RESIDENTE', 'CLIENTE'),
     tabs: {
       homes: roles('RESIDENTE', 'CLIENTE'),
+      statement: roles('RESIDENTE', 'CLIENTE'),
       occupancies: roles('RESIDENTE', 'CLIENTE'),
       vehicles: roles('RESIDENTE', 'CLIENTE'),
     },

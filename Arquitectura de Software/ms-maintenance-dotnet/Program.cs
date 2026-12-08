@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using MaintenanceService.Data;
 using MaintenanceService.Middleware;
+using MaintenanceService.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -31,6 +32,9 @@ builder.Services.AddCors(options =>
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddHttpClient("users", client => client.Timeout = TimeSpan.FromSeconds(5));
+builder.Services.AddHttpClient("properties", client => client.Timeout = TimeSpan.FromSeconds(5));
+builder.Services.AddHttpClient("finances", client => client.Timeout = TimeSpan.FromSeconds(5));
+builder.Services.AddScoped<ConjuntoAuthService>();
 builder.Services.AddSwaggerGen();
 
 var app = builder.Build();

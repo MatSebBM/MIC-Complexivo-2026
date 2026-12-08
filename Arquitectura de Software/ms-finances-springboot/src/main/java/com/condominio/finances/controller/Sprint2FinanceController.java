@@ -182,6 +182,18 @@ public class Sprint2FinanceController {
         return service.goodStanding(authorization.verifyFinancialHome(token, viviendaId), viviendaId);
     }
 
+    @GetMapping("/cartera/{viviendaId}/elegibilidad")
+    public Map<String, Object> eligibility(@PathVariable UUID viviendaId, @RequestHeader("Authorization") String token) {
+        var actor = user(token, "ADMIN", "PRESIDENTE", "SECRETARIO", "TESORERO", "RESIDENTE", "CLIENTE");
+        return service.eligibility(actor.conjuntoId(), viviendaId);
+    }
+
+    @PostMapping("/cargos-externos")
+    public Map<String, Object> externalCharge(@RequestBody Map<String, Object> body, @RequestHeader("Authorization") String token) {
+        var actor = user(token, "ADMIN", "PRESIDENTE", "SECRETARIO", "TESORERO");
+        return service.createExternalCharge(actor.conjuntoId(), body, actor.username());
+    }
+
     @PostMapping("/cartera/restricciones")
     public Map<String, Object> restriction(@RequestBody Map<String, Object> body, @RequestHeader("Authorization") String token) {
         var actor = user(token, "ADMIN", "PRESIDENTE", "TESORERO");

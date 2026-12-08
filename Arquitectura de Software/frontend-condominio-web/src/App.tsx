@@ -12,6 +12,10 @@ import { ConfiguracionView } from './views/ConfiguracionView';
 import { BackupsView } from './views/BackupsView';
 import { PropertyExtrasView } from './views/PropertyExtrasView';
 import { FinancesView } from './views/FinancesView';
+import { AmenitiesView } from './views/AmenitiesView';
+import { MaintenanceInventoryView } from './views/MaintenanceInventoryView';
+import { MultasView } from './views/MultasView';
+import { SugerenciasView } from './views/SugerenciasView';
 import { moduleAccess } from './config/moduleAccess';
 import { ConjuntoDashboardView } from './views/ConjuntoDashboardView';
 
@@ -71,6 +75,20 @@ export function App() {
               <Route element={<ProtectedRoute allowedRoles={moduleAccess.occupancies.roles} />}>
                 <Route path="/occupancies" element={<OccupanciesView />} />
                 <Route path="/vehicles" element={<VehiclesView />} />
+              </Route>
+
+              {/* Sprint 3: Áreas Comunes, Mantenimiento e Inventario, Multas y Sugerencias */}
+              <Route element={<ProtectedRoute allowedRoles={moduleAccess.amenities.roles} />}>
+                <Route path="/areas-comunes" element={<AmenitiesView />} />
+              </Route>
+              <Route element={<ProtectedRoute allowedRoles={moduleAccess.maintenance.roles} />}>
+                <Route path="/mantenimiento" element={<MaintenanceInventoryView />} />
+              </Route>
+              <Route element={<ProtectedRoute allowedRoles={moduleAccess.multas.roles} />}>
+                <Route path="/multas" element={<MultasView />} />
+              </Route>
+              <Route element={<ProtectedRoute allowedRoles={moduleAccess.sugerencias.roles} />}>
+                <Route path="/sugerencias" element={<SugerenciasView />} />
               </Route>
 
               {/* Portal de Copropietarios y Residentes */}

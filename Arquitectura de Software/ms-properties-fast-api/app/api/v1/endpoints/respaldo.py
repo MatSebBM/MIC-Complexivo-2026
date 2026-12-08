@@ -35,7 +35,10 @@ QUERIES = {
     'sector_sprint1': 'SELECT to_jsonb(t) FROM sector_sprint1 t WHERE t.proyecto_id=:proyecto',
     **{name: f'SELECT to_jsonb(t) FROM {name} t WHERE t.proyecto_id=:proyecto' for name in (
         'vivienda_sprint1', 'persona_conjunto', 'titularidad_sprint1', 'ocupacion_sprint1',
-        'asignacion_anexo_sprint1', 'vehiculo_sprint1', 'autorizacion_visita_sprint1')},
+        'asignacion_anexo_sprint1', 'vehiculo_sprint1', 'autorizacion_visita_sprint1',
+        'asamblea', 'asamblea_representacion', 'asamblea_asistencia', 'asamblea_votacion',
+        'asamblea_resolucion', 'asamblea_acta', 'asamblea_notificacion',
+        'directorio_periodo', 'directorio_miembro', 'directorio_sesion', 'administrador_conjunto')},
 }
 
 

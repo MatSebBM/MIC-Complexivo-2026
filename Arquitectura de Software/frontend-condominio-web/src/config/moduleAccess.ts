@@ -63,6 +63,12 @@ export const moduleAccess = {
   sugerencias: {
     roles: roles('ADMIN', 'PRESIDENTE', 'SECRETARIO', 'TESORERO', 'RESIDENTE', 'CLIENTE'),
   },
+  asambleas: {
+    roles: roles('ADMIN', 'PRESIDENTE', 'SECRETARIO', 'TESORERO', 'RESIDENTE', 'CLIENTE'),
+  },
+  directorio: {
+    roles: roles('ADMIN', 'PRESIDENTE', 'SECRETARIO', 'TESORERO', 'RESIDENTE', 'CLIENTE'),
+  },
   resident: {
     roles: roles('RESIDENTE', 'CLIENTE'),
     tabs: {

@@ -1,7 +1,1 @@
-@import "tailwindcss";
-
-@layer base {
-  body {
-    @apply bg-slate-50 text-slate-900 antialiased font-sans;
-  }
-}
+/* Global styles are managed in src/styles/themes.css and src/styles/styles.css */

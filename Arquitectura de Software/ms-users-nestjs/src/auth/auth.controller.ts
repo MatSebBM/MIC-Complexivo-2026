@@ -1,10 +1,12 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
   Post,
+  Put,
 } from '@nestjs/common';
 
 import { Throttle } from '@nestjs/throttler';
@@ -12,6 +14,8 @@ import { AuthService } from './auth.service.js';
 import { Public } from './decorators/public/public.decorator.js';
 import { LoginDto } from './dto/login.dto/login.dto.js';
 import { GoogleLoginDto } from './dto/google-login.dto/google-login.dto.js';
+import { SelectConjuntoDto } from './dto/select-conjunto.dto/select-conjunto.dto.js';
+import { ChangePasswordDto } from './dto/change-password.dto/change-password.dto.js';
 import { CurrentUser } from './decorators/current-user/current-user.decorator.js';
 import type { AuthenticatedUser } from './interfaces/authenticated-user/authenticated-user.interface.js';
 
@@ -27,7 +31,7 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @Throttle({
     default: {
-      limit: 5,
+      limit: 15,
       ttl: 60_000,
     },
   })
@@ -46,7 +50,7 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @Throttle({
     default: {
-      limit: 10,
+      limit: 15,
       ttl: 60_000,
     },
   })
@@ -55,6 +59,34 @@ export class AuthController {
     dto: GoogleLoginDto,
   ) {
     return this.authService.loginWithGoogle(dto);
+  }
+
+  /*
+   * Seleccionar conjunto habitacional activo (RF-82 Multitenancy)
+   */
+  @Post('select-conjunto')
+  @HttpCode(HttpStatus.OK)
+  selectConjunto(
+    @CurrentUser()
+    user: AuthenticatedUser,
+    @Body()
+    dto: SelectConjuntoDto,
+  ) {
+    return this.authService.selectConjunto(user.userId, dto.conjuntoId);
+  }
+
+  /*
+   * Cambio seguro de contraseña solicitando la actual (RF-83)
+   */
+  @Post('change-password')
+  @HttpCode(HttpStatus.OK)
+  changePassword(
+    @CurrentUser()
+    user: AuthenticatedUser,
+    @Body()
+    dto: ChangePasswordDto,
+  ) {
+    return this.authService.changePassword(user.userId, dto);
   }
 
   /*
@@ -68,6 +100,22 @@ export class AuthController {
     user: AuthenticatedUser,
   ) {
     return user;
+  }
+
+  @Get('photo')
+  photo(@CurrentUser() user: AuthenticatedUser) {
+    return this.authService.getProfilePhoto(user.userId);
+  }
+
+  @Delete('photo')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  deletePhoto(@CurrentUser() user: AuthenticatedUser) {
+    return this.authService.deleteProfilePhoto(user.userId);
+  }
+
+  @Put('photo')
+  updatePhoto(@CurrentUser() user: AuthenticatedUser, @Body() body: { photo: unknown }) {
+    return this.authService.updateProfilePhoto(user.userId, body.photo);
   }
 
   @Post('logout')

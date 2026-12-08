@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using MaintenanceService.Data;
+using MaintenanceService.Middleware;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -29,6 +30,7 @@ builder.Services.AddCors(options =>
 });
 
 builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddHttpClient("users", client => client.Timeout = TimeSpan.FromSeconds(5));
 builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
@@ -40,7 +42,7 @@ using (var scope = app.Services.CreateScope())
     try
     {
         var context = services.GetRequiredService<MaintenanceDbContext>();
-        var enableSeed = builder.Configuration.GetValue<bool>("AppConfig:EnableSeed", true);
+        var enableSeed = builder.Configuration.GetValue<bool>("AppConfig:EnableSeed", false);
         if (enableSeed)
         {
             DbInitializer.Initialize(context);
@@ -60,6 +62,7 @@ if (app.Environment.IsDevelopment() || true)
 }
 
 app.UseCors();
+app.UseMiddleware<BackupWriteGate>();
 app.UseAuthorization();
 app.MapControllers();
 

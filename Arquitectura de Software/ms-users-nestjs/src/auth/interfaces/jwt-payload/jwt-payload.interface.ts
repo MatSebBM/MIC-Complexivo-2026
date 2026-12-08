@@ -3,4 +3,6 @@ export interface JwtPayload {
   username: string;
   tokenVersion: number;
   typ: 'access';
+  conjuntoId?: number;
+  activeRole?: string;
 }

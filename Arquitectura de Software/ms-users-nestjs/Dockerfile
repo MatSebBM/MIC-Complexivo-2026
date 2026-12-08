@@ -15,6 +15,6 @@ RUN npm run build
 
 EXPOSE 3001
 
-# Ejecutar siembra inicial si no existe y luego levantar el servicio
-CMD ["sh", "-c", "node dist/database/seed.js || true; node dist/main.js"]
+# La siembra de demostración se ejecuta únicamente de forma explícita.
+CMD ["node", "dist/main.js"]
 

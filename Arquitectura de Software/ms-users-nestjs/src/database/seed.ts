@@ -474,8 +474,13 @@ async function createOrUpdateUser(
     user.telefono =
       data.telefono;
 
-    user.passwordHash =
-      passwordHash;
+    /*
+     * Seguro por diseño: Si el usuario ya cuenta con un passwordHash,
+     * se conserva para no sobrescribir contraseñas modificadas activas.
+     */
+    if (!user.passwordHash) {
+      user.passwordHash = passwordHash;
+    }
 
     user.estado =
       data.estado;

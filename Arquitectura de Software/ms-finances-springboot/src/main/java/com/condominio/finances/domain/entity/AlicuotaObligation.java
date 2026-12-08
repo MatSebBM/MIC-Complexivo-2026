@@ -5,6 +5,7 @@ import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 @Entity
 @Table(name = "alicuota_obligations")
@@ -16,6 +17,12 @@ public class AlicuotaObligation {
 
     @Column(name = "unit_id", nullable = false)
     private Long unitId;
+
+    @Column(name = "conjunto_id")
+    private Integer conjuntoId;
+
+    @Column(name = "vivienda_id")
+    private UUID viviendaId;
 
     @Column(name = "unit_code", nullable = false, length = 50)
     private String unitCode;
@@ -90,6 +97,11 @@ public class AlicuotaObligation {
 
     public Long getUnitId() { return unitId; }
     public void setUnitId(Long unitId) { this.unitId = unitId; }
+
+    public Integer getConjuntoId() { return conjuntoId; }
+    public void setConjuntoId(Integer conjuntoId) { this.conjuntoId = conjuntoId; }
+    public UUID getViviendaId() { return viviendaId; }
+    public void setViviendaId(UUID viviendaId) { this.viviendaId = viviendaId; }
 
     public String getUnitCode() { return unitCode; }
     public void setUnitCode(String unitCode) { this.unitCode = unitCode; }

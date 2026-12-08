@@ -75,34 +75,28 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     }
 
     /*
-     * Los roles NO salen del JWT.
-     *
-     * Salen de:
-     *
-     * user_roles
-     *     ↓
-     * roles
+     * Roles y Pertenencia por Conjunto (RF-82 Multitenancy)
      */
-    const roles =
-      user.userRoles
-        ?.filter(
-          (userRole) =>
-            userRole.estado &&
-            userRole.role !== undefined &&
-            userRole.role !== null &&
-            userRole.role.estado,
-        )
-
-        .map((userRole) => userRole.role.rol) ?? [];
+    if (!payload.conjuntoId) {
+      throw new UnauthorizedException('Seleccione un conjunto autorizado');
+    }
+    const activeConjunto = await this.usersService.findUserMembershipInConjunto(
+      user.id, payload.conjuntoId,
+    );
+    if (!activeConjunto) {
+      throw new UnauthorizedException('La pertenencia al conjunto ya no está activa');
+    }
+    const roles = activeConjunto.roles;
+    const conjuntos = await this.usersService.findUserConjuntos(user.id);
 
     return {
       userId: user.id,
-
       username: user.username,
-
       email: user.email,
-
+      photoUrl: '/auth/photo',
       roles: [...new Set(roles)],
+      activeConjunto,
+      conjuntos,
     };
   }
 }

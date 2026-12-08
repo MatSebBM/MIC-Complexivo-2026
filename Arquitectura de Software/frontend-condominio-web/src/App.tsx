@@ -7,24 +7,30 @@ import { OccupanciesView } from './views/OccupanciesView';
 import { ResidentView } from './views/ResidentView';
 import { UnitsView } from './views/UnitsView';
 import { VehiclesView } from './views/VehiclesView';
+import { UsersManagementView } from './views/UsersManagementView';
+import { ConfiguracionView } from './views/ConfiguracionView';
+import { BackupsView } from './views/BackupsView';
+import { PropertyExtrasView } from './views/PropertyExtrasView';
 import { FinancesView } from './views/FinancesView';
-import { IncidentsView } from './views/IncidentsView';
-import { AmenitiesView } from './views/AmenitiesView';
+import { moduleAccess } from './config/moduleAccess';
+import { ConjuntoDashboardView } from './views/ConjuntoDashboardView';
 
-// Redirección inteligente al iniciar sesión según el rol del usuario
+// Redirección inteligente al iniciar sesión según el rol activo del usuario
 const RoleBasedRedirect: React.FC = () => {
   const { user } = useAuth();
   if (!user) return <Navigate to="/login" replace />;
 
-  if (user.roles.includes('OPERADOR')) {
-    return <Navigate to="/incidents" replace />;
-  }
+  const userRoles = user.activeRole ? [user.activeRole, ...user.roles] : user.roles;
 
-  if (user.roles.includes('CLIENTE') && !user.roles.includes('ADMIN')) {
+  if (
+    userRoles.includes('RESIDENTE') &&
+    !userRoles.includes('ADMIN') &&
+    !userRoles.includes('PRESIDENTE')
+  ) {
     return <Navigate to="/resident" replace />;
   }
 
-  return <Navigate to="/units" replace />;
+  return <Navigate to="/configuracion" replace />;
 };
 
 export function App() {
@@ -40,22 +46,35 @@ export function App() {
             <Route element={<MainLayout />}>
               <Route path="/" element={<RoleBasedRedirect />} />
 
-              {/* Módulos exclusivos de Administrador */}
-              <Route element={<ProtectedRoute allowedRoles={['ADMIN']} />}>
+              <Route element={<ProtectedRoute allowedRoles={moduleAccess.dashboard.roles} />}>
+                <Route path="/dashboard" element={<ConjuntoDashboardView />} />
+              </Route>
+
+              <Route element={<ProtectedRoute allowedRoles={moduleAccess.configuracion.roles} />}>
+                <Route path="/configuracion" element={<ConfiguracionView />} />
+              </Route>
+              {/* Módulos de Administración y Junta Directiva */}
+              <Route element={<ProtectedRoute allowedRoles={moduleAccess.units.roles} />}>
                 <Route path="/units" element={<UnitsView />} />
+                <Route path="/users" element={<UsersManagementView />} />
+              </Route>
+
+              <Route element={<ProtectedRoute allowedRoles={moduleAccess.backups.roles} />}>
+                <Route path="/backups" element={<BackupsView />} />
+                <Route path="/property-extras" element={<PropertyExtrasView />} />
+              </Route>
+
+              <Route element={<ProtectedRoute allowedRoles={moduleAccess.finances.roles} />}>
                 <Route path="/finances" element={<FinancesView />} />
               </Route>
 
-              {/* Módulos de Operador de Garita y Administrador */}
-              <Route element={<ProtectedRoute allowedRoles={['ADMIN', 'OPERADOR']} />}>
-                <Route path="/incidents" element={<IncidentsView />} />
-                <Route path="/amenities" element={<AmenitiesView />} />
+              <Route element={<ProtectedRoute allowedRoles={moduleAccess.occupancies.roles} />}>
                 <Route path="/occupancies" element={<OccupanciesView />} />
                 <Route path="/vehicles" element={<VehiclesView />} />
               </Route>
 
               {/* Portal de Copropietarios y Residentes */}
-              <Route element={<ProtectedRoute allowedRoles={['CLIENTE', 'ADMIN']} />}>
+              <Route element={<ProtectedRoute allowedRoles={moduleAccess.resident.roles} />}>
                 <Route path="/resident" element={<ResidentView />} />
               </Route>
             </Route>

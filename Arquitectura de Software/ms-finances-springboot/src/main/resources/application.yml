@@ -11,7 +11,7 @@ spring:
     driver-class-name: org.postgresql.Driver
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: validate
     show-sql: false
     properties:
       hibernate:
@@ -19,6 +19,5 @@ spring:
         dialect: org.hibernate.dialect.PostgreSQLDialect
 
 app:
-  mora-rate-percentage: 20.0
-  seed-enabled: ${ENABLE_SEED:true}
+  seed-enabled: ${ENABLE_SEED:false}
 

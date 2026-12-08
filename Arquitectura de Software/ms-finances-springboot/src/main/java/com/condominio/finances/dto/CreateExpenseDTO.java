@@ -27,6 +27,17 @@ public record CreateExpenseDTO(
 
     String receiptUrl,
 
-    String authorizedBy
-) {}
+    String authorizedBy,
+
+    String paymentMethod,
+
+    Long rubroId
+) {
+    /** Compatibilidad con clientes del sprint 1 que aún no enviaban rubro. */
+    public CreateExpenseDTO(String description, ExpenseCategory category, BigDecimal amount, String supplier,
+                            String invoiceNumber, LocalDate expenseDate, String receiptUrl, String authorizedBy,
+                            String paymentMethod) {
+        this(description, category, amount, supplier, invoiceNumber, expenseDate, receiptUrl, authorizedBy, paymentMethod, null);
+    }
+}
 

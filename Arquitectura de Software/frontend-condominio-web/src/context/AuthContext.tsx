@@ -11,6 +11,8 @@ interface AuthContextType {
   loginWithGoogle: (credential: string) => Promise<void>;
   logout: () => Promise<void>;
   hasRole: (roles: RoleType[]) => boolean;
+  selectConjunto: (conjuntoId: number) => Promise<void>;
+  refreshProfile: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -23,14 +25,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
-  // Restaurar token si existe indicador de sesión
+  // No se confía en el perfil almacenado: se revalida la pertenencia al restaurar.
   useEffect(() => {
     const savedToken = sessionStorage.getItem('app_jwt');
-    if (savedToken && user) {
-      setToken(savedToken);
-      setAuthToken(savedToken);
+    if (!savedToken) {
+      setUser(null);
+      localStorage.removeItem('user_profile');
+      setIsLoading(false);
+      return;
     }
-    setIsLoading(false);
+    setAuthToken(savedToken);
+    apiClient.get<UserProfile>('/auth/me').then(({ data }) => {
+      setToken(savedToken);
+      setUser(data);
+      localStorage.setItem('user_profile', JSON.stringify(data));
+    }).catch(() => {
+      setToken(null);
+      setUser(null);
+      setAuthToken(null);
+      sessionStorage.removeItem('app_jwt');
+      localStorage.removeItem('user_profile');
+    }).finally(() => setIsLoading(false));
   }, []);
 
   const login = async (identifier: string, password: string) => {
@@ -71,6 +86,46 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const selectConjunto = async (conjuntoId: number) => {
+    setIsLoading(true);
+    try {
+      const { data } = await apiClient.post<LoginResponse>('/auth/select-conjunto', {
+        conjuntoId,
+      });
+
+      setToken(data.accessToken);
+      setAuthToken(data.accessToken);
+      setUser(data.user);
+
+      sessionStorage.setItem('app_jwt', data.accessToken);
+      localStorage.setItem('user_profile', JSON.stringify(data.user));
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const refreshProfile = async () => {
+    try {
+      const { data } = await apiClient.get<any>('/auth/me');
+      if (data) {
+        setUser((prev) => {
+          if (!prev) return null;
+          const updated: UserProfile = {
+            ...prev,
+            activeConjunto: data.activeConjunto,
+            activeRole: data.activeRole,
+            roles: data.roles || prev.roles,
+            conjuntos: data.conjuntos || prev.conjuntos,
+          };
+          localStorage.setItem('user_profile', JSON.stringify(updated));
+          return updated;
+        });
+      }
+    } catch {
+      // Ignorar si falla la sincronización de fondo
+    }
+  };
+
   const logout = async () => {
     try {
       if (token) {
@@ -91,6 +146,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const hasRole = (allowedRoles: RoleType[]): boolean => {
     if (!user) return false;
+    if (user.activeRole && allowedRoles.includes(user.activeRole)) return true;
     return user.roles.some((role) => allowedRoles.includes(role));
   };
 
@@ -105,6 +161,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         loginWithGoogle,
         logout,
         hasRole,
+        selectConjunto,
+        refreshProfile,
       }}
     >
       {children}
@@ -119,4 +177,3 @@ export const useAuth = (): AuthContextType => {
   }
   return context;
 };
-

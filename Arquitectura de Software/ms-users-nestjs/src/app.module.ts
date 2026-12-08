@@ -7,7 +7,9 @@ import { envSchema } from './config/env.schema.js';
 import { RolesModule } from './roles/roles.module.js';
 import { UserRolesModule } from './user-roles/user-roles.module.js';
 import { UsersModule } from './users/users.module.js';
+import { BackupsModule } from './backups/backups.module.js';
 import { RequestIdMiddleware } from './common/middleware/request-id/request-id.middleware.js';
+import { BackupWriteGateMiddleware } from './common/middleware/backup-write-gate/backup-write-gate.middleware.js';
 import { AuthModule } from './auth/auth.module.js';
 import { JwtAuthGuard } from './auth/guards/jwt-auth/jwt-auth.guard.js';
 import { RolesGuard } from './auth/guards/roles/roles.guard.js';
@@ -35,10 +37,10 @@ import { AppController } from './app.controller.js';
 
         /*
          * Secure by Design:
-         * nunca modificar automáticamente
-         * el esquema.
+         * El esquema es controlado mediante migraciones y scripts versionados;
+         * nunca modificar automáticamente el esquema en ejecución.
          */
-        synchronize: true,
+        synchronize: false,
         retryAttempts: 5,
         retryDelay: 2000,
         logging: ['error'],
@@ -67,9 +69,8 @@ import { AppController } from './app.controller.js';
       ],
     }),
     UsersModule,
-    RolesModule,
-    UserRolesModule,
     AuthModule,
+    BackupsModule,
   ],
   controllers: [AppController],
   providers: [
@@ -103,6 +104,6 @@ import { AppController } from './app.controller.js';
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
-    consumer.apply(RequestIdMiddleware).forRoutes('*');
+    consumer.apply(RequestIdMiddleware, BackupWriteGateMiddleware).forRoutes('*');
   }
 }

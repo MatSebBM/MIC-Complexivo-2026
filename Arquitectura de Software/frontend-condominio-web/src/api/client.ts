@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-// La URL base apunta exclusivamente a Kong API Gateway
+// La URL base apunta al gateway de servicios
 const API_GATEWAY_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api/v1';
 
 // Token JWT almacenado en memoria viva (mitiga XSS y envenenamiento de almacenamiento)
@@ -42,7 +42,7 @@ apiClient.interceptors.request.use(
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    if (error.response?.status === 401 && !error.config?.url?.includes('/auth/change-password')) {
       // Sesión expirada o token revocado
       setAuthToken(null);
       if (window.location.pathname !== '/login') {

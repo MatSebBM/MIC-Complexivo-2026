@@ -25,6 +25,14 @@ public record SubmitPaymentDTO(
 
     String proofFileUrl,
 
-    LocalDate paymentDate
-) {}
+    LocalDate paymentDate,
+
+    String paymentMethod,
+    String concept
+) {
+    public SubmitPaymentDTO(Long alicuotaId, Long residentId, String residentName, BigDecimal amount,
+                            String referenceNumber, String bankName, String proofFileUrl, LocalDate paymentDate) {
+        this(alicuotaId, residentId, residentName, amount, referenceNumber, bankName, proofFileUrl, paymentDate, "TRANSFERENCIA", null);
+    }
+}
 

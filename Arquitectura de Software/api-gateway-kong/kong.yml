@@ -45,6 +45,8 @@ services:
         paths:
           - /api/v1/configuracion
           - /api/v1/catastro
+          - /api/v1/asambleas
+          - /api/v1/directorio
         strip_path: false
 
   - name: finances-service
@@ -57,6 +59,28 @@ services:
           - /api/v1/expenses
           - /api/v1/finances
           - /api/v1/sprint2
+          - /api/v1/multas
+        strip_path: false
+
+  # ==========================================
+  # Microservicio de Operaciones, Áreas Comunes, Inventario y Sugerencias (.NET 8)
+  # ==========================================
+  - name: maintenance-service
+    url: http://maintenance-service:5000
+    routes:
+      - name: maintenance-route
+        paths:
+          - /api/v1/amenities
+          - /api/v1/reservations
+          - /api/v1/suspensiones-espacios
+          - /api/v1/mudanzas
+          - /api/v1/inventario
+          - /api/v1/mantenimientos
+          - /api/v1/danos
+          - /api/v1/sugerencias
+          - /api/v1/incidents
+          - /api/v1/work-orders
+          - /api/v1/daily-logs
         strip_path: false
 
 # ==========================================

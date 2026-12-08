@@ -20,6 +20,13 @@ public sealed class BackupController(MaintenanceDbContext db, IHttpClientFactory
         ["incident_comments"] = "SELECT to_jsonb(c)::text FROM incident_comments c JOIN incidents i ON i.\"Id\"=c.\"IncidentId\" WHERE i.conjunto_id=@scope",
         ["reservations"] = "SELECT to_jsonb(t)::text FROM reservations t WHERE conjunto_id=@scope",
         ["work_orders"] = "SELECT to_jsonb(t)::text FROM work_orders t WHERE conjunto_id=@scope",
+        ["suspensiones_espacios"] = "SELECT to_jsonb(t)::text FROM suspensiones_espacios t WHERE conjunto_id=@scope",
+        ["avisos_mudanza"] = "SELECT to_jsonb(t)::text FROM avisos_mudanza t WHERE conjunto_id=@scope",
+        ["categorias_inventario"] = "SELECT to_jsonb(t)::text FROM categorias_inventario t WHERE conjunto_id=@scope",
+        ["bienes_inventario"] = "SELECT to_jsonb(t)::text FROM bienes_inventario t WHERE conjunto_id=@scope",
+        ["mantenimientos_bienes"] = "SELECT to_jsonb(t)::text FROM mantenimientos_bienes t WHERE conjunto_id=@scope",
+        ["danos_bienes"] = "SELECT to_jsonb(t)::text FROM danos_bienes t WHERE conjunto_id=@scope",
+        ["sugerencias_quejas"] = "SELECT to_jsonb(t)::text FROM sugerencias_quejas t WHERE conjunto_id=@scope",
     };
 
     [HttpPost("exportar-respaldo")]

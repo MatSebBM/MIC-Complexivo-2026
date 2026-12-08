@@ -89,6 +89,11 @@ public class ConjuntoAuthorization {
         return viviendas(authorization, false);
     }
 
+    /** Viviendas vinculadas al residente autenticado. */
+    public JsonNode viviendasPropias(String authorization) {
+        return viviendas(authorization, true);
+    }
+
     private JsonNode viviendas(String authorization, boolean soloMios) {
         try {
             JsonNode response = properties.get().uri(soloMios ? "/api/v1/catastro/viviendas?solo_mios=true" : "/api/v1/catastro/viviendas")

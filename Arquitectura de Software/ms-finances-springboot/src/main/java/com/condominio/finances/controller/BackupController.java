@@ -49,7 +49,11 @@ public class BackupController {
                 Map.entry("acuerdos_pago", rows("SELECT to_jsonb(a)::text FROM acuerdos_pago a WHERE conjunto_id=?", conjunto)),
                 Map.entry("acuerdo_cuotas", rows("SELECT to_jsonb(c)::text FROM acuerdo_cuotas c JOIN acuerdos_pago a ON a.id=c.acuerdo_id WHERE a.conjunto_id=?", conjunto)),
                 Map.entry("restricciones_mora", rows("SELECT to_jsonb(r)::text FROM restricciones_mora r WHERE conjunto_id=?", conjunto)),
-                Map.entry("fondo_reserva_movimientos", rows("SELECT to_jsonb(f)::text FROM fondo_reserva_movimientos f WHERE conjunto_id=?", conjunto)));
+                Map.entry("fondo_reserva_movimientos", rows("SELECT to_jsonb(f)::text FROM fondo_reserva_movimientos f WHERE conjunto_id=?", conjunto)),
+                Map.entry("catalogo_multas", rows("SELECT to_jsonb(c)::text FROM catalogo_multas c WHERE conjunto_id=?", conjunto)),
+                Map.entry("amonestaciones", rows("SELECT to_jsonb(a)::text FROM amonestaciones a WHERE conjunto_id=?", conjunto)),
+                Map.entry("multas", rows("SELECT to_jsonb(m)::text FROM multas m WHERE conjunto_id=?", conjunto)),
+                Map.entry("justificaciones_multa", rows("SELECT to_jsonb(j)::text FROM justificaciones_multa j WHERE conjunto_id=?", conjunto)));
         JsonNode maintenanceTables = maintenance.export(token, conjunto);
         return Map.of("version", 5, "conjunto_id", conjunto, "tablas", tables, "mantenimiento", maintenanceTables);
     }

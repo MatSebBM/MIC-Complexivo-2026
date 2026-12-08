@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { SectionTabs } from '../components/SectionTabs';
 import { apiClient } from '../api/client';
 import { useAuth } from '../context/AuthContext';
@@ -29,12 +30,28 @@ type Vehiculo = {
   fecha_fin: string | null;
   vivienda_codigo: string;
 };
+type Obligacion = {
+  id: number;
+  period: string;
+  type: string;
+  due_date: string;
+  total_amount: number;
+  pagado: number;
+  saldo: number;
+  status: string;
+};
+type EstadoCuenta = {
+  viviendaId: string;
+  saldo: number;
+  obligaciones: Obligacion[];
+};
 
 export const ResidentView: React.FC = () => {
   const { user } = useAuth();
   const [viviendas, setViviendas] = useState<Vivienda[]>([]);
   const [ocupaciones, setOcupaciones] = useState<Ocupacion[]>([]);
   const [vehiculos, setVehiculos] = useState<Vehiculo[]>([]);
+  const [estados, setEstados] = useState<Record<string, EstadoCuenta>>({});
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
 
@@ -45,17 +62,29 @@ export const ResidentView: React.FC = () => {
     setViviendas([]);
     setOcupaciones([]);
     setVehiculos([]);
+    setEstados({});
     Promise.all([
       apiClient.get<Vivienda[]>('/catastro/viviendas?solo_mios=true'),
       apiClient.get<Ocupacion[]>('/catastro/ocupaciones?solo_mios=true'),
       apiClient.get<Vehiculo[]>('/catastro/vehiculos?solo_mios=true'),
     ])
-      .then(([v, o, c]) => {
-        if (active) {
-          setViviendas(v.data);
-          setOcupaciones(o.data);
-          setVehiculos(c.data);
-        }
+      .then(async ([v, o, c]) => {
+        if (!active) return;
+        setViviendas(v.data);
+        setOcupaciones(o.data);
+        setVehiculos(c.data);
+        const map: Record<string, EstadoCuenta> = {};
+        await Promise.all(
+          v.data.map(async (home) => {
+            try {
+              const { data } = await apiClient.get<EstadoCuenta>(`/sprint2/cartera/${home.id}/conocidas`);
+              map[home.id] = data;
+            } catch {
+              // ignore individual statement errors
+            }
+          }),
+        );
+        if (active) setEstados(map);
       })
       .catch(() => {
         if (active) setError('No fue posible consultar sus datos.');
@@ -67,6 +96,8 @@ export const ResidentView: React.FC = () => {
       active = false;
     };
   }, [user?.activeConjunto?.id]);
+
+  const saldoTotal = Object.values(estados).reduce((acc, e) => acc + Number(e.saldo || 0), 0);
 
   return (
     <div className="page-stack">
@@ -82,6 +113,20 @@ export const ResidentView: React.FC = () => {
             </p>
           </div>
         </div>
+        <div className="toolbar-actions">
+          <Link to="/areas-comunes" className="button primary session-button">
+            <i className="pi pi-calendar" aria-hidden="true" />
+            Reservar espacio
+          </Link>
+          <Link to="/multas" className="button session-button">
+            <i className="pi pi-exclamation-circle" aria-hidden="true" />
+            Mis multas
+          </Link>
+          <Link to="/sugerencias" className="button session-button">
+            <i className="pi pi-comments" aria-hidden="true" />
+            Sugerencias / Quejas
+          </Link>
+        </div>
       </header>
 
       <dl className="dashboard-stats">
@@ -91,6 +136,13 @@ export const ResidentView: React.FC = () => {
           </span>
           <dt>Mis viviendas</dt>
           <dd>{viviendas.length}</dd>
+        </div>
+        <div className="protected-card dashboard-stat">
+          <span className={`dashboard-stat-icon ${saldoTotal === 0 ? 'success' : ''}`} aria-hidden="true">
+            <i className="pi pi-wallet" />
+          </span>
+          <dt>Saldo pendiente</dt>
+          <dd>${saldoTotal.toFixed(2)}</dd>
         </div>
         <div className="protected-card dashboard-stat">
           <span className="dashboard-stat-icon success" aria-hidden="true">
@@ -155,6 +207,67 @@ export const ResidentView: React.FC = () => {
                 ),
               },
               {
+                id: 'statement',
+                label: 'Estado de cuenta',
+                icon: 'pi-wallet',
+                allowedRoles: moduleAccess.resident.tabs.statement,
+                content: (
+                  <section className="form-grid">
+                    <h2>Estado de cuenta por vivienda</h2>
+                    {viviendas.map((v) => {
+                      const st = estados[v.id];
+                      return (
+                        <div key={v.id} className="sub-panel">
+                          <div className="card-header-bar" style={{ marginBottom: '.5rem' }}>
+                            <strong>{v.codigo} · {v.ubicacion}</strong>
+                            <span className={`status-badge ${(st?.saldo ?? 0) === 0 ? 'success' : 'warning'}`}>
+                              Saldo: ${Number(st?.saldo ?? 0).toFixed(2)}
+                            </span>
+                          </div>
+                          {st?.obligaciones?.length ? (
+                            <div className="crud-table-scroll">
+                              <table className="admin-records">
+                                <thead>
+                                  <tr>
+                                    <th>Período</th>
+                                    <th>Concepto</th>
+                                    <th>Vencimiento</th>
+                                    <th>Total</th>
+                                    <th>Pagado</th>
+                                    <th>Saldo</th>
+                                    <th>Estado</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {st.obligaciones.map((ob) => (
+                                    <tr key={ob.id}>
+                                      <td>{ob.period}</td>
+                                      <td>{ob.type}</td>
+                                      <td>{ob.due_date}</td>
+                                      <td>${Number(ob.total_amount).toFixed(2)}</td>
+                                      <td>${Number(ob.pagado).toFixed(2)}</td>
+                                      <td><strong>${Number(ob.saldo).toFixed(2)}</strong></td>
+                                      <td>
+                                        <span className={`status-badge ${ob.status === 'PAGADO' || ob.status === 'ANULADO' ? 'success' : 'warning'}`}>
+                                          {ob.status}
+                                        </span>
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          ) : (
+                            <p style={{ margin: 0 }}>Sin obligaciones registradas.</p>
+                          )}
+                        </div>
+                      );
+                    })}
+                    {!viviendas.length && <p>No hay viviendas vinculadas.</p>}
+                  </section>
+                ),
+              },
+              {
                 id: 'occupancies',
                 label: 'Ocupaciones',
                 icon: 'pi-id-card',
@@ -167,14 +280,17 @@ export const ResidentView: React.FC = () => {
                         {ocupaciones.map((o) => (
                           <li key={o.id}>
                             <span>
-                              <strong>{o.vivienda_codigo}</strong> · {o.fecha_inicio} — {o.fecha_fin || 'vigente'}
+                              <strong>{o.vivienda_codigo}</strong> · {o.tipo} · desde {o.fecha_inicio}
+                              {o.fecha_fin ? ` hasta ${o.fecha_fin}` : ''}
                             </span>
-                            <span className="status-badge primary">{o.tipo}</span>
+                            <span className={`status-badge ${o.fecha_fin ? 'warning' : 'success'}`}>
+                              {o.fecha_fin ? 'Finalizada' : 'Vigente'}
+                            </span>
                           </li>
                         ))}
                       </ul>
                     ) : (
-                      <p>No hay ocupaciones registradas.</p>
+                      <p>No registra ocupaciones en este conjunto.</p>
                     )}
                   </section>
                 ),
@@ -189,20 +305,19 @@ export const ResidentView: React.FC = () => {
                     <h2>Mis vehículos</h2>
                     {vehiculos.length ? (
                       <ul className="protected-modules">
-                        {vehiculos.map((v) => (
-                          <li key={v.id}>
+                        {vehiculos.map((c) => (
+                          <li key={c.id}>
                             <span>
-                              <code>{v.placa}</code> · <strong>{v.marca}</strong> ({v.color}) · {v.vivienda_codigo}{' '}
-                              {v.fecha_fin ? `· hasta ${v.fecha_fin}` : ''}
+                              <strong>{c.placa}</strong> · {c.marca} · {c.color} · {c.tipo} ({c.vivienda_codigo})
                             </span>
-                            <span className={`status-badge ${v.fecha_fin ? '' : 'success'}`}>
-                              {v.fecha_fin ? 'Finalizado' : 'Vigente'}
+                            <span className={`status-badge ${c.fecha_fin ? 'danger' : 'success'}`}>
+                              {c.fecha_fin ? `Baja ${c.fecha_fin}` : 'Activo'}
                             </span>
                           </li>
                         ))}
                       </ul>
                     ) : (
-                      <p>No hay vehículos registrados.</p>
+                      <p>No registra vehículos en este conjunto.</p>
                     )}
                   </section>
                 ),

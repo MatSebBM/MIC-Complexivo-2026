@@ -41,7 +41,10 @@ obj/
 *.userosscache
 *.sln.docstates
 
-# Local visual QA artifacts
+# Local visual QA & E2E artifacts
 /Arquitectura de Software/frontend-condominio-web/output/
+playwright-report/
+test-results/
+blob-report/
 
 

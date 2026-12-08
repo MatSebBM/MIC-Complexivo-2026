@@ -11,12 +11,13 @@ interface NavItem {
   label: string;
   icon: string;
   allowedRoles: RoleType[];
-  category: 'ADMINISTRACIÓN' | 'OPERACIONES' | 'RESIDENCIA';
+  category: 'ADMINISTRACIÓN' | 'OPERACIONES' | 'GOBERNANZA' | 'RESIDENCIA';
 }
 
 const categoryMeta: Record<NavItem['category'], { label: string; icon: string }> = {
   ADMINISTRACIÓN: { label: 'Administración', icon: 'pi-th-large' },
   OPERACIONES: { label: 'Operaciones', icon: 'pi-briefcase' },
+  GOBERNANZA: { label: 'Gobernanza', icon: 'pi-sitemap' },
   RESIDENCIA: { label: 'Residencia', icon: 'pi-home' },
 };
 
@@ -119,6 +120,20 @@ export const MainLayout: React.FC = () => {
       category: 'OPERACIONES',
     },
     {
+      to: '/asambleas',
+      label: 'Asambleas Generales',
+      icon: 'pi-megaphone',
+      allowedRoles: moduleAccess.asambleas.roles,
+      category: 'GOBERNANZA',
+    },
+    {
+      to: '/directorio',
+      label: 'Directorio y Administración',
+      icon: 'pi-sitemap',
+      allowedRoles: moduleAccess.directorio.roles,
+      category: 'GOBERNANZA',
+    },
+    {
       to: '/resident',
       label: 'Mi Residencia & Vivienda',
       icon: 'pi-home',
@@ -133,7 +148,7 @@ export const MainLayout: React.FC = () => {
     return userRoles.some((role) => item.allowedRoles.includes(role));
   });
 
-  const groupedCategories = (['ADMINISTRACIÓN', 'OPERACIONES', 'RESIDENCIA'] as const)
+  const groupedCategories = (['ADMINISTRACIÓN', 'OPERACIONES', 'GOBERNANZA', 'RESIDENCIA'] as const)
     .map((category) => ({
       category,
       items: visibleNavItems.filter((item) => item.category === category),

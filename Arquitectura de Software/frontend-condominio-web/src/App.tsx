@@ -16,6 +16,8 @@ import { AmenitiesView } from './views/AmenitiesView';
 import { MaintenanceInventoryView } from './views/MaintenanceInventoryView';
 import { MultasView } from './views/MultasView';
 import { SugerenciasView } from './views/SugerenciasView';
+import { AsambleasView } from './views/AsambleasView';
+import { DirectorioView } from './views/DirectorioView';
 import { moduleAccess } from './config/moduleAccess';
 import { ConjuntoDashboardView } from './views/ConjuntoDashboardView';
 
@@ -89,6 +91,14 @@ export function App() {
               </Route>
               <Route element={<ProtectedRoute allowedRoles={moduleAccess.sugerencias.roles} />}>
                 <Route path="/sugerencias" element={<SugerenciasView />} />
+              </Route>
+
+              {/* Sprint 4: Gobernanza (Asambleas y Directorio) */}
+              <Route element={<ProtectedRoute allowedRoles={moduleAccess.asambleas.roles} />}>
+                <Route path="/asambleas" element={<AsambleasView />} />
+              </Route>
+              <Route element={<ProtectedRoute allowedRoles={moduleAccess.directorio.roles} />}>
+                <Route path="/directorio" element={<DirectorioView />} />
               </Route>
 
               {/* Portal de Copropietarios y Residentes */}

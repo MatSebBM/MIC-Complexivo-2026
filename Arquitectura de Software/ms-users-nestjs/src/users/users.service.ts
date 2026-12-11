@@ -9,6 +9,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import * as argon2 from 'argon2';
 import { CreateUserDto } from './dto/create-user.dto.js';
 import { CreateConjuntoUserDto } from './dto/create-conjunto-user.dto.js';
+import { assertUniqueConjuntoRoleAvailable } from './membership.service.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import { User } from './entities/user.entity.js';
 import { PaginationQueryDto } from '../common/dto/pagination-query.dto/pagination-query.dto.js';
@@ -73,11 +74,13 @@ export class UsersService {
 
   async createInConjunto(dto: CreateConjuntoUserDto, conjuntoId: number, actorId: string): Promise<User> {
     const { password, roleName, estado, ...data } = dto;
+    const normalizedRole = roleName.toUpperCase().trim();
     const passwordHash = await argon2.hash(password, { type: argon2.argon2id });
     try {
       const id = await this.usersRepository.manager.transaction(async (manager) => {
-        const role = await manager.query('SELECT id FROM roles WHERE rol = $1 AND estado = TRUE AND fecha_eliminacion IS NULL', [roleName]);
+        const role = await manager.query('SELECT id FROM roles WHERE rol = $1 AND estado = TRUE AND fecha_eliminacion IS NULL', [normalizedRole]);
         if (!role.length) throw new NotFoundException('Rol no disponible');
+        await assertUniqueConjuntoRoleAvailable(manager, conjuntoId, role[0].id, normalizedRole);
         const user = await manager.save(User, manager.create(User, { ...data, estado: true, passwordHash }));
         await manager.query(
           `INSERT INTO user_conjunto_roles (user_id, conjunto_id, role_id, asignado_por) VALUES ($1, $2, $3, $4)`,
@@ -429,9 +432,10 @@ export class UsersService {
     roleName: string,
     assignedBy: string,
   ) {
+    const normalizedRole = roleName.toUpperCase().trim();
     const roleRows = await this.usersRepository.query(
       `SELECT id FROM roles WHERE rol = $1 LIMIT 1`,
-      [roleName.toUpperCase().trim()],
+      [normalizedRole],
     );
     if (!roleRows || roleRows.length === 0) {
       throw new NotFoundException(`Rol '${roleName}' no existe`);
@@ -439,17 +443,20 @@ export class UsersService {
     const roleId = roleRows[0].id;
 
     try {
-      await this.usersRepository.query(
-        `INSERT INTO user_conjunto_roles (user_id, conjunto_id, role_id, estado, fecha_asignacion, asignado_por)
-         VALUES ($1, $2, $3, TRUE, NOW(), $4)`,
-        [userId, conjuntoId, roleId, assignedBy],
-      );
+      await this.usersRepository.manager.transaction(async (manager) => {
+        await assertUniqueConjuntoRoleAvailable(manager, conjuntoId, roleId, normalizedRole, userId);
+        await manager.query(
+          `INSERT INTO user_conjunto_roles (user_id, conjunto_id, role_id, estado, fecha_asignacion, asignado_por)
+           VALUES ($1, $2, $3, TRUE, NOW(), $4)`,
+          [userId, conjuntoId, roleId, assignedBy],
+        );
+      });
     } catch (error) {
       if (isUniqueViolation(error)) throw new ConflictException('El rol ya está asignado');
       throw error;
     }
 
-    return { success: true, message: `Rol ${roleName} asignado correctamente en el conjunto ${conjuntoId}` };
+    return { success: true, message: `Rol ${normalizedRole} asignado correctamente en el conjunto ${conjuntoId}` };
   }
 
   async revokeConjuntoRole(

@@ -524,47 +524,57 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
               {carteraMorosa.length ? (
                 <>
                   <TableFilters table={morosaTable} placeholder="Buscar vivienda…" />
-                  <div className="crud-table-scroll">
-                    <table className="admin-records">
-                      <thead>
-                        <tr>
-                          <th scope="col">Vivienda</th>
-                          <th scope="col">Primer vencimiento</th>
-                          <th scope="col">Días de atraso</th>
-                          <th scope="col">Saldo pendiente</th>
-                          <th scope="col" className="table-actions">
-                            Detalle
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {morosaTable.rows.map((c) => (
-                          <tr key={c.vivienda_id}>
-                            <td>
-                              <strong>{vivMap.get(c.vivienda_id) || c.vivienda_id.slice(0, 8)}</strong>
-                            </td>
-                            <td>{c.primer_vencimiento}</td>
-                            <td>
-                              <span className={`status-badge ${Number(c.dias_mora) > 0 ? 'danger' : 'warning'}`}>
-                                {c.dias_mora} días
-                              </span>
-                            </td>
-                            <td>
-                              <strong>${Number(c.saldo).toFixed(2)}</strong>
-                            </td>
-                            <td className="table-actions">
-                              <button
-                                type="button"
-                                className="button compact"
-                                onClick={() => setVivienda(c.vivienda_id)}
-                              >
-                                Ver cuenta
-                              </button>
-                            </td>
+                  <div className="table-stage">
+                    <div className="crud-table-scroll">
+                      <table className="admin-records">
+                        <thead>
+                          <tr>
+                            <th scope="col">Vivienda</th>
+                            <th scope="col">Primer vencimiento</th>
+                            <th scope="col">Días de atraso</th>
+                            <th scope="col">Saldo pendiente</th>
+                            <th scope="col" className="table-actions">
+                              Detalle
+                            </th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                        </thead>
+                        <tbody>
+                          {morosaTable.rows.length ? (
+                            morosaTable.rows.map((c) => (
+                              <tr key={c.vivienda_id}>
+                                <td>
+                                  <strong>{vivMap.get(c.vivienda_id) || c.vivienda_id.slice(0, 8)}</strong>
+                                </td>
+                                <td>{c.primer_vencimiento}</td>
+                                <td>
+                                  <span className={`status-badge ${Number(c.dias_mora) > 0 ? 'danger' : 'warning'}`}>
+                                    {c.dias_mora} días
+                                  </span>
+                                </td>
+                                <td>
+                                  <strong>${Number(c.saldo).toFixed(2)}</strong>
+                                </td>
+                                <td className="table-actions">
+                                  <button
+                                    type="button"
+                                    className="button compact"
+                                    onClick={() => setVivienda(c.vivienda_id)}
+                                  >
+                                    Ver cuenta
+                                  </button>
+                                </td>
+                              </tr>
+                            ))
+                          ) : (
+                            <tr>
+                              <td colSpan={5} className="table-empty-cell">
+                                No hay viviendas que coincidan con la búsqueda.
+                              </td>
+                            </tr>
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
                   <TablePagination table={morosaTable} />
                 </>
@@ -642,8 +652,8 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
                   </div>
                   <TablePagination table={obligacionesTable} />
 
-                  <div className="form-grid-2">
-                    <form className="sub-panel form-grid" onSubmit={(e) => void registrar(e)}>
+                  <div className="panel-split-2">
+                    <form className="sub-panel" onSubmit={(e) => void registrar(e)}>
                       <h3>Registrar pago total o parcial</h3>
                       <div className="form-grid-2">
                         <label className="crud-field">
@@ -679,7 +689,7 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
                           </select>
                         </label>
                       </div>
-                      <div>
+                      <div className="panel-card-footer">
                         <button type="submit" className="button primary session-button" disabled={busy}>
                           <i className="pi pi-save" aria-hidden="true" />
                           Registrar pago
@@ -687,7 +697,7 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
                       </div>
                     </form>
 
-                    <form className="sub-panel form-grid" onSubmit={(e) => void registrarAnticipo(e)}>
+                    <form className="sub-panel" onSubmit={(e) => void registrarAnticipo(e)}>
                       <h3>Registrar pago anticipado</h3>
                       <div className="form-grid-2">
                         <label className="crud-field">
@@ -740,7 +750,7 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
                           <option value="EFECTIVO">Efectivo</option>
                         </select>
                       </label>
-                      <div>
+                      <div className="panel-card-footer">
                         <button type="submit" className="button primary session-button" disabled={busy}>
                           <i className="pi pi-forward" aria-hidden="true" />
                           Registrar anticipo
@@ -847,8 +857,8 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
               <div className="collapse-content" aria-hidden={openSection !== 'restricciones'}>
                 <div className="collapse-content-inner">
                   <div className="collapse-body">
-                  <div className="form-grid-2" style={{ alignItems: 'start' }}>
-                    <div className="sub-panel form-grid">
+                  <div className="panel-split-2">
+                    <div className="sub-panel">
                       <h3>Restricciones por mora</h3>
                       {restricciones.length > 0 ? (
                         <ul className="protected-modules" style={{ margin: 0 }}>
@@ -895,7 +905,7 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
                       </form>
                     </div>
 
-                    <div className="sub-panel form-grid">
+                    <div className="sub-panel">
                       <h3>Acuerdos de pago</h3>
                       {!planesDisponibles && <p style={{ color: 'var(--warning)', margin: 0 }}>No se pudieron consultar los acuerdos.</p>}
                       {acuerdos.map((a) => (
@@ -1006,81 +1016,91 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
                   {historial.length ? (
                     <>
                       <TableFilters table={historialTable} placeholder="Buscar recibo o referencia…" />
-                      <div className="crud-table-scroll">
-                        <table className="admin-records">
-                          <thead>
-                            <tr>
-                              <th scope="col">Fecha</th>
-                              <th scope="col">Recibo</th>
-                              <th scope="col">Referencia</th>
-                              <th scope="col">Forma</th>
-                              <th scope="col">Monto</th>
-                              <th scope="col">Estado</th>
-                              <th scope="col" className="table-actions">
-                                Acciones
-                              </th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {historialTable.rows.map((p) => (
-                              <tr key={p.id}>
-                                <td>{p.payment_date}</td>
-                                <td>{p.official_receipt_number ? <code>{p.official_receipt_number}</code> : '—'}</td>
-                                <td>
-                                  <code>{p.reference_number}</code>
-                                </td>
-                                <td>{p.payment_method || 'TRANSFERENCIA'}</td>
-                                <td>${Number(p.amount).toFixed(2)}</td>
-                                <td>
-                                  <span
-                                    className={`status-badge ${p.anulada ? 'danger' : p.status === 'APROBADO' ? 'success' : 'primary'}`}
-                                    title={p.motivo_anulacion || ''}
-                                  >
-                                    {p.anulada ? 'ANULADO' : p.status}
-                                  </span>
-                                </td>
-                                <td className="table-actions">
-                                  <div className="role-actions">
-                                    {!p.anulada && p.status === 'APROBADO' && (
-                                      <button
-                                        type="button"
-                                        className="button compact"
-                                        onClick={() =>
-                                          printHtmlDocument(
-                                            `Recibo de Pago ${p.official_receipt_number || `#${p.id}`} (Original y Copia)`,
-                                            [
-                                              ['Número de recibo', p.official_receipt_number || `REC-${p.id}`],
-                                              ['Vivienda', codigoActual],
-                                              ['Período', p.period || '—'],
-                                              ['Fecha de pago', p.payment_date],
-                                              ['Valor pagado', `$${Number(p.amount).toFixed(2)}`],
-                                              ['Forma de pago', p.payment_method || 'TRANSFERENCIA'],
-                                              ['Referencia', p.reference_number],
-                                            ],
-                                            '<hr style="margin:24px 0;border:1px dashed #9ca3af"/><h3>COPIA — ADMINISTRACIÓN</h3><p>Documento espejo del recibo emitido.</p>',
-                                          )
-                                        }
-                                      >
-                                        <i className="pi pi-print" aria-hidden="true" />
-                                        Recibo
-                                      </button>
-                                    )}
-                                    {!p.anulada && (
-                                      <button
-                                        type="button"
-                                        className="button compact danger"
-                                        disabled={busy}
-                                        onClick={() => void anular(p.id)}
-                                      >
-                                        Anular
-                                      </button>
-                                    )}
-                                  </div>
-                                </td>
+                      <div className="table-stage">
+                        <div className="crud-table-scroll">
+                          <table className="admin-records">
+                            <thead>
+                              <tr>
+                                <th scope="col">Fecha</th>
+                                <th scope="col">Recibo</th>
+                                <th scope="col">Referencia</th>
+                                <th scope="col">Forma</th>
+                                <th scope="col">Monto</th>
+                                <th scope="col">Estado</th>
+                                <th scope="col" className="table-actions">
+                                  Acciones
+                                </th>
                               </tr>
-                            ))}
-                          </tbody>
-                        </table>
+                            </thead>
+                            <tbody>
+                              {historialTable.rows.length ? (
+                                historialTable.rows.map((p) => (
+                                  <tr key={p.id}>
+                                    <td>{p.payment_date}</td>
+                                    <td>{p.official_receipt_number ? <code>{p.official_receipt_number}</code> : '—'}</td>
+                                    <td>
+                                      <code>{p.reference_number}</code>
+                                    </td>
+                                    <td>{p.payment_method || 'TRANSFERENCIA'}</td>
+                                    <td>${Number(p.amount).toFixed(2)}</td>
+                                    <td>
+                                      <span
+                                        className={`status-badge ${p.anulada ? 'danger' : p.status === 'APROBADO' ? 'success' : 'primary'}`}
+                                        title={p.motivo_anulacion || ''}
+                                      >
+                                        {p.anulada ? 'ANULADO' : p.status}
+                                      </span>
+                                    </td>
+                                    <td className="table-actions">
+                                      <div className="role-actions">
+                                        {!p.anulada && p.status === 'APROBADO' && (
+                                          <button
+                                            type="button"
+                                            className="button compact"
+                                            onClick={() =>
+                                              printHtmlDocument(
+                                                `Recibo de Pago ${p.official_receipt_number || `#${p.id}`} (Original y Copia)`,
+                                                [
+                                                  ['Número de recibo', p.official_receipt_number || `REC-${p.id}`],
+                                                  ['Vivienda', codigoActual],
+                                                  ['Período', p.period || '—'],
+                                                  ['Fecha de pago', p.payment_date],
+                                                  ['Valor pagado', `$${Number(p.amount).toFixed(2)}`],
+                                                  ['Forma de pago', p.payment_method || 'TRANSFERENCIA'],
+                                                  ['Referencia', p.reference_number],
+                                                ],
+                                                '<hr style="margin:24px 0;border:1px dashed #9ca3af"/><h3>COPIA — ADMINISTRACIÓN</h3><p>Documento espejo del recibo emitido.</p>',
+                                              )
+                                            }
+                                          >
+                                            <i className="pi pi-print" aria-hidden="true" />
+                                            Recibo
+                                          </button>
+                                        )}
+                                        {!p.anulada && (
+                                          <button
+                                            type="button"
+                                            className="button compact danger"
+                                            disabled={busy}
+                                            onClick={() => void anular(p.id)}
+                                          >
+                                            Anular
+                                          </button>
+                                        )}
+                                      </div>
+                                    </td>
+                                  </tr>
+                                ))
+                              ) : (
+                                <tr>
+                                  <td colSpan={7} className="table-empty-cell">
+                                    No hay comprobantes que coincidan con la búsqueda.
+                                  </td>
+                                </tr>
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
                       </div>
                       <TablePagination table={historialTable} />
                     </>

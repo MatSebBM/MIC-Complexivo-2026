@@ -680,67 +680,71 @@ export const FinancesView: React.FC = () => {
                     <div className="collapse-content-inner">
                       <div className="collapse-body form-grid">
                         <TableFilters table={alicuotasTable} placeholder="Buscar período, vivienda o residente…" />
-                        <div className="crud-table-scroll">
-                          <table className="admin-records" aria-label="Padrón de alícuotas">
-                            <thead>
-                              <tr>
-                                <th scope="col">Período</th>
-                                <th scope="col">Vivienda</th>
-                                <th scope="col">Residente</th>
-                                <th scope="col">Vencimiento</th>
-                                <th scope="col">Monto base</th>
-                                <th scope="col">Recargo por mora</th>
-                                <th scope="col">Total</th>
-                                <th scope="col">Estado</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {alicuotasTable.rows.map((a) => (
-                                <tr key={a.id}>
-                                  <td>
-                                    <strong>{a.period}</strong>
-                                  </td>
-                                  <td>
-                                    <span className="status-badge">{a.unitCode}</span>
-                                  </td>
-                                  <td>{a.residentName}</td>
-                                  <td>{a.dueDate}</td>
-                                  <td>${a.baseAmount.toFixed(2)}</td>
-                                  <td style={{ color: a.lateFee > 0 ? 'var(--danger)' : 'var(--muted)', fontWeight: a.lateFee > 0 ? 700 : 400 }}>
-                                    ${a.lateFee.toFixed(2)}
-                                  </td>
-                                  <td>
-                                    <strong>${a.totalAmount.toFixed(2)}</strong>
-                                  </td>
-                                  <td>
-                                    {a.status === 'PAGADO' && (
-                                      <span className="status-badge success">
-                                        <i className="pi pi-check-circle" aria-hidden="true" />
-                                        Pagado
-                                      </span>
-                                    )}
-                                    {a.status === 'PENDIENTE' && (
-                                      <span className="status-badge primary">
-                                        <i className="pi pi-clock" aria-hidden="true" />
-                                        Pendiente
-                                      </span>
-                                    )}
-                                    {a.status === 'VENCIDO' && (
-                                      <span className="status-badge danger">
-                                        <i className="pi pi-exclamation-circle" aria-hidden="true" />
-                                        Vencido
-                                      </span>
-                                    )}
-                                  </td>
-                                </tr>
-                              ))}
-                              {!alicuotasTable.rows.length && (
+                        <div className="table-stage">
+                          <div className="crud-table-scroll">
+                            <table className="admin-records" aria-label="Padrón de alícuotas">
+                              <thead>
                                 <tr>
-                                  <td colSpan={8}>No hay alícuotas emitidas.</td>
+                                  <th scope="col">Período</th>
+                                  <th scope="col">Vivienda</th>
+                                  <th scope="col">Residente</th>
+                                  <th scope="col">Vencimiento</th>
+                                  <th scope="col">Monto base</th>
+                                  <th scope="col">Recargo por mora</th>
+                                  <th scope="col">Total</th>
+                                  <th scope="col">Estado</th>
                                 </tr>
-                              )}
-                            </tbody>
-                          </table>
+                              </thead>
+                              <tbody>
+                                {alicuotasTable.rows.map((a) => (
+                                  <tr key={a.id}>
+                                    <td>
+                                      <strong>{a.period}</strong>
+                                    </td>
+                                    <td>
+                                      <span className="status-badge">{a.unitCode}</span>
+                                    </td>
+                                    <td>{a.residentName}</td>
+                                    <td>{a.dueDate}</td>
+                                    <td>${a.baseAmount.toFixed(2)}</td>
+                                    <td style={{ color: a.lateFee > 0 ? 'var(--danger)' : 'var(--muted)', fontWeight: a.lateFee > 0 ? 700 : 400 }}>
+                                      ${a.lateFee.toFixed(2)}
+                                    </td>
+                                    <td>
+                                      <strong>${a.totalAmount.toFixed(2)}</strong>
+                                    </td>
+                                    <td>
+                                      {a.status === 'PAGADO' && (
+                                        <span className="status-badge success">
+                                          <i className="pi pi-check-circle" aria-hidden="true" />
+                                          Pagado
+                                        </span>
+                                      )}
+                                      {a.status === 'PENDIENTE' && (
+                                        <span className="status-badge primary">
+                                          <i className="pi pi-clock" aria-hidden="true" />
+                                          Pendiente
+                                        </span>
+                                      )}
+                                      {a.status === 'VENCIDO' && (
+                                        <span className="status-badge danger">
+                                          <i className="pi pi-exclamation-circle" aria-hidden="true" />
+                                          Vencido
+                                        </span>
+                                      )}
+                                    </td>
+                                  </tr>
+                                ))}
+                                {!alicuotasTable.rows.length && (
+                                  <tr>
+                                    <td colSpan={8} className="table-empty-cell">
+                                      No hay alícuotas que coincidan.
+                                    </td>
+                                  </tr>
+                                )}
+                              </tbody>
+                            </table>
+                          </div>
                         </div>
                         <TablePagination table={alicuotasTable} />
                       </div>

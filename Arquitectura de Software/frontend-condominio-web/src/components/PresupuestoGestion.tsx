@@ -199,9 +199,9 @@ export function PresupuestoGestion({
           <div className="collapse-content" aria-hidden={openSection !== 'rubros'}>
             <div className="collapse-content-inner">
               <div className="collapse-body">
-              <div className="form-grid-2" style={{ alignItems: 'start' }}>
+              <div className="panel-split-table">
                 <form
-                  className="sub-panel form-grid"
+                  className="sub-panel"
                   onSubmit={(e) =>
                     guardar(
                       e,
@@ -239,7 +239,7 @@ export function PresupuestoGestion({
                       onChange={(e) => setRubro({ ...rubro, baseReglamentaria: e.target.value })}
                     />
                   </label>
-                  <div>
+                  <div className="panel-card-footer">
                     <button type="submit" className="button primary session-button" disabled={busy}>
                       <i className="pi pi-save" aria-hidden="true" />
                       Guardar rubro
@@ -247,59 +247,69 @@ export function PresupuestoGestion({
                   </div>
                 </form>
 
-                <div className="sub-panel form-grid">
+                <div className="sub-panel">
                   <h3>Rubros registrados</h3>
                   <TableFilters table={rubrosTable} placeholder="Buscar código o nombre…" />
-                  {rubrosTable.rows.length ? (
+                  <div className="table-stage">
                     <div className="crud-table-scroll">
-                      <table className="admin-records">
+                      <table className="admin-records table-fixed">
                         <thead>
                           <tr>
                             <th scope="col">Rubro</th>
-                            <th scope="col">Tipo</th>
-                            <th scope="col">Estado</th>
-                            <th scope="col" className="table-actions">
+                            <th scope="col" className="table-col-meta">
+                              Tipo
+                            </th>
+                            <th scope="col" className="table-col-status">
+                              Estado
+                            </th>
+                            <th scope="col" className="table-col-action">
                               Acción
                             </th>
                           </tr>
                         </thead>
                         <tbody>
-                          {rubrosTable.rows.map((r) => (
-                            <tr key={r.id}>
-                              <td>
-                                <code>{r.codigo}</code> · <strong>{r.nombre}</strong>
-                              </td>
-                              <td>
-                                <span className="status-badge primary">{r.tipo}</span>
-                              </td>
-                              <td>
-                                <span className={`status-badge ${r.activo ? 'success' : 'danger'}`}>
-                                  {r.activo ? 'Activo' : 'Inactivo'}
-                                </span>
-                              </td>
-                              <td className="table-actions">
-                                <button
-                                  type="button"
-                                  className="button compact"
-                                  disabled={busy}
-                                  onClick={() =>
-                                    void ejecutar(
-                                      () => apiClient.patch(`/sprint2/rubros/${r.id}`, { activo: !r.activo }),
-                                      r.activo ? 'Rubro desactivado.' : 'Rubro activado.',
-                                    )
-                                  }
-                                >
-                                  {r.activo ? 'Desactivar' : 'Activar'}
-                                </button>
+                          {rubrosTable.rows.length ? (
+                            rubrosTable.rows.map((r) => (
+                              <tr key={r.id}>
+                                <td className="table-cell-truncate" title={`${r.codigo} · ${r.nombre}`}>
+                                  <code>{r.codigo}</code> · <strong>{r.nombre}</strong>
+                                </td>
+                                <td className="table-col-meta">
+                                  <span className="status-badge primary">{r.tipo}</span>
+                                </td>
+                                <td className="table-col-status">
+                                  <span className={`status-badge ${r.activo ? 'success' : 'danger'}`}>
+                                    {r.activo ? 'Activo' : 'Inactivo'}
+                                  </span>
+                                </td>
+                                <td className="table-col-action">
+                                  <button
+                                    type="button"
+                                    className="button compact"
+                                    disabled={busy}
+                                    onClick={() =>
+                                      void ejecutar(
+                                        () => apiClient.patch(`/sprint2/rubros/${r.id}`, { activo: !r.activo }),
+                                        r.activo ? 'Rubro desactivado.' : 'Rubro activado.',
+                                      )
+                                    }
+                                  >
+                                    {r.activo ? 'Desactivar' : 'Activar'}
+                                  </button>
+                                </td>
+                              </tr>
+                            ))
+                          ) : (
+                            <tr>
+                              <td colSpan={4} className="table-empty-cell">
+                                No hay rubros que coincidan.
                               </td>
                             </tr>
-                          ))}
+                          )}
                         </tbody>
                       </table>
                     </div>
-                  ) : (
-                    <p style={{ margin: 0 }}>No hay rubros que coincidan.</p>
-                  )}
+                  </div>
                   <TablePagination table={rubrosTable} />
                 </div>
               </div>
@@ -349,9 +359,9 @@ export function PresupuestoGestion({
                 </ul>
               )}
 
-              <div className="form-grid-2">
+              <div className="panel-split-2">
                 <form
-                  className="sub-panel form-grid"
+                  className="sub-panel"
                   onSubmit={(e) =>
                     guardar(e, () => apiClient.post('/sprint2/presupuestos', presupuesto), 'Presupuesto registrado.')
                   }
@@ -389,7 +399,7 @@ export function PresupuestoGestion({
                       onChange={(e) => setPresupuesto({ ...presupuesto, actaAprobacion: e.target.value })}
                     />
                   </label>
-                  <div>
+                  <div className="panel-card-footer">
                     <button type="submit" className="button primary session-button" disabled={busy}>
                       <i className="pi pi-save" aria-hidden="true" />
                       Guardar presupuesto
@@ -398,7 +408,7 @@ export function PresupuestoGestion({
                 </form>
 
                 <form
-                  className="sub-panel form-grid"
+                  className="sub-panel"
                   onSubmit={(e) =>
                     guardar(
                       e,
@@ -453,7 +463,7 @@ export function PresupuestoGestion({
                       />
                     </label>
                   </div>
-                  <div>
+                  <div className="panel-card-footer">
                     <button type="submit" className="button primary session-button" disabled={busy}>
                       <i className="pi pi-save" aria-hidden="true" />
                       Guardar línea
@@ -489,9 +499,9 @@ export function PresupuestoGestion({
           <div className="collapse-content" aria-hidden={openSection !== 'expensas'}>
             <div className="collapse-content-inner">
               <div className="collapse-body form-grid">
-              <div className="form-grid-2" style={{ alignItems: 'start' }}>
+              <div className="panel-split-2">
                 <form
-                  className="sub-panel form-grid"
+                  className="sub-panel"
                   onSubmit={(e) =>
                     guardar(
                       e,
@@ -566,7 +576,7 @@ export function PresupuestoGestion({
                         ))}
                     </select>
                   </label>
-                  <div>
+                  <div className="panel-card-footer">
                     <button type="submit" className="button primary session-button" disabled={busy}>
                       <i className="pi pi-bolt" aria-hidden="true" />
                       Generar expensas
@@ -575,7 +585,7 @@ export function PresupuestoGestion({
                 </form>
 
                 <form
-                  className="sub-panel form-grid"
+                  className="sub-panel"
                   onSubmit={(e) => {
                     const unitCode = vivMap.get(extra.viviendaId) || 'VIVIENDA';
                     guardar(
@@ -662,7 +672,7 @@ export function PresupuestoGestion({
                       />
                     </label>
                   </div>
-                  <div>
+                  <div className="panel-card-footer">
                     <button type="submit" className="button primary session-button" disabled={busy}>
                       <i className="pi pi-plus-circle" aria-hidden="true" />
                       Registrar cuota extraordinaria
@@ -741,9 +751,9 @@ export function PresupuestoGestion({
           <div className="collapse-content" aria-hidden={openSection !== 'ingresos'}>
             <div className="collapse-content-inner">
               <div className="collapse-body form-grid">
-              <div className="form-grid-2" style={{ alignItems: 'start' }}>
+              <div className="panel-split-2">
                 <form
-                  className="sub-panel form-grid"
+                  className="sub-panel"
                   onSubmit={(e) =>
                     guardar(
                       e,
@@ -815,7 +825,7 @@ export function PresupuestoGestion({
                       </select>
                     </label>
                   </div>
-                  <div>
+                  <div className="panel-card-footer">
                     <button type="submit" className="button primary session-button" disabled={busy}>
                       <i className="pi pi-dollar" aria-hidden="true" />
                       Registrar ingreso
@@ -824,7 +834,7 @@ export function PresupuestoGestion({
                 </form>
 
                 <form
-                  className="sub-panel form-grid"
+                  className="sub-panel"
                   onSubmit={(e) => {
                     if (!window.confirm(`¿Cerrar el período ${cierre}?`)) {
                       e.preventDefault();
@@ -841,7 +851,7 @@ export function PresupuestoGestion({
                     Período a cerrar
                     <input required type="month" value={cierre} onChange={(e) => setCierre(e.target.value)} />
                   </label>
-                  <div>
+                  <div className="panel-card-footer">
                     <button type="submit" className="button session-button" disabled={busy}>
                       <i className="pi pi-lock" aria-hidden="true" />
                       Cerrar mes

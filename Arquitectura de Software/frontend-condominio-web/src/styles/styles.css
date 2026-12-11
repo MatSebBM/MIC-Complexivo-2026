@@ -1245,6 +1245,50 @@ fieldset {
   overflow-x: auto;
 }
 
+.table-stage {
+  flex: 1 1 auto;
+  min-height: 18.25rem;
+  display: flex;
+  flex-direction: column;
+}
+
+.table-stage > .crud-table-scroll {
+  flex: 1 1 auto;
+}
+
+.admin-records.table-fixed {
+  table-layout: fixed;
+}
+
+.admin-records td.table-cell-truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-records td.table-empty-cell {
+  text-align: center;
+  color: var(--muted);
+  padding: 2.75rem 1rem;
+  border-bottom: 0;
+}
+
+.table-col-meta {
+  width: 7rem;
+  white-space: nowrap;
+}
+
+.table-col-status {
+  width: 5.5rem;
+  white-space: nowrap;
+}
+
+.table-col-action {
+  width: 6.25rem;
+  white-space: nowrap;
+  text-align: end;
+}
+
 .admin-records {
   width: 100%;
   border-collapse: collapse;
@@ -2025,6 +2069,48 @@ fieldset {
   padding: .85rem .95rem .95rem;
   border-top: 1px solid var(--line);
   background: var(--surface);
+}
+
+.panel-split-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .85rem 1rem;
+  align-items: stretch;
+}
+
+.panel-split-table {
+  display: grid;
+  grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr);
+  gap: .85rem 1rem;
+  align-items: stretch;
+}
+
+.panel-split-2 > .sub-panel,
+.panel-split-table > .sub-panel {
+  display: flex;
+  flex-direction: column;
+  gap: .8rem;
+  height: 100%;
+  min-width: 0;
+}
+
+.panel-split-2 > .sub-panel > .table-pagination,
+.panel-split-table > .sub-panel > .table-pagination,
+.panel-card-footer {
+  margin-top: auto;
+  padding-top: .2rem;
+}
+
+@media (max-width: 1040px) {
+  .panel-split-table {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 960px) {
+  .panel-split-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

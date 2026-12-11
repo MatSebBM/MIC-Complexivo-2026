@@ -36,7 +36,7 @@ export function PropertyExtrasView() {
   const [viviendas, setViviendas] = useState<Vivienda[]>([]);
   const [anexos, setAnexos] = useState<Anexo[]>([]);
   const [visitas, setVisitas] = useState<Visita[]>([]);
-  const [anexo, setAnexo] = useState({ codigo: '', tipo: 'PARQUEADERO' as Anexo['tipo'] });
+  const [anexoTipo, setAnexoTipo] = useState<Anexo['tipo']>('PARQUEADERO');
   const [asignacion, setAsignacion] = useState({ anexo_id: '', vivienda_id: '', fecha_inicio: hoy() });
   const [visita, setVisita] = useState({ vivienda_id: '', placa: '', inicio: `${hoy()}T08:00`, fin: `${hoy()}T09:00` });
   const [error, setError] = useState('');
@@ -77,6 +77,18 @@ export function PropertyExtrasView() {
       setBusy(false);
     }
   };
+
+  const siguienteCodigo = (tipo: Anexo['tipo']): string => {
+    const prefijo = tipo === 'PARQUEADERO' ? 'PARQ' : 'BOD';
+    const re = new RegExp(`^${prefijo}-(\\d+)$`, 'i');
+    const maxNum = anexos.reduce((max, item) => {
+      const m = item.codigo.trim().match(re);
+      return m ? Math.max(max, parseInt(m[1], 10)) : max;
+    }, 0);
+    return `${prefijo}-${String(maxNum + 1).padStart(3, '0')}`;
+  };
+
+  const codigoSiguiente = siguienteCodigo(anexoTipo);
 
   if (!admin) {
     return (
@@ -193,30 +205,29 @@ export function PropertyExtrasView() {
                     onSubmit={(event) => {
                       event.preventDefault();
                       void ejecutar(async () => {
-                        await apiClient.post('/catastro/anexos', anexo);
-                        setAnexo({ codigo: '', tipo: 'PARQUEADERO' });
-                      }, 'Bien complementario registrado.');
+                        await apiClient.post('/catastro/anexos', { tipo: anexoTipo });
+                      }, `Bien complementario ${codigoSiguiente} registrado.`);
                     }}
                   >
                     <h3>Registrar bien complementario</h3>
                     <div className="form-grid-3" style={{ alignItems: 'end' }}>
                       <label className="crud-field">
-                        Código
-                        <input
-                          required
-                          value={anexo.codigo}
-                          onChange={(e) => setAnexo({ ...anexo, codigo: e.target.value })}
-                        />
-                      </label>
-                      <label className="crud-field">
                         Tipo
                         <select
-                          value={anexo.tipo}
-                          onChange={(e) => setAnexo({ ...anexo, tipo: e.target.value as Anexo['tipo'] })}
+                          value={anexoTipo}
+                          onChange={(e) => setAnexoTipo(e.target.value as Anexo['tipo'])}
                         >
                           <option value="PARQUEADERO">Parqueadero</option>
                           <option value="BODEGA">Bodega</option>
                         </select>
+                      </label>
+                      <label className="crud-field">
+                        Código (automático)
+                        <input
+                          readOnly
+                          value={codigoSiguiente}
+                          aria-label="Código generado automáticamente"
+                        />
                       </label>
                       <div>
                         <button type="submit" className="button primary session-button" disabled={busy}>

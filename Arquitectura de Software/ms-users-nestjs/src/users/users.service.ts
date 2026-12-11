@@ -358,6 +358,30 @@ export class UsersService {
     return memberships.find((membership: { id: number }) => membership.id === conjuntoId) ?? null;
   }
 
+  async updateConjuntoMetadata(
+    conjuntoId: number,
+    nombre: string,
+    direccion?: string | null,
+  ): Promise<{ id: number; nombre: string; direccion: string | null }> {
+    const rows = await this.usersRepository.query(
+      `UPDATE conjuntos
+       SET nombre = $1,
+           direccion = COALESCE($2, direccion),
+           fecha_actualizacion = NOW()
+       WHERE id = $3 AND estado = TRUE
+       RETURNING id, nombre, direccion`,
+      [nombre.trim(), direccion ? direccion.trim() : null, conjuntoId],
+    );
+    if (!rows.length) {
+      throw new NotFoundException('Conjunto habitacional no encontrado');
+    }
+    return {
+      id: Number(rows[0].id),
+      nombre: rows[0].nombre,
+      direccion: rows[0].direccion ?? null,
+    };
+  }
+
   async hasConjuntoHistory(userId: string, conjuntoId: number): Promise<boolean> {
     const records = await this.usersRepository.query(
       `SELECT 1 FROM user_conjunto_roles ucr JOIN users u ON u.id = ucr.user_id

@@ -93,7 +93,7 @@ const errorTexto = (error: unknown) => {
 type ParamSection = 'cobro' | 'asamblea' | 'numeracion' | 'cargos';
 
 export function ConfiguracionView() {
-  const { user } = useAuth();
+  const { user, refreshProfile } = useAuth();
   const esAdmin = user?.roles.includes('ADMIN') ?? false;
   const conjuntoId = user?.activeConjunto?.id;
   const [proyecto, setProyecto] = useState<Proyecto>(proyectoInicial);
@@ -152,6 +152,7 @@ export function ConfiguracionView() {
     setMensaje(null);
     try {
       await apiClient.put('/configuracion/proyecto', proyecto);
+      await refreshProfile();
       setGuardadoProyecto(true);
       setMensaje({ tipo: 'success', texto: 'Datos del conjunto guardados.' });
     } catch (error) {
@@ -225,7 +226,7 @@ export function ConfiguracionView() {
             <h1>Configuración del conjunto</h1>
             <p>
               Parámetros institucionales, reglamento vigente, reglas de cobro y directorio de{' '}
-              <strong>{user?.activeConjunto?.nombre || 'este conjunto'}</strong>.
+              <strong>{proyecto.nombre || user?.activeConjunto?.nombre || 'este conjunto'}</strong>.
             </p>
           </div>
         </div>

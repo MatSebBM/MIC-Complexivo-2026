@@ -1,5 +1,6 @@
 from datetime import date
-from fastapi import APIRouter, Depends, HTTPException, status
+import httpx
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -27,7 +28,12 @@ def consultar(db: Session = Depends(get_db), user: AuthenticatedUser = Depends(r
 
 
 @router.put('/proyecto')
-def guardar_proyecto(payload: DatosProyecto, db: Session = Depends(get_db), user: AuthenticatedUser = Depends(require_roles('ADMIN'))):
+async def guardar_proyecto(
+    payload: DatosProyecto,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: AuthenticatedUser = Depends(require_roles('ADMIN')),
+):
     proyecto_id = get_conjunto_id_scope(user)
     params = payload.model_dump() | {'id': proyecto_id}
     db.execute(text('''INSERT INTO proyecto_habitacional
@@ -37,6 +43,17 @@ def guardar_proyecto(payload: DatosProyecto, db: Session = Depends(get_db), user
        representante_legal=EXCLUDED.representante_legal, reglamento=EXCLUDED.reglamento,
        tipo_proyecto=EXCLUDED.tipo_proyecto, tipo_desarrollo=EXCLUDED.tipo_desarrollo, regimen_propiedad=EXCLUDED.regimen_propiedad'''), params)
     db.commit()
+    authorization = request.headers.get('authorization', '')
+    user_client = getattr(request.app.state, 'user_service_client', None)
+    if user_client is not None and authorization.lower().startswith('bearer '):
+        try:
+            await user_client.patch(
+                '/api/v1/auth/active-conjunto',
+                json={'nombre': payload.nombre, 'direccion': payload.direccion},
+                headers={'Authorization': authorization},
+            )
+        except httpx.RequestError:
+            pass
     return {'id': proyecto_id, **payload.model_dump()}
 
 

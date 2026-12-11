@@ -3,16 +3,53 @@ import axios from 'axios';
 import { apiClient } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 
+type Vivienda = { id: string; codigo: string; activa: boolean };
 type Rubro = { id: number; codigo: string; nombre: string; tipo: string; activo: boolean };
 type Presupuesto = { id: number; anio: number; monto_aprobado: number };
+type CuotaExtra = {
+  id: number;
+  vivienda_id: string;
+  unit_code?: string;
+  periodo: string;
+  monto: number;
+  acta_aprobacion: string;
+  destino: string;
+  fecha_limite: string;
+  status?: string;
+};
+type OtroIngreso = {
+  id: number;
+  rubro_codigo: string;
+  rubro_nombre: string;
+  rubro_tipo: string;
+  monto: number;
+  concepto: string;
+  fecha_ingreso: string;
+  forma_pago: string;
+  numero_recibo: string;
+  anulada: boolean;
+  motivo_anulacion?: string | null;
+};
 
-export function PresupuestoGestion() {
+export function PresupuestoGestion({
+  viviendas = [],
+  onChange,
+}: {
+  viviendas?: Vivienda[];
+  onChange?: () => void;
+}) {
   const { user } = useAuth();
   const [rubros, setRubros] = useState<Rubro[]>([]);
   const [presupuestos, setPresupuestos] = useState<Presupuesto[]>([]);
+  const [extraordinarias, setExtraordinarias] = useState<CuotaExtra[]>([]);
+  const [ingresos, setIngresos] = useState<OtroIngreso[]>([]);
   const [error, setError] = useState('');
   const [mensaje, setMensaje] = useState('');
   const [busy, setBusy] = useState(false);
+
+  const hoy = new Date().toISOString().slice(0, 10);
+  const mesActual = hoy.slice(0, 7);
+
   const [rubro, setRubro] = useState({ codigo: '', nombre: '', tipo: 'INGRESO', baseReglamentaria: '' });
   const [presupuesto, setPresupuesto] = useState({
     anio: String(new Date().getFullYear()),
@@ -21,36 +58,58 @@ export function PresupuestoGestion() {
   });
   const [linea, setLinea] = useState({ presupuestoId: '', rubroId: '', monto: '' });
   const [expensa, setExpensa] = useState({
-    periodo: new Date().toISOString().slice(0, 7),
+    periodo: mesActual,
     valorBase: '',
     rubroId: '',
+    viviendaId: '',
     fechaVencimiento: '',
   });
-  const [cierre, setCierre] = useState(new Date().toISOString().slice(0, 7));
+  const [extra, setExtra] = useState({
+    viviendaId: '',
+    periodo: mesActual,
+    monto: '',
+    actaAprobacion: '',
+    destino: '',
+    fechaLimite: hoy,
+  });
+  const [ingreso, setIngreso] = useState({
+    rubroId: '',
+    monto: '',
+    concepto: '',
+    fecha: hoy,
+    formaPago: 'TRANSFERENCIA',
+  });
+  const [cierre, setCierre] = useState(mesActual);
 
   const cargar = async () => {
-    const [r, p] = await Promise.all([
+    const [r, p, ex, ing] = await Promise.all([
       apiClient.get<Rubro[]>('/sprint2/rubros'),
       apiClient.get<Presupuesto[]>('/sprint2/presupuestos'),
+      apiClient.get<CuotaExtra[]>('/sprint2/expensas/extraordinarias').catch(() => ({ data: [] as CuotaExtra[] })),
+      apiClient.get<OtroIngreso[]>('/sprint2/ingresos').catch(() => ({ data: [] as OtroIngreso[] })),
     ]);
     setRubros(r.data);
     setPresupuestos(p.data);
+    setExtraordinarias(ex.data);
+    setIngresos(ing.data);
   };
 
   useEffect(() => {
     setRubros([]);
     setPresupuestos([]);
+    setExtraordinarias([]);
+    setIngresos([]);
     void cargar().catch(() => setError('No se pudieron cargar presupuestos y rubros.'));
   }, [user?.activeConjunto?.id]);
 
-  const guardar = async (event: FormEvent, fn: () => Promise<unknown>, ok: string) => {
-    event.preventDefault();
+  const ejecutar = async (fn: () => Promise<unknown>, ok: string) => {
     setBusy(true);
     setError('');
     setMensaje('');
     try {
       await fn();
       await cargar();
+      onChange?.();
       setMensaje(ok);
     } catch (err) {
       const data = axios.isAxiosError(err) ? err.response?.data : undefined;
@@ -65,6 +124,19 @@ export function PresupuestoGestion() {
       setBusy(false);
     }
   };
+
+  const guardar = (event: FormEvent, fn: () => Promise<unknown>, ok: string) => {
+    event.preventDefault();
+    void ejecutar(fn, ok);
+  };
+
+  const anularIngreso = (id: number) => {
+    const motivo = window.prompt('Motivo de anulación del ingreso:');
+    if (!motivo?.trim()) return;
+    void ejecutar(() => apiClient.post(`/sprint2/ingresos/${id}/anular`, { motivo }), 'Ingreso anulado en historial.');
+  };
+
+  const vivMap = new Map(viviendas.map((v) => [v.id, v.codigo]));
 
   return (
     <div className="form-grid" style={{ marginTop: '.75rem' }}>
@@ -84,9 +156,18 @@ export function PresupuestoGestion() {
       <div className="form-grid-2">
         <form
           className="sub-panel form-grid"
-          onSubmit={(e) => void guardar(e, () => apiClient.post('/sprint2/rubros', rubro), 'Rubro registrado.')}
+          onSubmit={(e) =>
+            guardar(
+              e,
+              async () => {
+                await apiClient.post('/sprint2/rubros', rubro);
+                setRubro({ codigo: '', nombre: '', tipo: 'INGRESO', baseReglamentaria: '' });
+              },
+              'Rubro registrado.',
+            )
+          }
         >
-          <h3>Nuevo rubro</h3>
+          <h3>Nuevo rubro (RF-18)</h3>
           <label className="crud-field">
             Código
             <input required value={rubro.codigo} onChange={(e) => setRubro({ ...rubro, codigo: e.target.value })} />
@@ -121,10 +202,10 @@ export function PresupuestoGestion() {
         <form
           className="sub-panel form-grid"
           onSubmit={(e) =>
-            void guardar(e, () => apiClient.post('/sprint2/presupuestos', presupuesto), 'Presupuesto registrado.')
+            guardar(e, () => apiClient.post('/sprint2/presupuestos', presupuesto), 'Presupuesto registrado.')
           }
         >
-          <h3>Presupuesto anual</h3>
+          <h3>Presupuesto anual (RF-17)</h3>
           <label className="crud-field">
             Año
             <input
@@ -166,7 +247,7 @@ export function PresupuestoGestion() {
         <form
           className="sub-panel form-grid"
           onSubmit={(e) =>
-            void guardar(
+            guardar(
               e,
               () =>
                 apiClient.put(`/sprint2/presupuestos/${linea.presupuestoId}/lineas`, {
@@ -177,7 +258,7 @@ export function PresupuestoGestion() {
             )
           }
         >
-          <h3>Asignar monto a un rubro</h3>
+          <h3>Asignar monto a un rubro (RF-17)</h3>
           <label className="crud-field">
             Presupuesto
             <select
@@ -228,19 +309,21 @@ export function PresupuestoGestion() {
         <form
           className="sub-panel form-grid"
           onSubmit={(e) =>
-            void guardar(
+            guardar(
               e,
               () =>
                 apiClient.post('/sprint2/expensas/generar', {
-                  ...expensa,
+                  periodo: expensa.periodo,
+                  valorBase: expensa.valorBase,
                   rubroId: expensa.rubroId || null,
+                  viviendaId: expensa.viviendaId || null,
                   fechaVencimiento: expensa.fechaVencimiento || undefined,
                 }),
-              'Expensas generadas para las viviendas activas.',
+              'Expensas generadas correctamente.',
             )
           }
         >
-          <h3>Generar expensas ordinarias</h3>
+          <h3>Generar expensas ordinarias (RF-19)</h3>
           <label className="crud-field">
             Período
             <input
@@ -260,6 +343,19 @@ export function PresupuestoGestion() {
               value={expensa.valorBase}
               onChange={(e) => setExpensa({ ...expensa, valorBase: e.target.value })}
             />
+          </label>
+          <label className="crud-field">
+            Vivienda (opcional)
+            <select value={expensa.viviendaId} onChange={(e) => setExpensa({ ...expensa, viviendaId: e.target.value })}>
+              <option value="">Todas las viviendas activas</option>
+              {viviendas
+                .filter((v) => v.activa)
+                .map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.codigo}
+                  </option>
+                ))}
+            </select>
           </label>
           <label className="crud-field">
             Rubro
@@ -289,6 +385,177 @@ export function PresupuestoGestion() {
             </button>
           </div>
         </form>
+
+        <form
+          className="sub-panel form-grid"
+          onSubmit={(e) => {
+            const unitCode = vivMap.get(extra.viviendaId) || 'VIVIENDA';
+            guardar(
+              e,
+              async () => {
+                await apiClient.post('/sprint2/expensas/extraordinarias', { ...extra, unitCode });
+                setExtra({
+                  viviendaId: '',
+                  periodo: mesActual,
+                  monto: '',
+                  actaAprobacion: '',
+                  destino: '',
+                  fechaLimite: hoy,
+                });
+              },
+              'Cuota extraordinaria registrada.',
+            );
+          }}
+        >
+          <h3>Cuota extraordinaria (RF-20)</h3>
+          <label className="crud-field">
+            Vivienda
+            <select required value={extra.viviendaId} onChange={(e) => setExtra({ ...extra, viviendaId: e.target.value })}>
+              <option value="">Seleccione vivienda</option>
+              {viviendas
+                .filter((v) => v.activa)
+                .map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.codigo}
+                  </option>
+                ))}
+            </select>
+          </label>
+          <div className="form-grid-2">
+            <label className="crud-field">
+              Período
+              <input
+                required
+                type="month"
+                value={extra.periodo}
+                onChange={(e) => setExtra({ ...extra, periodo: e.target.value })}
+              />
+            </label>
+            <label className="crud-field">
+              Monto (USD)
+              <input
+                required
+                type="number"
+                min="0.01"
+                step="0.01"
+                value={extra.monto}
+                onChange={(e) => setExtra({ ...extra, monto: e.target.value })}
+              />
+            </label>
+          </div>
+          <label className="crud-field">
+            Acta de aprobación
+            <input
+              required
+              placeholder="Ej: ACTA-ASAM-2026-02"
+              value={extra.actaAprobacion}
+              onChange={(e) => setExtra({ ...extra, actaAprobacion: e.target.value })}
+            />
+          </label>
+          <label className="crud-field">
+            Destino
+            <input
+              required
+              placeholder="Ej: Impermeabilización cubierta bloque A"
+              value={extra.destino}
+              onChange={(e) => setExtra({ ...extra, destino: e.target.value })}
+            />
+          </label>
+          <label className="crud-field">
+            Fecha límite
+            <input
+              required
+              type="date"
+              value={extra.fechaLimite}
+              onChange={(e) => setExtra({ ...extra, fechaLimite: e.target.value })}
+            />
+          </label>
+          <div>
+            <button type="submit" className="button primary session-button" disabled={busy}>
+              <i className="pi pi-plus-circle" aria-hidden="true" />
+              Registrar cuota extraordinaria
+            </button>
+          </div>
+        </form>
+
+        <form
+          className="sub-panel form-grid"
+          onSubmit={(e) =>
+            guardar(
+              e,
+              async () => {
+                await apiClient.post('/sprint2/ingresos', ingreso);
+                setIngreso({ rubroId: '', monto: '', concepto: '', fecha: hoy, formaPago: 'TRANSFERENCIA' });
+              },
+              'Ingreso registrado con número de recibo.',
+            )
+          }
+        >
+          <h3>Otros ingresos (RF-25)</h3>
+          <label className="crud-field">
+            Rubro de ingreso
+            <select
+              required
+              value={ingreso.rubroId}
+              onChange={(e) => setIngreso({ ...ingreso, rubroId: e.target.value })}
+            >
+              <option value="">Seleccione rubro</option>
+              {rubros
+                .filter((r) => r.activo && ['INGRESO', 'FONDO_RESERVA'].includes(r.tipo))
+                .map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.codigo} · {r.nombre} ({r.tipo})
+                  </option>
+                ))}
+            </select>
+          </label>
+          <div className="form-grid-2">
+            <label className="crud-field">
+              Monto (USD)
+              <input
+                required
+                type="number"
+                min="0.01"
+                step="0.01"
+                value={ingreso.monto}
+                onChange={(e) => setIngreso({ ...ingreso, monto: e.target.value })}
+              />
+            </label>
+            <label className="crud-field">
+              Fecha
+              <input
+                required
+                type="date"
+                value={ingreso.fecha}
+                onChange={(e) => setIngreso({ ...ingreso, fecha: e.target.value })}
+              />
+            </label>
+          </div>
+          <label className="crud-field">
+            Concepto
+            <input
+              required
+              placeholder="Ej: Alquiler salón comunal / Reciclaje / Intereses"
+              value={ingreso.concepto}
+              onChange={(e) => setIngreso({ ...ingreso, concepto: e.target.value })}
+            />
+          </label>
+          <label className="crud-field">
+            Forma de pago
+            <select value={ingreso.formaPago} onChange={(e) => setIngreso({ ...ingreso, formaPago: e.target.value })}>
+              <option value="TRANSFERENCIA">Transferencia</option>
+              <option value="DEPOSITO">Depósito</option>
+              <option value="CHEQUE">Cheque</option>
+              <option value="EFECTIVO">Efectivo</option>
+            </select>
+          </label>
+          <div>
+            <button type="submit" className="button primary session-button" disabled={busy}>
+              <i className="pi pi-dollar" aria-hidden="true" />
+              Registrar ingreso
+            </button>
+          </div>
+        </form>
       </div>
 
       <form
@@ -298,12 +565,12 @@ export function PresupuestoGestion() {
             e.preventDefault();
             return;
           }
-          void guardar(e, () => apiClient.post(`/sprint2/cierres/${cierre}`), 'Período cerrado.');
+          guardar(e, () => apiClient.post(`/sprint2/cierres/${cierre}`), 'Período cerrado y fondo de reserva separado.');
         }}
       >
-        <h3>Cierre mensual</h3>
+        <h3>Cierre mensual y fondo de reserva (RF-21 y RF-22)</h3>
         <p style={{ fontSize: '.85rem' }}>
-          Antes de cerrar, revise los pagos y egresos pendientes del mes. Una vez cerrado, no se pueden registrar ni modificar movimientos de ese período.
+          Antes de cerrar, revise los pagos y egresos pendientes del mes. Al cerrar se separa automáticamente el porcentaje configurado para el fondo de reserva y el período queda protegido contra modificaciones.
         </p>
         <div className="toolbar-actions" style={{ alignItems: 'flex-end' }}>
           <label className="crud-field">
@@ -316,6 +583,107 @@ export function PresupuestoGestion() {
           </button>
         </div>
       </form>
+
+      {extraordinarias.length > 0 && (
+        <div>
+          <h3>Cuotas extraordinarias registradas</h3>
+          <div className="crud-table-scroll">
+            <table className="admin-records">
+              <thead>
+                <tr>
+                  <th scope="col">Período</th>
+                  <th scope="col">Vivienda</th>
+                  <th scope="col">Acta</th>
+                  <th scope="col">Destino</th>
+                  <th scope="col">Fecha límite</th>
+                  <th scope="col">Monto</th>
+                  <th scope="col">Estado</th>
+                </tr>
+              </thead>
+              <tbody>
+                {extraordinarias.map((ex) => (
+                  <tr key={ex.id}>
+                    <td>{ex.periodo}</td>
+                    <td>
+                      <strong>{ex.unit_code || vivMap.get(ex.vivienda_id) || '—'}</strong>
+                    </td>
+                    <td>
+                      <code>{ex.acta_aprobacion}</code>
+                    </td>
+                    <td>{ex.destino}</td>
+                    <td>{ex.fecha_limite}</td>
+                    <td>
+                      <strong>${Number(ex.monto).toFixed(2)}</strong>
+                    </td>
+                    <td>
+                      <span className="status-badge primary">{ex.status || 'PENDIENTE'}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {ingresos.length > 0 && (
+        <div>
+          <h3>Otros ingresos registrados (RF-25 y RF-34)</h3>
+          <div className="crud-table-scroll">
+            <table className="admin-records">
+              <thead>
+                <tr>
+                  <th scope="col">Fecha</th>
+                  <th scope="col">Recibo</th>
+                  <th scope="col">Rubro</th>
+                  <th scope="col">Concepto</th>
+                  <th scope="col">Forma</th>
+                  <th scope="col">Monto</th>
+                  <th scope="col">Estado</th>
+                  <th scope="col" className="table-actions">
+                    Acción
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {ingresos.map((ing) => (
+                  <tr key={ing.id}>
+                    <td>{ing.fecha_ingreso}</td>
+                    <td>
+                      <code>{ing.numero_recibo}</code>
+                    </td>
+                    <td>
+                      {ing.rubro_codigo} · {ing.rubro_nombre}
+                    </td>
+                    <td>{ing.concepto}</td>
+                    <td>{ing.forma_pago}</td>
+                    <td>
+                      <strong>${Number(ing.monto).toFixed(2)}</strong>
+                    </td>
+                    <td>
+                      <span className={`status-badge ${ing.anulada ? 'danger' : 'success'}`} title={ing.motivo_anulacion || ''}>
+                        {ing.anulada ? 'ANULADO' : 'VIGENTE'}
+                      </span>
+                    </td>
+                    <td className="table-actions">
+                      {!ing.anulada && (
+                        <button
+                          type="button"
+                          className="button compact danger"
+                          disabled={busy}
+                          onClick={() => anularIngreso(ing.id)}
+                        >
+                          Anular
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       <div>
         <h3>Rubros registrados</h3>
@@ -331,6 +699,19 @@ export function PresupuestoGestion() {
                   <span className={`status-badge ${r.activo ? 'success' : 'danger'}`}>
                     {r.activo ? 'Activo' : 'Inactivo'}
                   </span>
+                  <button
+                    type="button"
+                    className="button compact"
+                    disabled={busy}
+                    onClick={() =>
+                      void ejecutar(
+                        () => apiClient.patch(`/sprint2/rubros/${r.id}`, { activo: !r.activo }),
+                        r.activo ? 'Rubro desactivado.' : 'Rubro activado.',
+                      )
+                    }
+                  >
+                    {r.activo ? 'Desactivar' : 'Activar'}
+                  </button>
                 </span>
               </li>
             ))}

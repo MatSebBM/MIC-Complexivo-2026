@@ -260,7 +260,25 @@ def viviendas(
     restringido = solo_mios or not bool(set(user.roles) & {'ADMIN', 'PRESIDENTE', 'SECRETARIO', 'TESORERO'})
     rows = db.execute(
         text(
-            '''SELECT v.* FROM vivienda_sprint1 v
+            '''SELECT v.*,
+                      (SELECT p.nombres
+                       FROM titularidad_sprint1 t
+                       JOIN persona_conjunto p ON p.id=t.persona_id AND p.proyecto_id=t.proyecto_id
+                       WHERE t.vivienda_id=v.id AND t.proyecto_id=v.proyecto_id AND t.fecha_fin IS NULL
+                       ORDER BY t.mandatario DESC, t.fecha_inicio DESC
+                       LIMIT 1) AS propietario_actual,
+                      (SELECT p.nombres
+                       FROM ocupacion_sprint1 o
+                       JOIN persona_conjunto p ON p.id=o.persona_id AND p.proyecto_id=o.proyecto_id
+                       WHERE o.vivienda_id=v.id AND o.proyecto_id=v.proyecto_id AND o.fecha_fin IS NULL
+                       ORDER BY CASE WHEN o.tipo='ARRENDATARIO' THEN 0 ELSE 1 END, o.fecha_inicio DESC
+                       LIMIT 1) AS ocupante_actual,
+                      (SELECT o.tipo
+                       FROM ocupacion_sprint1 o
+                       WHERE o.vivienda_id=v.id AND o.proyecto_id=v.proyecto_id AND o.fecha_fin IS NULL
+                       ORDER BY CASE WHEN o.tipo='ARRENDATARIO' THEN 0 ELSE 1 END, o.fecha_inicio DESC
+                       LIMIT 1) AS ocupacion_tipo
+               FROM vivienda_sprint1 v
                WHERE v.proyecto_id=:proyecto AND (:restringido = false OR EXISTS (
                  SELECT 1 FROM persona_conjunto p
                  LEFT JOIN titularidad_sprint1 t ON t.persona_id=p.id AND t.proyecto_id=p.proyecto_id AND t.fecha_fin IS NULL

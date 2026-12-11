@@ -122,13 +122,13 @@ public sealed class AmenitiesController(MaintenanceDbContext db, ConjuntoAuthSer
                 "RequiresDeposit" = @reqDep,
                 "DepositAmount" = @depAmt,
                 "HourlyRate" = @rate,
-                "Status" = COALESCE(@status, "Status"),
-                tipo_espacio = COALESCE(@tipo, tipo_espacio),
-                dias_permitidos = COALESCE(@dias, dias_permitidos),
-                horario_inicio = COALESCE(@hIni, horario_inicio),
-                horario_fin = COALESCE(@hFin, horario_fin),
-                anticipacion_horas = COALESCE(@antic, anticipacion_horas),
-                requiere_autorizacion = COALESCE(@reqAuth, requiere_autorizacion)
+                "Status" = COALESCE(@status::text, "Status"),
+                tipo_espacio = COALESCE(@tipo::text, tipo_espacio),
+                dias_permitidos = COALESCE(@dias::text, dias_permitidos),
+                horario_inicio = COALESCE(@hIni::text, horario_inicio),
+                horario_fin = COALESCE(@hFin::text, horario_fin),
+                anticipacion_horas = COALESCE(@antic::int, anticipacion_horas),
+                requiere_autorizacion = COALESCE(@reqAuth::boolean, requiere_autorizacion)
             WHERE "Id" = @id AND conjunto_id = @conjunto
             RETURNING jsonb_build_object(
                 'id', "Id", 'name', "Name", 'description', "Description", 'maxCapacity', "MaxCapacity",
@@ -166,7 +166,7 @@ public sealed class AmenitiesController(MaintenanceDbContext db, ConjuntoAuthSer
         var updated = await PgQueryHelper.QueryJsonSingleAsync(db, """
             UPDATE amenities SET
                 activo = @activo,
-                "Status" = COALESCE(@status, CASE WHEN @activo THEN 'DISPONIBLE' ELSE 'INACTIVO' END)
+                "Status" = COALESCE(@status::text, CASE WHEN @activo THEN 'DISPONIBLE' ELSE 'INACTIVO' END)
             WHERE "Id" = @id AND conjunto_id = @conjunto
             RETURNING jsonb_build_object('id', "Id", 'name', "Name", 'activo', activo, 'status', "Status")::text
             """, ct,

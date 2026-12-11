@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { SectionTabs } from '../components/SectionTabs';
+import { ThemeSwitcher } from '../components/ThemeSwitcher';
 import { apiClient } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { moduleAccess } from '../config/moduleAccess';
@@ -713,6 +714,23 @@ export function ConfiguracionView() {
                   },
                 ]
               : []),
+            {
+              id: 'appearance',
+              label: 'Apariencia',
+              icon: 'pi-palette',
+              allowedRoles: moduleAccess.configuracion.tabs.appearance,
+              content: (
+                <section className="sub-panel">
+                  <div className="card-header-bar">
+                    <div>
+                      <h2>Tema visual de la interfaz</h2>
+                      <p>Seleccione la paleta de colores y contraste para su sesión de trabajo.</p>
+                    </div>
+                  </div>
+                  <ThemeSwitcher />
+                </section>
+              ),
+            },
           ]}
         />
       </div>

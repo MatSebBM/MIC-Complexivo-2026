@@ -3,7 +3,7 @@ import axios from 'axios';
 import { apiClient } from '../api/client';
 
 type Vivienda = { id: string; codigo: string; activa: boolean };
-type Obligacion = { id: number; period: string; total_amount: number; pagado: number; saldo: number; status: string };
+type Obligacion = { id: number; period: string; type?: string; total_amount: number; pagado: number; saldo: number; status: string };
 type Estado = { saldo: number; saldoCompleto: boolean; obligaciones: Obligacion[] };
 type Comprobante = {
   id: number;
@@ -11,7 +11,11 @@ type Comprobante = {
   amount: number;
   status: string;
   reference_number: string;
+  payment_method?: string;
+  official_receipt_number?: string | null;
+  period?: string;
   anulada: boolean;
+  motivo_anulacion?: string | null;
 };
 type Acuerdo = {
   id: number;
@@ -19,29 +23,125 @@ type Acuerdo = {
   firmado_por: string;
   cuotas: { id: number; monto: number; fecha_limite: string; estado: string }[];
 };
+type CarteraMorosa = {
+  vivienda_id: string;
+  primer_vencimiento: string;
+  saldo: number;
+  dias_mora: number;
+};
+type Anticipo = {
+  id: number;
+  monto: number;
+  fecha_pago: string;
+  referencia: string;
+  banco: string;
+  forma_pago: string;
+  estado: string;
+  recibo?: string | null;
+  disponible: number;
+  motivo?: string | null;
+};
+type Restriccion = {
+  id: number;
+  tipo: string;
+  motivo: string;
+  activa: boolean;
+  created_at: string;
+  levantada_at?: string | null;
+};
+type AvisoLinea = {
+  period: string;
+  type: string;
+  due_date: string;
+  total_amount: number;
+  pagado: number;
+  saldo: number;
+  clasificacion: string;
+};
+type Certificado = {
+  saldoPendiente: number;
+  restriccionesActivas: number;
+  habilitado: boolean;
+  certificado: string | null;
+};
+
+function printHtmlDocument(title: string, rows: Array<[string, string]>, extraHtml = '') {
+  const popup = window.open('', '_blank', 'width=760,height=640');
+  if (!popup) return;
+  const bodyRows = rows
+    .map(
+      ([k, v]) =>
+        `<tr><th style="text-align:left;padding:6px 10px;border:1px solid #d1d5db;background:#f9fafb;width:36%">${k}</th><td style="padding:6px 10px;border:1px solid #d1d5db">${v}</td></tr>`,
+    )
+    .join('');
+  popup.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"/><title>${title}</title></head>
+    <body style="font-family:system-ui,sans-serif;padding:24px;color:#111827">
+      <h2 style="margin-top:0">${title}</h2>
+      <table style="border-collapse:collapse;width:100%;margin-bottom:16px">${bodyRows}</table>
+      ${extraHtml}
+      <p style="font-size:12px;color:#6b7280;margin-top:24px">Generado el ${new Date().toLocaleString('es-EC')} · Sistema de Gestión Condominal</p>
+      <script>window.print();</script>
+    </body></html>`);
+  popup.document.close();
+}
 
 export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[]; onChange: () => void }) {
+  const hoy = new Date().toISOString().slice(0, 10);
+  const [carteraMorosa, setCarteraMorosa] = useState<CarteraMorosa[]>([]);
   const [vivienda, setVivienda] = useState('');
   const [estado, setEstado] = useState<Estado | null>(null);
   const [historial, setHistorial] = useState<Comprobante[]>([]);
   const [acuerdos, setAcuerdos] = useState<Acuerdo[]>([]);
+  const [anticipos, setAnticipos] = useState<Anticipo[]>([]);
+  const [restricciones, setRestricciones] = useState<Restriccion[]>([]);
+  const [avisoCobro, setAvisoCobro] = useState<AvisoLinea[] | null>(null);
+  const [certificado, setCertificado] = useState<Certificado | null>(null);
   const [planesDisponibles, setPlanesDisponibles] = useState(false);
   const [cuotas, setCuotas] = useState([{ monto: '', fechaLimite: '' }]);
   const [aviso, setAviso] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
   const [pago, setPago] = useState({ monto: '', referencia: '', banco: '', formaPago: 'TRANSFERENCIA' });
+  const [anticipoForm, setAnticipoForm] = useState({
+    monto: '',
+    fechaPago: hoy,
+    referencia: '',
+    banco: '',
+    formaPago: 'TRANSFERENCIA',
+  });
+  const [restriccionForm, setRestriccionForm] = useState({ tipo: 'SERVICIOS', motivo: 'Mora vencida pendiente' });
+
+  const vivMap = new Map(viviendas.map((v) => [v.id, v.codigo]));
+
+  const cargarCarteraMorosa = async () => {
+    try {
+      const { data } = await apiClient.get<CarteraMorosa[]>('/sprint2/cartera');
+      setCarteraMorosa(data);
+    } catch {
+      setCarteraMorosa([]);
+    }
+  };
+
+  useEffect(() => {
+    void cargarCarteraMorosa();
+  }, [viviendas]);
 
   const cargar = async (id: string) => {
-    const [cuenta, pagos, planes] = await Promise.all([
+    const [cuenta, pagos, planes, ants, rests] = await Promise.all([
       apiClient.get<Estado>(`/sprint2/cartera/${id}/conocidas`),
       apiClient.get<Comprobante[]>(`/sprint2/cartera/${id}/historial`),
       apiClient.get<Acuerdo[]>(`/sprint2/cartera/${id}/acuerdos`).catch(() => null),
+      apiClient.get<Anticipo[]>(`/sprint2/cartera/${id}/anticipos`).catch(() => ({ data: [] as Anticipo[] })),
+      apiClient.get<Restriccion[]>(`/sprint2/cartera/${id}/restricciones`).catch(() => ({ data: [] as Restriccion[] })),
     ]);
     setEstado(cuenta.data);
     setHistorial(pagos.data);
     setAcuerdos(planes?.data ?? []);
     setPlanesDisponibles(!!planes);
+    setAnticipos(ants.data);
+    setRestricciones(rests.data);
+    await cargarCarteraMorosa();
   };
 
   useEffect(() => {
@@ -49,6 +149,10 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
     setEstado(null);
     setHistorial([]);
     setAcuerdos([]);
+    setAnticipos([]);
+    setRestricciones([]);
+    setAvisoCobro(null);
+    setCertificado(null);
     setPlanesDisponibles(false);
     setCuotas([{ monto: '', fechaLimite: '' }]);
     setError('');
@@ -58,13 +162,17 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
         apiClient.get<Estado>(`/sprint2/cartera/${vivienda}/conocidas`),
         apiClient.get<Comprobante[]>(`/sprint2/cartera/${vivienda}/historial`),
         apiClient.get<Acuerdo[]>(`/sprint2/cartera/${vivienda}/acuerdos`).catch(() => null),
+        apiClient.get<Anticipo[]>(`/sprint2/cartera/${vivienda}/anticipos`).catch(() => ({ data: [] as Anticipo[] })),
+        apiClient.get<Restriccion[]>(`/sprint2/cartera/${vivienda}/restricciones`).catch(() => ({ data: [] as Restriccion[] })),
       ])
-        .then(([cuenta, pagos, planes]) => {
+        .then(([cuenta, pagos, planes, ants, rests]) => {
           if (vigente) {
             setEstado(cuenta.data);
             setHistorial(pagos.data);
             setAcuerdos(planes?.data ?? []);
             setPlanesDisponibles(!!planes);
+            setAnticipos(ants.data);
+            setRestricciones(rests.data);
           }
         })
         .catch(() => {
@@ -78,6 +186,9 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
     };
   }, [vivienda]);
 
+  const msgErr = (e: unknown, fallback: string) =>
+    axios.isAxiosError(e) && typeof e.response?.data?.message === 'string' ? e.response.data.message : fallback;
+
   const registrar = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);
@@ -90,11 +201,86 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
       await cargar(vivienda);
       onChange();
     } catch (e) {
-      setError(
-        axios.isAxiosError(e) && typeof e.response?.data?.message === 'string'
-          ? e.response.data.message
-          : 'No se pudo registrar el pago.',
-      );
+      setError(msgErr(e, 'No se pudo registrar el pago.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const registrarAnticipo = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    setAviso(null);
+    try {
+      await apiClient.post('/sprint2/anticipos', { ...anticipoForm, viviendaId: vivienda });
+      setAviso('Pago anticipado registrado y pendiente de aprobación.');
+      setAnticipoForm({ monto: '', fechaPago: hoy, referencia: '', banco: '', formaPago: 'TRANSFERENCIA' });
+      await cargar(vivienda);
+      onChange();
+    } catch (e) {
+      setError(msgErr(e, 'No se pudo registrar el pago anticipado.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const revisarAnticipo = async (id: number, aprobado: boolean) => {
+    const motivo = aprobado ? '' : window.prompt('Motivo de rechazo del anticipo:') || '';
+    if (!aprobado && !motivo.trim()) return;
+    setBusy(true);
+    setError('');
+    setAviso(null);
+    try {
+      await apiClient.post(`/sprint2/anticipos/${id}/revisar`, { aprobado, motivo });
+      await cargar(vivienda);
+      onChange();
+      setAviso(aprobado ? 'Anticipo aprobado con recibo oficial y aplicado a expensas.' : 'Anticipo rechazado.');
+    } catch (e) {
+      setError(msgErr(e, 'No se pudo revisar el anticipo.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const aplicarRestriccion = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    setAviso(null);
+    try {
+      await apiClient.post('/sprint2/cartera/restricciones', { ...restriccionForm, viviendaId: vivienda });
+      setAviso('Restricción por mora registrada.');
+      await cargar(vivienda);
+      onChange();
+    } catch (e) {
+      setError(msgErr(e, 'No se pudo registrar la restricción.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const consultarAviso = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      const { data } = await apiClient.get<AvisoLinea[]>(`/sprint2/cartera/${vivienda}/aviso`);
+      setAvisoCobro(data);
+    } catch (e) {
+      setError(msgErr(e, 'No se pudo generar el aviso de cobro.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const consultarCertificado = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      const { data } = await apiClient.get<Certificado>(`/sprint2/cartera/${vivienda}/certificado`);
+      setCertificado(data);
+    } catch (e) {
+      setError(msgErr(e, 'No se pudo emitir el certificado de estar al día.'));
     } finally {
       setBusy(false);
     }
@@ -111,8 +297,8 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
       await cargar(vivienda);
       onChange();
       setAviso('Comprobante anulado; el historial se conserva.');
-    } catch {
-      setError('No se pudo anular el comprobante o actualizar la cuenta.');
+    } catch (e) {
+      setError(msgErr(e, 'No se pudo anular el comprobante o actualizar la cuenta.'));
     } finally {
       setBusy(false);
     }
@@ -127,21 +313,69 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
       await apiClient.post('/sprint2/cartera/acuerdos', { viviendaId: vivienda, cuotas });
       await cargar(vivienda);
       setCuotas([{ monto: '', fechaLimite: '' }]);
-      setAviso('Acuerdo y cronograma registrados.');
+      setAviso('Acuerdo y cronograma registrados; restricciones activas levantadas.');
     } catch (e) {
-      setError(
-        axios.isAxiosError(e) && typeof e.response?.data?.message === 'string'
-          ? e.response.data.message
-          : 'No se pudo registrar el acuerdo. Verifique los montos, fechas y saldo.',
-      );
+      setError(msgErr(e, 'No se pudo registrar el acuerdo. Verifique los montos, fechas y saldo.'));
     } finally {
       setBusy(false);
     }
   };
 
+  const codigoActual = vivMap.get(vivienda) || vivienda;
+
   return (
     <section className="sub-panel form-grid" style={{ marginTop: '1.25rem' }}>
-      <h3>Cuenta por vivienda</h3>
+      <div>
+        <h3>Cuentas por cobrar — Cartera con saldo pendiente (RF-30)</h3>
+        {carteraMorosa.length ? (
+          <div className="crud-table-scroll">
+            <table className="admin-records">
+              <thead>
+                <tr>
+                  <th scope="col">Vivienda</th>
+                  <th scope="col">Primer vencimiento</th>
+                  <th scope="col">Días de atraso</th>
+                  <th scope="col">Saldo pendiente</th>
+                  <th scope="col" className="table-actions">
+                    Detalle
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {carteraMorosa.map((c) => (
+                  <tr key={c.vivienda_id}>
+                    <td>
+                      <strong>{vivMap.get(c.vivienda_id) || c.vivienda_id.slice(0, 8)}</strong>
+                    </td>
+                    <td>{c.primer_vencimiento}</td>
+                    <td>
+                      <span className={`status-badge ${Number(c.dias_mora) > 0 ? 'danger' : 'warning'}`}>
+                        {c.dias_mora} días
+                      </span>
+                    </td>
+                    <td>
+                      <strong>${Number(c.saldo).toFixed(2)}</strong>
+                    </td>
+                    <td className="table-actions">
+                      <button
+                        type="button"
+                        className="button compact"
+                        onClick={() => setVivienda(c.vivienda_id)}
+                      >
+                        Ver cuenta
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p>Todas las viviendas se encuentran al día.</p>
+        )}
+      </div>
+
+      <h3>Cuenta por vivienda (RF-23 a RF-35)</h3>
       <label className="crud-field" style={{ maxWidth: '22rem' }}>
         Vivienda
         <select value={vivienda} onChange={(e) => setVivienda(e.target.value)}>
@@ -180,15 +414,124 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
             </div>
           )}
 
-          <p style={{ margin: 0, color: 'var(--text)', fontWeight: 700 }}>
-            {estado.saldoCompleto ? 'Saldo pendiente' : 'Saldo conocido'}: ${Number(estado.saldo).toFixed(2)}
-          </p>
+          <div className="card-header-bar" style={{ marginBottom: 0 }}>
+            <p style={{ margin: 0, color: 'var(--text)', fontWeight: 700 }}>
+              {estado.saldoCompleto ? 'Saldo pendiente' : 'Saldo conocido'}: ${Number(estado.saldo).toFixed(2)}
+            </p>
+            <div className="toolbar-actions">
+              <button type="button" className="button compact" disabled={busy} onClick={() => void consultarAviso()}>
+                <i className="pi pi-bell" aria-hidden="true" />
+                Aviso de cobro (RF-27)
+              </button>
+              <button type="button" className="button compact success" disabled={busy} onClick={() => void consultarCertificado()}>
+                <i className="pi pi-verified" aria-hidden="true" />
+                Certificado al día (RF-33)
+              </button>
+            </div>
+          </div>
+
+          {avisoCobro && (
+            <div className="protected-card">
+              <div className="card-header-bar">
+                <h3>Aviso de cobro — {codigoActual}</h3>
+                <button
+                  type="button"
+                  className="button compact"
+                  onClick={() => {
+                    const mesActualRows = avisoCobro.filter((x) => x.clasificacion === 'MES_ACTUAL');
+                    const deudaAntRows = avisoCobro.filter((x) => x.clasificacion !== 'MES_ACTUAL');
+                    const sum = (arr: AvisoLinea[]) => arr.reduce((a, b) => a + Number(b.saldo), 0).toFixed(2);
+                    printHtmlDocument(`Aviso de Cobro — ${codigoActual}`, [
+                      ['Vivienda', codigoActual],
+                      ['Expensa mes actual', `$${sum(mesActualRows)}`],
+                      ['Deuda anterior / mora', `$${sum(deudaAntRows)}`],
+                      ['Total a pagar', `$${sum(avisoCobro)}`],
+                    ]);
+                  }}
+                >
+                  <i className="pi pi-print" aria-hidden="true" />
+                  Imprimir aviso
+                </button>
+              </div>
+              {avisoCobro.length === 0 ? (
+                <p>No existen valores pendientes para esta vivienda.</p>
+              ) : (
+                <div className="crud-table-scroll">
+                  <table className="admin-records">
+                    <thead>
+                      <tr>
+                        <th scope="col">Clasificación</th>
+                        <th scope="col">Período</th>
+                        <th scope="col">Tipo</th>
+                        <th scope="col">Vencimiento</th>
+                        <th scope="col">Saldo</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {avisoCobro.map((l, idx) => (
+                        <tr key={`${l.period}-${idx}`}>
+                          <td>
+                            <span className={`status-badge ${l.clasificacion === 'MES_ACTUAL' ? 'primary' : 'danger'}`}>
+                              {l.clasificacion === 'MES_ACTUAL' ? 'Mes actual' : 'Deuda anterior'}
+                            </span>
+                          </td>
+                          <td>{l.period}</td>
+                          <td>{l.type}</td>
+                          <td>{l.due_date}</td>
+                          <td>
+                            <strong>${Number(l.saldo).toFixed(2)}</strong>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
+
+          {certificado && (
+            <div className={`alert-banner ${certificado.habilitado ? 'success' : 'warning'}`} role="status">
+              <i className={`pi ${certificado.habilitado ? 'pi-verified' : 'pi-ban'}`} aria-hidden="true" />
+              <span className="alert-body">
+                {certificado.habilitado ? (
+                  <>
+                    <strong>{certificado.certificado}</strong> — Vivienda {codigoActual} sin deuda pendiente ni restricciones activas.
+                  </>
+                ) : (
+                  <>
+                    No habilitado para certificado: saldo pendiente <strong>${Number(certificado.saldoPendiente).toFixed(2)}</strong> · restricciones activas:{' '}
+                    <strong>{certificado.restriccionesActivas}</strong>.
+                  </>
+                )}
+              </span>
+              {certificado.habilitado && (
+                <button
+                  type="button"
+                  className="button compact success"
+                  onClick={() =>
+                    printHtmlDocument('CERTIFICADO DE ESTAR AL DÍA', [
+                      ['Documento', certificado.certificado || 'CERTIFICADO DE NO ADEUDAR'],
+                      ['Vivienda', codigoActual],
+                      ['Saldo pendiente', '$0.00'],
+                      ['Restricciones activas', '0'],
+                      ['Estado', 'HABILITADO PARA VOTAR, ARRENDAR O TRANSFERIR'],
+                    ])
+                  }
+                >
+                  <i className="pi pi-print" aria-hidden="true" />
+                  Imprimir
+                </button>
+              )}
+            </div>
+          )}
 
           <div className="crud-table-scroll">
             <table className="admin-records">
               <thead>
                 <tr>
                   <th scope="col">Período</th>
+                  <th scope="col">Tipo</th>
                   <th scope="col">Generado</th>
                   <th scope="col">Pagado</th>
                   <th scope="col">Saldo</th>
@@ -199,6 +542,7 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
                 {estado.obligaciones.map((o) => (
                   <tr key={o.id}>
                     <td>{o.period}</td>
+                    <td>{o.type || 'ORDINARIA'}</td>
                     <td>${Number(o.total_amount).toFixed(2)}</td>
                     <td>${Number(o.pagado).toFixed(2)}</td>
                     <td>
@@ -213,148 +557,332 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
             </table>
           </div>
 
-          <form className="protected-card" onSubmit={(e) => void registrar(e)}>
-            <h3>Registrar pago</h3>
-            <div className="form-grid-4" style={{ alignItems: 'end' }}>
-              <label className="crud-field">
-                Monto
-                <input
-                  required
-                  type="number"
-                  min="0.01"
-                  step="0.01"
-                  value={pago.monto}
-                  onChange={(e) => setPago({ ...pago, monto: e.target.value })}
-                />
-              </label>
-              <label className="crud-field">
-                Referencia
-                <input
-                  required
-                  value={pago.referencia}
-                  onChange={(e) => setPago({ ...pago, referencia: e.target.value })}
-                />
-              </label>
-              <label className="crud-field">
-                Banco
-                <input value={pago.banco} onChange={(e) => setPago({ ...pago, banco: e.target.value })} />
-              </label>
+          <div className="form-grid-2">
+            <form className="protected-card form-grid" onSubmit={(e) => void registrar(e)}>
+              <h3>Registrar pago total o parcial (RF-23)</h3>
+              <div className="form-grid-2">
+                <label className="crud-field">
+                  Monto
+                  <input
+                    required
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    value={pago.monto}
+                    onChange={(e) => setPago({ ...pago, monto: e.target.value })}
+                  />
+                </label>
+                <label className="crud-field">
+                  Referencia
+                  <input
+                    required
+                    value={pago.referencia}
+                    onChange={(e) => setPago({ ...pago, referencia: e.target.value })}
+                  />
+                </label>
+                <label className="crud-field">
+                  Banco
+                  <input value={pago.banco} onChange={(e) => setPago({ ...pago, banco: e.target.value })} />
+                </label>
+                <label className="crud-field">
+                  Forma de pago
+                  <select value={pago.formaPago} onChange={(e) => setPago({ ...pago, formaPago: e.target.value })}>
+                    <option value="TRANSFERENCIA">Transferencia</option>
+                    <option value="DEPOSITO">Depósito</option>
+                    <option value="CHEQUE">Cheque</option>
+                    <option value="EFECTIVO">Efectivo</option>
+                  </select>
+                </label>
+              </div>
+              <div>
+                <button type="submit" className="button primary session-button" disabled={busy}>
+                  <i className="pi pi-save" aria-hidden="true" />
+                  Registrar pago
+                </button>
+              </div>
+            </form>
+
+            <form className="protected-card form-grid" onSubmit={(e) => void registrarAnticipo(e)}>
+              <h3>Registrar pago anticipado (RF-28)</h3>
+              <div className="form-grid-2">
+                <label className="crud-field">
+                  Monto adelantado
+                  <input
+                    required
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    value={anticipoForm.monto}
+                    onChange={(e) => setAnticipoForm({ ...anticipoForm, monto: e.target.value })}
+                  />
+                </label>
+                <label className="crud-field">
+                  Fecha de pago
+                  <input
+                    required
+                    type="date"
+                    max={hoy}
+                    value={anticipoForm.fechaPago}
+                    onChange={(e) => setAnticipoForm({ ...anticipoForm, fechaPago: e.target.value })}
+                  />
+                </label>
+                <label className="crud-field">
+                  Referencia
+                  <input
+                    required
+                    value={anticipoForm.referencia}
+                    onChange={(e) => setAnticipoForm({ ...anticipoForm, referencia: e.target.value })}
+                  />
+                </label>
+                <label className="crud-field">
+                  Banco
+                  <input
+                    required
+                    value={anticipoForm.banco}
+                    onChange={(e) => setAnticipoForm({ ...anticipoForm, banco: e.target.value })}
+                  />
+                </label>
+              </div>
               <label className="crud-field">
                 Forma de pago
-                <select value={pago.formaPago} onChange={(e) => setPago({ ...pago, formaPago: e.target.value })}>
+                <select
+                  value={anticipoForm.formaPago}
+                  onChange={(e) => setAnticipoForm({ ...anticipoForm, formaPago: e.target.value })}
+                >
                   <option value="TRANSFERENCIA">Transferencia</option>
                   <option value="DEPOSITO">Depósito</option>
                   <option value="CHEQUE">Cheque</option>
                   <option value="EFECTIVO">Efectivo</option>
                 </select>
               </label>
-            </div>
-            <div style={{ marginTop: '.85rem' }}>
-              <button type="submit" className="button primary session-button" disabled={busy}>
-                <i className="pi pi-save" aria-hidden="true" />
-                Registrar
-              </button>
-            </div>
-          </form>
-
-          <div>
-            <h3>Acuerdos de pago</h3>
-            {!planesDisponibles && <p style={{ color: 'var(--warning)' }}>No se pudieron consultar los acuerdos.</p>}
-            {acuerdos.map((a) => (
-              <div key={a.id} className="protected-card" style={{ marginBottom: '.65rem' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem', flexWrap: 'wrap', marginBottom: '.45rem' }}>
-                  <strong>Acuerdo #{a.id}</strong>
-                  <span className="status-badge primary">{a.estado}</span>
-                  <small style={{ color: 'var(--muted)' }}>Registrado por {a.firmado_por}</small>
-                </div>
-                <ul className="protected-modules">
-                  {a.cuotas.map((c) => (
-                    <li key={c.id}>
-                      <span>
-                        {c.fecha_limite} · <strong>${Number(c.monto).toFixed(2)}</strong>
-                      </span>
-                      <span className="status-badge">{c.estado}</span>
-                    </li>
-                  ))}
-                </ul>
+              <div>
+                <button type="submit" className="button primary session-button" disabled={busy}>
+                  <i className="pi pi-forward" aria-hidden="true" />
+                  Registrar anticipo
+                </button>
               </div>
-            ))}
-
-            {planesDisponibles && estado.saldoCompleto && !acuerdos.some((a) => a.estado === 'VIGENTE') && (
-              <form onSubmit={(e) => void registrarAcuerdo(e)} className="protected-card">
-                <h3>Registrar acuerdo</h3>
-                <div className="form-grid" style={{ marginBottom: '.85rem' }}>
-                  {cuotas.map((c, i) => (
-                    <div className="form-grid-3" style={{ alignItems: 'end' }} key={i}>
-                      <label className="crud-field">
-                        Monto de cuota {i + 1}
-                        <input
-                          required
-                          type="number"
-                          min="0.01"
-                          step="0.01"
-                          value={c.monto}
-                          onChange={(e) =>
-                            setCuotas(cuotas.map((x, n) => (n === i ? { ...x, monto: e.target.value } : x)))
-                          }
-                        />
-                      </label>
-                      <label className="crud-field">
-                        Fecha límite
-                        <input
-                          required
-                          type="date"
-                          value={c.fechaLimite}
-                          onChange={(e) =>
-                            setCuotas(cuotas.map((x, n) => (n === i ? { ...x, fechaLimite: e.target.value } : x)))
-                          }
-                        />
-                      </label>
-                      <div>
-                        {cuotas.length > 1 && (
-                          <button
-                            type="button"
-                            className="button compact danger"
-                            onClick={() => setCuotas(cuotas.filter((_, n) => n !== i))}
-                          >
-                            Quitar
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                <div className="toolbar-actions">
-                  <button
-                    type="button"
-                    className="button session-button"
-                    onClick={() => setCuotas([...cuotas, { monto: '', fechaLimite: '' }])}
-                  >
-                    <i className="pi pi-plus" aria-hidden="true" />
-                    Agregar cuota
-                  </button>
-                  <button type="submit" className="button primary session-button" disabled={busy}>
-                    <i className="pi pi-save" aria-hidden="true" />
-                    Guardar acuerdo
-                  </button>
-                </div>
-              </form>
-            )}
+            </form>
           </div>
 
-          <div>
-            <h3>Historial de comprobantes</h3>
-            {historial.length ? (
+          {anticipos.length > 0 && (
+            <div>
+              <h3>Anticipos registrados (RF-28)</h3>
               <div className="crud-table-scroll">
                 <table className="admin-records">
                   <thead>
                     <tr>
                       <th scope="col">Fecha</th>
                       <th scope="col">Referencia</th>
+                      <th scope="col">Banco</th>
+                      <th scope="col">Monto</th>
+                      <th scope="col">Disponible</th>
+                      <th scope="col">Recibo</th>
+                      <th scope="col">Estado</th>
+                      <th scope="col" className="table-actions">
+                        Revisión
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {anticipos.map((a) => (
+                      <tr key={a.id}>
+                        <td>{a.fecha_pago}</td>
+                        <td>
+                          <code>{a.referencia}</code>
+                        </td>
+                        <td>{a.banco}</td>
+                        <td>${Number(a.monto).toFixed(2)}</td>
+                        <td>
+                          <strong>${Number(a.disponible).toFixed(2)}</strong>
+                        </td>
+                        <td>{a.recibo ? <code>{a.recibo}</code> : '—'}</td>
+                        <td>
+                          <span
+                            className={`status-badge ${
+                              a.estado === 'APROBADO' ? 'success' : a.estado === 'RECHAZADO' ? 'danger' : 'warning'
+                            }`}
+                          >
+                            {a.estado}
+                          </span>
+                        </td>
+                        <td className="table-actions">
+                          {a.estado === 'PENDIENTE' && (
+                            <div className="role-actions">
+                              <button
+                                type="button"
+                                className="button compact success"
+                                disabled={busy}
+                                onClick={() => void revisarAnticipo(a.id, true)}
+                              >
+                                Aprobar
+                              </button>
+                              <button
+                                type="button"
+                                className="button compact danger"
+                                disabled={busy}
+                                onClick={() => void revisarAnticipo(a.id, false)}
+                              >
+                                Rechazar
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          <div className="form-grid-2">
+            <div className="protected-card form-grid">
+              <h3>Restricciones por mora (RF-31)</h3>
+              {restricciones.length > 0 ? (
+                <ul className="protected-modules">
+                  {restricciones.map((r) => (
+                    <li key={r.id}>
+                      <span>
+                        <strong>{r.tipo}</strong> · {r.motivo}
+                      </span>
+                      <span className={`status-badge ${r.activa ? 'danger' : 'success'}`}>
+                        {r.activa ? 'ACTIVA' : 'LEVANTADA'}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p>Sin restricciones registradas.</p>
+              )}
+              <form className="form-grid" onSubmit={(e) => void aplicarRestriccion(e)}>
+                <label className="crud-field">
+                  Tipo de restricción
+                  <select
+                    value={restriccionForm.tipo}
+                    onChange={(e) => setRestriccionForm({ ...restriccionForm, tipo: e.target.value })}
+                  >
+                    <option value="SERVICIOS">Suspensión de servicios comunales</option>
+                    <option value="VOTO">Sin derecho a voto ni elección</option>
+                    <option value="TOTAL">Suspensión total (servicios y voto)</option>
+                  </select>
+                </label>
+                <label className="crud-field">
+                  Motivo
+                  <input
+                    required
+                    value={restriccionForm.motivo}
+                    onChange={(e) => setRestriccionForm({ ...restriccionForm, motivo: e.target.value })}
+                  />
+                </label>
+                <div>
+                  <button type="submit" className="button warning session-button" disabled={busy}>
+                    <i className="pi pi-ban" aria-hidden="true" />
+                    Aplicar restricción
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <div className="protected-card form-grid">
+              <h3>Acuerdos de pago (RF-32)</h3>
+              {!planesDisponibles && <p style={{ color: 'var(--warning)' }}>No se pudieron consultar los acuerdos.</p>}
+              {acuerdos.map((a) => (
+                <div key={a.id} className="sub-panel">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem', flexWrap: 'wrap', marginBottom: '.45rem' }}>
+                    <strong>Acuerdo #{a.id}</strong>
+                    <span className="status-badge primary">{a.estado}</span>
+                    <small style={{ color: 'var(--muted)' }}>Registrado por {a.firmado_por}</small>
+                  </div>
+                  <ul className="protected-modules">
+                    {a.cuotas.map((c) => (
+                      <li key={c.id}>
+                        <span>
+                          {c.fecha_limite} · <strong>${Number(c.monto).toFixed(2)}</strong>
+                        </span>
+                        <span className="status-badge">{c.estado}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+
+              {planesDisponibles && estado.saldoCompleto && !acuerdos.some((a) => a.estado === 'VIGENTE') && (
+                <form onSubmit={(e) => void registrarAcuerdo(e)} className="form-grid">
+                  <div className="form-grid">
+                    {cuotas.map((c, i) => (
+                      <div className="form-grid-3" style={{ alignItems: 'end' }} key={i}>
+                        <label className="crud-field">
+                          Monto cuota {i + 1}
+                          <input
+                            required
+                            type="number"
+                            min="0.01"
+                            step="0.01"
+                            value={c.monto}
+                            onChange={(e) =>
+                              setCuotas(cuotas.map((x, n) => (n === i ? { ...x, monto: e.target.value } : x)))
+                            }
+                          />
+                        </label>
+                        <label className="crud-field">
+                          Fecha límite
+                          <input
+                            required
+                            type="date"
+                            value={c.fechaLimite}
+                            onChange={(e) =>
+                              setCuotas(cuotas.map((x, n) => (n === i ? { ...x, fechaLimite: e.target.value } : x)))
+                            }
+                          />
+                        </label>
+                        <div>
+                          {cuotas.length > 1 && (
+                            <button
+                              type="button"
+                              className="button compact danger"
+                              onClick={() => setCuotas(cuotas.filter((_, n) => n !== i))}
+                            >
+                              Quitar
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="toolbar-actions">
+                    <button
+                      type="button"
+                      className="button session-button"
+                      onClick={() => setCuotas([...cuotas, { monto: '', fechaLimite: '' }])}
+                    >
+                      <i className="pi pi-plus" aria-hidden="true" />
+                      Agregar cuota
+                    </button>
+                    <button type="submit" className="button primary session-button" disabled={busy}>
+                      <i className="pi pi-save" aria-hidden="true" />
+                      Guardar acuerdo
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          </div>
+
+          <div>
+            <h3>Historial de comprobantes y recibos (RF-24, RF-34 y RF-35)</h3>
+            {historial.length ? (
+              <div className="crud-table-scroll">
+                <table className="admin-records">
+                  <thead>
+                    <tr>
+                      <th scope="col">Fecha</th>
+                      <th scope="col">Recibo</th>
+                      <th scope="col">Referencia</th>
+                      <th scope="col">Forma</th>
                       <th scope="col">Monto</th>
                       <th scope="col">Estado</th>
                       <th scope="col" className="table-actions">
-                        Acción
+                        Acciones
                       </th>
                     </tr>
                   </thead>
@@ -362,26 +890,57 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
                     {historial.map((p) => (
                       <tr key={p.id}>
                         <td>{p.payment_date}</td>
+                        <td>{p.official_receipt_number ? <code>{p.official_receipt_number}</code> : '—'}</td>
                         <td>
                           <code>{p.reference_number}</code>
                         </td>
+                        <td>{p.payment_method || 'TRANSFERENCIA'}</td>
                         <td>${Number(p.amount).toFixed(2)}</td>
                         <td>
-                          <span className={`status-badge ${p.anulada ? 'danger' : 'primary'}`}>
+                          <span
+                            className={`status-badge ${p.anulada ? 'danger' : p.status === 'APROBADO' ? 'success' : 'primary'}`}
+                            title={p.motivo_anulacion || ''}
+                          >
                             {p.anulada ? 'ANULADO' : p.status}
                           </span>
                         </td>
                         <td className="table-actions">
-                          {!p.anulada && (
-                            <button
-                              type="button"
-                              className="button compact danger"
-                              disabled={busy}
-                              onClick={() => void anular(p.id)}
-                            >
-                              Anular
-                            </button>
-                          )}
+                          <div className="role-actions">
+                            {!p.anulada && p.status === 'APROBADO' && (
+                              <button
+                                type="button"
+                                className="button compact"
+                                onClick={() =>
+                                  printHtmlDocument(
+                                    `Recibo de Pago ${p.official_receipt_number || `#${p.id}`} (Original y Copia)`,
+                                    [
+                                      ['Número de recibo', p.official_receipt_number || `REC-${p.id}`],
+                                      ['Vivienda', codigoActual],
+                                      ['Período', p.period || '—'],
+                                      ['Fecha de pago', p.payment_date],
+                                      ['Valor pagado', `$${Number(p.amount).toFixed(2)}`],
+                                      ['Forma de pago', p.payment_method || 'TRANSFERENCIA'],
+                                      ['Referencia', p.reference_number],
+                                    ],
+                                    '<hr style="margin:24px 0;border:1px dashed #9ca3af"/><h3>COPIA — ADMINISTRACIÓN</h3><p>Documento espejo del recibo emitido.</p>',
+                                  )
+                                }
+                              >
+                                <i className="pi pi-print" aria-hidden="true" />
+                                Recibo
+                              </button>
+                            )}
+                            {!p.anulada && (
+                              <button
+                                type="button"
+                                className="button compact danger"
+                                disabled={busy}
+                                onClick={() => void anular(p.id)}
+                              >
+                                Anular
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ))}

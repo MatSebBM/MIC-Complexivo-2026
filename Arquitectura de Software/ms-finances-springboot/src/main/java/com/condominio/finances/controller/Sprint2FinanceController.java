@@ -91,6 +91,11 @@ public class Sprint2FinanceController {
                 () -> service.generateExpensas(actor.conjuntoId(), payload, viviendas, actor.username()));
     }
 
+    @GetMapping("/expensas/extraordinarias")
+    public List<Map<String, Object>> extraordinaryList(@RequestHeader("Authorization") String token) {
+        return service.extraordinaryList(user(token, "ADMIN", "PRESIDENTE", "TESORERO").conjuntoId());
+    }
+
     @PostMapping("/expensas/extraordinarias")
     public Map<String, Object> extraordinary(@RequestBody Map<String, Object> body, @RequestHeader("Authorization") String token) {
         var actor = user(token, "ADMIN", "PRESIDENTE", "TESORERO");
@@ -194,6 +199,11 @@ public class Sprint2FinanceController {
         return service.createExternalCharge(actor.conjuntoId(), body, actor.username());
     }
 
+    @GetMapping("/cartera/{viviendaId}/restricciones")
+    public List<Map<String, Object>> restrictions(@PathVariable UUID viviendaId, @RequestHeader("Authorization") String token) {
+        return service.restrictions(authorization.verifyFinancialHome(token, viviendaId), viviendaId);
+    }
+
     @PostMapping("/cartera/restricciones")
     public Map<String, Object> restriction(@RequestBody Map<String, Object> body, @RequestHeader("Authorization") String token) {
         var actor = user(token, "ADMIN", "PRESIDENTE", "TESORERO");
@@ -211,6 +221,11 @@ public class Sprint2FinanceController {
     @GetMapping("/cartera/{viviendaId}/acuerdos")
     public List<Map<String, Object>> agreements(@PathVariable UUID viviendaId, @RequestHeader("Authorization") String token) {
         return service.agreements(authorization.verifyFinancialHome(token, viviendaId), viviendaId);
+    }
+
+    @GetMapping("/ingresos")
+    public List<Map<String, Object>> incomes(@RequestHeader("Authorization") String token) {
+        return service.incomes(user(token, "ADMIN", "PRESIDENTE", "TESORERO").conjuntoId());
     }
 
     @PostMapping("/ingresos")

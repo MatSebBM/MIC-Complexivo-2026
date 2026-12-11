@@ -18,6 +18,11 @@ export const tablasFinanzas = [
 ] as const;
 const tablasFinanzasSprint1 = ['alicuota_obligations', 'payment_proofs', 'expenses'] as const;
 export const tablasMantenimiento = ['amenities', 'daily_logs', 'incidents', 'incident_comments', 'reservations', 'work_orders'] as const;
+const tablasMantenimientoOpcionales = [
+  'suspensiones_espacios', 'avisos_mudanza', 'categorias_inventario',
+  'bienes_inventario', 'mantenimientos_bienes', 'danos_bienes', 'sugerencias_quejas',
+] as const;
+const tablasMantenimientoPermitidas = new Set<string>([...tablasMantenimiento, ...tablasMantenimientoOpcionales]);
 
 type Row = Record<string, unknown>;
 type Tabla = Record<string, Row[]>;
@@ -169,8 +174,11 @@ export class BackupsService {
         (r.anticipo_id == null || (manifest.version >= 7 && data.finanzas.anticipos.some((a: Row) => a.id === r.anticipo_id &&
           data.finanzas.alicuota_obligations.some((h: Row) => h.id === r.alicuota_id && h.vivienda_id === a.vivienda_id)))));
     const expectedProperties = manifest.version < 4 ? tablasPropiedades.filter(name => name !== 'sector_sprint1') : tablasPropiedades;
+    const maintenanceKeysValid = (table: Tabla) =>
+      tablasMantenimiento.every(name => Array.isArray(table[name])) &&
+      Object.keys(table).every(name => tablasMantenimientoPermitidas.has(name));
     const maintenanceValid = manifest.version < 5 ? data.mantenimiento === undefined :
-      exact(data.mantenimiento, tablasMantenimiento) && mantenimientoEnConjunto(data.mantenimiento, data.conjunto_id);
+      maintenanceKeysValid(data.mantenimiento) && mantenimientoEnConjunto(data.mantenimiento, data.conjunto_id);
     const complete = exact(data.usuarios, expected) && exact(data.propiedades, expectedProperties) &&
       data.conjunto_id === manifest.conjunto_id &&
       financesValid && maintenanceValid;

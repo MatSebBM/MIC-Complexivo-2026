@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { apiClient } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { formatCurrency, openPrintDocument } from '../lib/printTemplate';
 import { SectionTabs } from '../components/SectionTabs';
 
 type Categoria = { id: number; codigo: string; nombre: string; descripcion: string | null; activa: boolean; bienesActivos: number };
@@ -148,27 +149,78 @@ export const MaintenanceInventoryView: React.FC = () => {
   };
 
   const imprimirInventario = () => {
-    const win = window.open('', '_blank', 'width=900,height=700');
-    if (!win) return;
-    const total = bienes.filter((b) => b.activo).reduce((acc, b) => acc + Number(b.valorTotal || 0), 0);
-    const rows = bienes
-      .filter((b) => b.activo)
-      .map(
-        (b) =>
-          `<tr><td>${b.categoriaNombre}</td><td>${b.codigo}</td><td>${b.descripcion}</td><td>${b.cantidad}</td><td>$${Number(b.valorUnitario).toFixed(2)}</td><td>$${Number(b.valorTotal).toFixed(2)}</td><td>${b.estado}</td><td>${b.ubicacion}</td></tr>`,
-      )
-      .join('');
-    win.document.write(`
-      <html><head><title>Inventario - ${user?.activeConjunto?.nombre}</title>
-      <style>body{font-family:sans-serif;padding:24px}table{width:100%;border-collapse:collapse;margin-top:12px}th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left;font-size:12px}th{background:#f1f5f9}</style>
-      </head><body>
-      <h2>${user?.activeConjunto?.nombre} — Reporte de Inventario por Categoría</h2>
-      <p>Fecha: ${hoy()} · Total valorizado: <strong>$${total.toFixed(2)}</strong></p>
-      <table><thead><tr><th>Categoría</th><th>Código</th><th>Descripción</th><th>Cant.</th><th>Valor Unit.</th><th>Total</th><th>Estado</th><th>Ubicación</th></tr></thead>
-      <tbody>${rows}</tbody></table></body></html>
-    `);
-    win.document.close();
-    win.print();
+    const activos = bienes.filter((b) => b.activo);
+    const total = activos.reduce((acc, b) => acc + Number(b.valorTotal || 0), 0);
+    const totalUnidades = activos.reduce((acc, b) => acc + Number(b.cantidad || 0), 0);
+    const categoriasUnicas = new Set(activos.map((b) => b.categoriaNombre)).size;
+
+    const ok = openPrintDocument({
+      conjuntoNombre: user?.activeConjunto?.nombre || 'Conjunto Habitacional',
+      conjuntoCodigo: user?.activeConjunto?.codigo,
+      documentType: 'REPORTE DE INVENTARIO',
+      title: 'Inventario General de Bienes por Categoría',
+      subtitle: `Corte al ${hoy()} · Bienes activos registrados`,
+      issuedBy: user?.username,
+      orientation: 'landscape',
+      kpis: [
+        { label: 'Bienes activos', value: String(activos.length), tone: 'primary' },
+        { label: 'Unidades totales', value: String(totalUnidades), tone: 'default' },
+        { label: 'Categorías', value: String(categoriasUnicas), tone: 'default' },
+        { label: 'Valor totalizado', value: formatCurrency(total), tone: 'success' },
+      ],
+      sections: [
+        {
+          title: 'Detalle de bienes activos',
+          subtitle: `${activos.length} registros`,
+          headers: [
+            { text: 'Categoría' },
+            { text: 'Código' },
+            { text: 'Descripción' },
+            { text: 'Cant.', align: 'right' },
+            { text: 'Valor unit.', align: 'right' },
+            { text: 'Valor total', align: 'right' },
+            { text: 'Estado' },
+            { text: 'Ubicación' },
+          ],
+          rows: activos.map((b) => [
+            { text: b.categoriaNombre },
+            { text: b.codigo, mono: true, bold: true },
+            { text: b.descripcion },
+            { text: String(b.cantidad), align: 'right' },
+            { text: formatCurrency(b.valorUnitario), align: 'right' },
+            { text: formatCurrency(b.valorTotal), align: 'right', bold: true },
+            {
+              text: b.estado,
+              badge:
+                b.estado === 'BUENO' || b.estado === 'OPERATIVO'
+                  ? 'success'
+                  : b.estado === 'REGULAR'
+                    ? 'warning'
+                    : 'danger',
+            },
+            { text: b.ubicacion || '—' },
+          ]),
+          footerRow: [
+            { text: 'TOTAL INVENTARIO', bold: true },
+            { text: '' },
+            { text: '' },
+            { text: String(totalUnidades), align: 'right', bold: true },
+            { text: '' },
+            { text: formatCurrency(total), align: 'right', bold: true },
+            { text: '' },
+            { text: '' },
+          ],
+          emptyText: 'No hay bienes activos registrados.',
+        },
+      ],
+      signatures: [
+        { role: 'Responsable de Inventario / Administración', name: user?.username },
+        { role: 'Presidencia / Verificación' },
+      ],
+    });
+    if (!ok) {
+      setMsg({ tipo: 'danger', texto: 'Permita ventanas emergentes para imprimir el reporte de inventario.' });
+    }
   };
 
   const valorInventario = bienes.filter((b) => b.activo).reduce((acc, b) => acc + Number(b.valorTotal || 0), 0);

@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import axios from 'axios';
 import { apiClient } from '../api/client';
+import { useAuth } from '../context/AuthContext';
+import { formatCurrency, openPrintDocument } from '../lib/printTemplate';
 import { TableFilters, TablePagination, useTableControls } from './TableControls';
 
 type Vivienda = { id: string; codigo: string; activa: boolean };
@@ -68,27 +70,8 @@ type Certificado = {
 
 type CarteraSection = 'morosa' | 'cobros' | 'restricciones' | 'historial';
 
-function printHtmlDocument(title: string, rows: Array<[string, string]>, extraHtml = '') {
-  const popup = window.open('', '_blank', 'width=760,height=640');
-  if (!popup) return;
-  const bodyRows = rows
-    .map(
-      ([k, v]) =>
-        `<tr><th style="text-align:left;padding:6px 10px;border:1px solid #d1d5db;background:#f9fafb;width:36%">${k}</th><td style="padding:6px 10px;border:1px solid #d1d5db">${v}</td></tr>`,
-    )
-    .join('');
-  popup.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"/><title>${title}</title></head>
-    <body style="font-family:system-ui,sans-serif;padding:24px;color:#111827">
-      <h2 style="margin-top:0">${title}</h2>
-      <table style="border-collapse:collapse;width:100%;margin-bottom:16px">${bodyRows}</table>
-      ${extraHtml}
-      <p style="font-size:12px;color:#6b7280;margin-top:24px">Generado el ${new Date().toLocaleString('es-EC')} · Sistema de Gestión Condominal</p>
-      <script>window.print();</script>
-    </body></html>`);
-  popup.document.close();
-}
-
 export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[]; onChange: () => void }) {
+  const { user } = useAuth();
   const hoy = new Date().toISOString().slice(0, 10);
   const [openSection, setOpenSection] = useState<CarteraSection | null>('morosa');
   const [carteraMorosa, setCarteraMorosa] = useState<CarteraMorosa[]>([]);
@@ -409,13 +392,55 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
                 onClick={() => {
                   const mesActualRows = avisoCobro.filter((x) => x.clasificacion === 'MES_ACTUAL');
                   const deudaAntRows = avisoCobro.filter((x) => x.clasificacion !== 'MES_ACTUAL');
-                  const sum = (arr: AvisoLinea[]) => arr.reduce((a, b) => a + Number(b.saldo), 0).toFixed(2);
-                  printHtmlDocument(`Aviso de Cobro — ${codigoActual}`, [
-                    ['Vivienda', codigoActual],
-                    ['Expensa mes actual', `$${sum(mesActualRows)}`],
-                    ['Deuda anterior / mora', `$${sum(deudaAntRows)}`],
-                    ['Total a pagar', `$${sum(avisoCobro)}`],
-                  ]);
+                  const sum = (arr: AvisoLinea[]) => arr.reduce((a, b) => a + Number(b.saldo), 0);
+                  const totalAviso = sum(avisoCobro);
+                  openPrintDocument({
+                    conjuntoNombre: user?.activeConjunto?.nombre || 'Conjunto Habitacional',
+                    conjuntoCodigo: user?.activeConjunto?.codigo,
+                    documentType: 'AVISO DE COBRO',
+                    title: `Aviso de Cobro — Vivienda ${codigoActual}`,
+                    subtitle: 'Detalle de expensas del mes en curso y saldos vencidos',
+                    issuedBy: user?.username,
+                    kpis: [
+                      { label: 'Expensa mes actual', value: formatCurrency(sum(mesActualRows)), tone: 'primary' },
+                      { label: 'Deuda anterior / mora', value: formatCurrency(sum(deudaAntRows)), tone: 'danger' },
+                      { label: 'Total a pagar', value: formatCurrency(totalAviso), tone: 'warning' },
+                    ],
+                    sections: [
+                      {
+                        title: 'Obligaciones pendientes',
+                        headers: [
+                          { text: 'Clasificación' },
+                          { text: 'Período' },
+                          { text: 'Tipo' },
+                          { text: 'Vencimiento' },
+                          { text: 'Saldo', align: 'right' },
+                        ],
+                        rows: avisoCobro.map((l) => [
+                          {
+                            text: l.clasificacion === 'MES_ACTUAL' ? 'Mes actual' : 'Deuda anterior',
+                            badge: l.clasificacion === 'MES_ACTUAL' ? 'primary' : 'danger',
+                          },
+                          { text: l.period },
+                          { text: l.type },
+                          { text: l.due_date },
+                          { text: formatCurrency(l.saldo), align: 'right', bold: true },
+                        ]),
+                        footerRow: [
+                          { text: 'TOTAL A PAGAR', bold: true },
+                          { text: '' },
+                          { text: '' },
+                          { text: '' },
+                          { text: formatCurrency(totalAviso), align: 'right', bold: true },
+                        ],
+                      },
+                    ],
+                    notes: [
+                      'Por favor realice el pago dentro de la fecha límite vigente para evitar recargos por mora.',
+                      'Una vez realizado el pago, conserve su comprobante y regístrelo en el portal o en administración.',
+                    ],
+                    signatures: [{ role: 'Tesorería / Administración', name: user?.username }],
+                  });
                 }}
               >
                 <i className="pi pi-print" aria-hidden="true" />
@@ -483,13 +508,29 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
               type="button"
               className="button compact success"
               onClick={() =>
-                printHtmlDocument('CERTIFICADO DE ESTAR AL DÍA', [
-                  ['Documento', certificado.certificado || 'CERTIFICADO DE NO ADEUDAR'],
-                  ['Vivienda', codigoActual],
-                  ['Saldo pendiente', '$0.00'],
-                  ['Restricciones activas', '0'],
-                  ['Estado', 'HABILITADO PARA VOTAR, ARRENDAR O TRANSFERIR'],
-                ])
+                openPrintDocument({
+                  conjuntoNombre: user?.activeConjunto?.nombre || 'Conjunto Habitacional',
+                  conjuntoCodigo: user?.activeConjunto?.codigo,
+                  documentType: 'CERTIFICADO OFICIAL',
+                  title: 'Certificado de Estar al Día',
+                  subtitle: `Vivienda ${codigoActual} · Sin deuda pendiente ni restricciones activas`,
+                  documentCode: certificado.certificado || `CERT-${codigoActual}`,
+                  issuedBy: user?.username,
+                  statement: `La Administración del ${user?.activeConjunto?.nombre || 'Conjunto Habitacional'} certifica que la unidad inmobiliaria ${codigoActual} se encuentra al día en el cumplimiento de sus obligaciones económicas ordinarias y extraordinarias a la fecha de emisión del presente documento, no registra restricciones activas por mora y se encuentra plenamente habilitada para ejercer derechos de votación, arrendamiento o transferencia de dominio.`,
+                  metadata: [
+                    ['Documento', certificado.certificado || 'CERTIFICADO DE NO ADEUDAR'],
+                    ['Vivienda', codigoActual],
+                    ['Saldo pendiente', '$0.00'],
+                    ['Restricciones activas', '0'],
+                    ['Estado', 'HABILITADO'],
+                    ['Fecha de emisión', hoy],
+                  ],
+                  signatures: [
+                    { role: 'Administración', name: user?.username },
+                    { role: 'Tesorería' },
+                  ],
+                  footerNote: 'Certificado válido únicamente con los registros vigentes del sistema financiero a la fecha de emisión.',
+                })
               }
             >
               <i className="pi pi-print" aria-hidden="true" />
@@ -1058,19 +1099,34 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
                                             type="button"
                                             className="button compact"
                                             onClick={() =>
-                                              printHtmlDocument(
-                                                `Recibo de Pago ${p.official_receipt_number || `#${p.id}`} (Original y Copia)`,
-                                                [
+                                              openPrintDocument({
+                                                conjuntoNombre: user?.activeConjunto?.nombre || 'Conjunto Habitacional',
+                                                conjuntoCodigo: user?.activeConjunto?.codigo,
+                                                documentType: 'RECIBO DE PAGO',
+                                                title: `Recibo Oficial de Pago — Vivienda ${codigoActual}`,
+                                                subtitle: 'Comprobante oficial de recaudación de expensas',
+                                                documentCode: p.official_receipt_number || `REC-${p.id}`,
+                                                issuedBy: user?.username,
+                                                kpis: [
+                                                  { label: 'Valor pagado', value: formatCurrency(p.amount), tone: 'success' },
+                                                  { label: 'Forma de pago', value: p.payment_method || 'TRANSFERENCIA', tone: 'primary' },
+                                                  { label: 'Estado', value: 'APROBADO', tone: 'success' },
+                                                ],
+                                                metadata: [
                                                   ['Número de recibo', p.official_receipt_number || `REC-${p.id}`],
                                                   ['Vivienda', codigoActual],
-                                                  ['Período', p.period || '—'],
+                                                  ['Período', p.period || 'Distribución de cartera'],
                                                   ['Fecha de pago', p.payment_date],
-                                                  ['Valor pagado', `$${Number(p.amount).toFixed(2)}`],
+                                                  ['Referencia bancaria', p.reference_number || '—'],
                                                   ['Forma de pago', p.payment_method || 'TRANSFERENCIA'],
-                                                  ['Referencia', p.reference_number],
                                                 ],
-                                                '<hr style="margin:24px 0;border:1px dashed #9ca3af"/><h3>COPIA — ADMINISTRACIÓN</h3><p>Documento espejo del recibo emitido.</p>',
-                                              )
+                                                signatures: [
+                                                  { role: 'Tesorería / Recaudación', name: user?.username },
+                                                  { role: 'Copropietario / Residente' },
+                                                ],
+                                                copyLabel: 'Corte aquí · Copia — Administración',
+                                                footerNote: 'Recibo oficial emitido en original para el residente y copia para archivo de administración.',
+                                              })
                                             }
                                           >
                                             <i className="pi pi-print" aria-hidden="true" />

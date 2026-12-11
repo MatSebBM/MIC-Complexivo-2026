@@ -1986,7 +1986,7 @@ fieldset {
 .collapse-chevron {
   font-size: .78rem;
   color: var(--muted);
-  transition: transform .18s ease;
+  transition: transform 220ms cubic-bezier(.22, 1, .36, 1), color 180ms ease;
   flex: none;
 }
 
@@ -1995,10 +1995,44 @@ fieldset {
   color: var(--primary);
 }
 
+.collapse-content {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    grid-template-rows 220ms cubic-bezier(.22, 1, .36, 1),
+    opacity 170ms ease,
+    visibility 0s linear 220ms;
+}
+
+.collapse-panel[data-open="true"] > .collapse-content {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+  transition:
+    grid-template-rows 240ms cubic-bezier(.22, 1, .36, 1),
+    opacity 190ms ease 30ms,
+    visibility 0s linear 0s;
+}
+
+.collapse-content-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
 .collapse-body {
   padding: .85rem .95rem .95rem;
   border-top: 1px solid var(--line);
   background: var(--surface);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .collapse-content,
+  .collapse-panel[data-open="true"] > .collapse-content,
+  .collapse-chevron {
+    transition: none;
+  }
 }
 
 .cargo-inline-row {

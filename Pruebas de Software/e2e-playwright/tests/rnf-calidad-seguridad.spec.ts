@@ -55,8 +55,18 @@ test.describe('RNF Sprint 2 — Seguridad RBAC, Usabilidad, Rendimiento y Vista 
     const mon = attachErrorMonitors(page);
     await loginAs(page, ACCOUNTS.admin);
 
-    for (const route of ['/dashboard', '/configuracion', '/units', '/finances', '/occupancies', '/vehicles', '/backups']) {
+    const routes: Array<[string, string]> = [
+      ['/dashboard', 'Administración'],
+      ['/configuracion', 'Administración'],
+      ['/units', 'Administración'],
+      ['/finances', 'Operaciones'],
+      ['/occupancies', 'Operaciones'],
+      ['/vehicles', 'Operaciones'],
+      ['/backups', 'Administración'],
+    ];
+    for (const [route, section] of routes) {
       const t0 = Date.now();
+      await page.locator(`.sidebar-rail button[aria-label="${section}"]`).click();
       await page.locator(`.protected-sidebar a[href="${route}"]`).click();
       await expect(page).toHaveURL(new RegExp(`${route}(\\?.*)?$`));
       await expect(page.locator('h1').first()).toBeVisible();

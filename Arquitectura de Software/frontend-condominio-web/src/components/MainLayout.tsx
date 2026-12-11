@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { AccountMenu } from './AccountMenu';
@@ -14,9 +14,9 @@ interface NavItem {
   category: 'ADMINISTRACIÓN' | 'OPERACIONES' | 'RESIDENCIA';
 }
 
-type RailFilter = 'ALL' | NavItem['category'];
+type NavCategory = NavItem['category'];
 
-const categoryMeta: Record<NavItem['category'], { label: string; icon: string }> = {
+const categoryMeta: Record<NavCategory, { label: string; icon: string }> = {
   ADMINISTRACIÓN: { label: 'Administración', icon: 'pi-building' },
   OPERACIONES: { label: 'Operaciones', icon: 'pi-briefcase' },
   RESIDENCIA: { label: 'Residencia', icon: 'pi-home' },
@@ -36,7 +36,7 @@ export const MainLayout: React.FC = () => {
   const { isDark, setDarkMode } = useTheme();
   const location = useLocation();
   const [switchingConjunto, setSwitchingConjunto] = useState(false);
-  const [railFilter, setRailFilter] = useState<RailFilter>('ALL');
+  const [activeCategory, setActiveCategory] = useState<NavCategory | null>(null);
 
   const allNavItems: NavItem[] = [
     {
@@ -124,10 +124,20 @@ export const MainLayout: React.FC = () => {
     }))
     .filter((group) => group.items.length > 0);
 
-  const displayedGroups =
-    railFilter === 'ALL'
-      ? groupedCategories
-      : groupedCategories.filter((g) => g.category === railFilter);
+  const currentItem = allNavItems.find((item) => item.to === location.pathname);
+
+  useEffect(() => {
+    if (currentItem) {
+      setActiveCategory(currentItem.category);
+    }
+  }, [currentItem?.category]);
+
+  const resolvedCategory: NavCategory | null =
+    activeCategory && groupedCategories.some((g) => g.category === activeCategory)
+      ? activeCategory
+      : groupedCategories[0]?.category ?? null;
+
+  const activeGroup = groupedCategories.find((g) => g.category === resolvedCategory) ?? null;
 
   const handleConjuntoChange = async (e: React.ChangeEvent<HTMLSelectElement>) => {
     const newConjuntoId = parseInt(e.target.value, 10);
@@ -142,7 +152,6 @@ export const MainLayout: React.FC = () => {
     }
   };
 
-  const currentItem = allNavItems.find((item) => item.to === location.pathname);
   const primaryRole = user?.activeRole || user?.roles?.[0] || '';
   const roleLabel = roleDisplayLabels[primaryRole] || primaryRole || 'Usuario';
 
@@ -156,34 +165,24 @@ export const MainLayout: React.FC = () => {
             className="sidebar-rail-brand"
             title="Gestión Condominal"
             aria-label="Gestión Condominal, inicio"
-            onClick={() => setRailFilter('ALL')}
           >
             <i className="pi pi-sitemap" aria-hidden="true" />
           </Link>
 
-          <div className="sidebar-rail-groups" role="group" aria-label="Filtrar módulos">
-            <button
-              type="button"
-              className={`sidebar-rail-btn${railFilter === 'ALL' ? ' is-active' : ''}`}
-              title="Todos los módulos"
-              aria-label="Todos los módulos"
-              aria-pressed={railFilter === 'ALL'}
-              onClick={() => setRailFilter('ALL')}
-            >
-              <i className="pi pi-th-large" aria-hidden="true" />
-            </button>
+          <div className="sidebar-rail-groups" role="tablist" aria-label="Secciones del sistema">
             {groupedCategories.map(({ category }) => {
               const meta = categoryMeta[category];
-              const active = railFilter === category;
+              const active = resolvedCategory === category;
               return (
                 <button
                   key={category}
                   type="button"
+                  role="tab"
                   className={`sidebar-rail-btn${active ? ' is-active' : ''}`}
                   title={meta.label}
                   aria-label={meta.label}
-                  aria-pressed={active}
-                  onClick={() => setRailFilter((prev) => (prev === category ? 'ALL' : category))}
+                  aria-selected={active}
+                  onClick={() => setActiveCategory(category)}
                 >
                   <i className={`pi ${meta.icon}`} aria-hidden="true" />
                 </button>
@@ -244,11 +243,11 @@ export const MainLayout: React.FC = () => {
 
           <div className="protected-sidebar-nav">
             <nav className="role-panel-menu" aria-label="Menú principal">
-              {displayedGroups.map(({ category, items }, idx) => (
-                <div className="sidebar-nav-group" key={category}>
-                  {idx > 0 && <hr className="sidebar-nav-divider" />}
+              {activeGroup && (
+                <div className="sidebar-nav-group" key={activeGroup.category}>
+                  <div className="sidebar-section-heading">{categoryMeta[activeGroup.category].label}</div>
                   <ul className="panel-menu-list">
-                    {items.map((item) => (
+                    {activeGroup.items.map((item) => (
                       <li key={item.to}>
                         <NavLink
                           to={item.to}
@@ -262,7 +261,7 @@ export const MainLayout: React.FC = () => {
                     ))}
                   </ul>
                 </div>
-              ))}
+              )}
             </nav>
           </div>
 

@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { AccountMenu } from './AccountMenu';
+import { useTheme } from './ThemeSwitcher';
 import type { RoleType } from '../types/auth';
 import { moduleAccess } from '../config/moduleAccess';
 
@@ -13,17 +14,30 @@ interface NavItem {
   category: 'ADMINISTRACIÓN' | 'OPERACIONES' | 'RESIDENCIA';
 }
 
+type RailFilter = 'ALL' | NavItem['category'];
+
 const categoryMeta: Record<NavItem['category'], { label: string; icon: string }> = {
-  ADMINISTRACIÓN: { label: 'Administración', icon: 'pi-th-large' },
+  ADMINISTRACIÓN: { label: 'Administración', icon: 'pi-building' },
   OPERACIONES: { label: 'Operaciones', icon: 'pi-briefcase' },
   RESIDENCIA: { label: 'Residencia', icon: 'pi-home' },
 };
 
+const roleDisplayLabels: Record<string, string> = {
+  ADMIN: 'Administrador',
+  PRESIDENTE: 'Presidente',
+  SECRETARIO: 'Secretario',
+  TESORERO: 'Tesorero',
+  RESIDENTE: 'Residente',
+  CLIENTE: 'Copropietario',
+};
+
 export const MainLayout: React.FC = () => {
-  const { user, selectConjunto } = useAuth();
+  const { user, selectConjunto, logout } = useAuth();
+  const { isDark, setDarkMode } = useTheme();
   const location = useLocation();
+  const navigate = useNavigate();
   const [switchingConjunto, setSwitchingConjunto] = useState(false);
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const [railFilter, setRailFilter] = useState<RailFilter>('ALL');
 
   const allNavItems: NavItem[] = [
     {
@@ -111,6 +125,14 @@ export const MainLayout: React.FC = () => {
     }))
     .filter((group) => group.items.length > 0);
 
+  const displayedGroups =
+    railFilter === 'ALL'
+      ? groupedCategories
+      : groupedCategories.filter((g) => g.category === railFilter);
+
+  const canConfig = visibleNavItems.some((i) => i.to === '/configuracion');
+  const canBackups = visibleNavItems.some((i) => i.to === '/backups');
+
   const handleConjuntoChange = async (e: React.ChangeEvent<HTMLSelectElement>) => {
     const newConjuntoId = parseInt(e.target.value, 10);
     if (!newConjuntoId || newConjuntoId === user?.activeConjunto?.id) return;
@@ -125,29 +147,121 @@ export const MainLayout: React.FC = () => {
   };
 
   const currentItem = allNavItems.find((item) => item.to === location.pathname);
+  const primaryRole = user?.activeRole || user?.roles?.[0] || '';
+  const roleLabel = roleDisplayLabels[primaryRole] || primaryRole || 'Usuario';
+  const initials = (user?.username || 'U').slice(0, 2).toUpperCase();
 
   return (
     <div className="protected-shell">
       <aside className="protected-sidebar">
-        <Link to="/" className="protected-brand" aria-label="Gestión Condominal, inicio">
-          <span className="protected-brand-icon">
+        {/* Riel izquierdo de iconos */}
+        <div className="sidebar-rail">
+          <Link
+            to="/"
+            className="sidebar-rail-brand"
+            title="Gestión Condominal"
+            aria-label="Gestión Condominal, inicio"
+            onClick={() => setRailFilter('ALL')}
+          >
             <i className="pi pi-sitemap" aria-hidden="true" />
-          </span>
-          <span className="protected-brand-text">
-            <strong>Gestión Condominal</strong>
-            <small>Administración residencial</small>
-          </span>
-        </Link>
+          </Link>
 
-        {user?.conjuntos && user.conjuntos.length > 0 && (
-          <div className="sidebar-conjunto-box">
-            <label htmlFor="active-conjunto-select" className="sidebar-conjunto-label">
-              <i className="pi pi-map-marker" aria-hidden="true" />
-              Conjunto activo
-            </label>
-            <div className="sidebar-conjunto-select">
+          <div className="sidebar-rail-groups" role="group" aria-label="Filtrar módulos">
+            <button
+              type="button"
+              className={`sidebar-rail-btn${railFilter === 'ALL' ? ' is-active' : ''}`}
+              title="Todos los módulos"
+              aria-label="Todos los módulos"
+              aria-pressed={railFilter === 'ALL'}
+              onClick={() => setRailFilter('ALL')}
+            >
+              <i className="pi pi-th-large" aria-hidden="true" />
+            </button>
+            {groupedCategories.map(({ category }) => {
+              const meta = categoryMeta[category];
+              const active = railFilter === category;
+              return (
+                <button
+                  key={category}
+                  type="button"
+                  className={`sidebar-rail-btn${active ? ' is-active' : ''}`}
+                  title={meta.label}
+                  aria-label={meta.label}
+                  aria-pressed={active}
+                  onClick={() => setRailFilter((prev) => (prev === category ? 'ALL' : category))}
+                >
+                  <i className={`pi ${meta.icon}`} aria-hidden="true" />
+                </button>
+              );
+            })}
+          </div>
+
+          <span className="sidebar-rail-divider" aria-hidden="true" />
+
+          <div className="sidebar-rail-bottom">
+            {canConfig && (
+              <button
+                type="button"
+                className={`sidebar-rail-btn${location.pathname === '/configuracion' ? ' is-active' : ''}`}
+                title="Configuración"
+                aria-label="Ir a configuración"
+                onClick={() => navigate('/configuracion')}
+              >
+                <i className="pi pi-cog" aria-hidden="true" />
+              </button>
+            )}
+            {canBackups && (
+              <button
+                type="button"
+                className={`sidebar-rail-btn${location.pathname === '/backups' ? ' is-active' : ''}`}
+                title="Respaldos"
+                aria-label="Ir a respaldos"
+                onClick={() => navigate('/backups')}
+              >
+                <i className="pi pi-database" aria-hidden="true" />
+              </button>
+            )}
+
+            <div className="sidebar-mode-pill" role="group" aria-label="Modo de brillo">
+              <button
+                type="button"
+                className={`sidebar-mode-btn${!isDark ? ' is-active' : ''}`}
+                title="Modo claro"
+                aria-label="Modo claro"
+                aria-pressed={!isDark}
+                onClick={() => setDarkMode(false)}
+              >
+                <i className="pi pi-sun" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className={`sidebar-mode-btn${isDark ? ' is-active' : ''}`}
+                title="Modo oscuro"
+                aria-label="Modo oscuro"
+                aria-pressed={isDark}
+                onClick={() => setDarkMode(true)}
+              >
+                <i className="pi pi-moon" aria-hidden="true" />
+              </button>
+            </div>
+
+            <span
+              className="sidebar-rail-avatar"
+              title={`${user?.username || 'Usuario'} · ${roleLabel}`}
+              aria-hidden="true"
+            >
+              {initials}
+            </span>
+          </div>
+        </div>
+
+        {/* Panel derecho de navegación */}
+        <div className="sidebar-drawer">
+          {user?.conjuntos && user.conjuntos.length > 0 && (
+            <div className="sidebar-conjunto-pill">
               <select
                 id="active-conjunto-select"
+                aria-label="Conjunto activo"
                 value={user.activeConjunto?.id || ''}
                 onChange={handleConjuntoChange}
                 disabled={switchingConjunto}
@@ -158,55 +272,50 @@ export const MainLayout: React.FC = () => {
                   </option>
                 ))}
               </select>
-              <i className="pi pi-angle-down" aria-hidden="true" />
+              <span className="sidebar-conjunto-pill-icon" aria-hidden="true">
+                <i className="pi pi-angle-down" />
+              </span>
             </div>
-            {switchingConjunto && (
-              <small style={{ display: 'block', marginTop: '.3rem', fontSize: '.72rem', color: 'var(--sidebar-muted)' }}>
-                Cambiando conjunto…
-              </small>
-            )}
-          </div>
-        )}
+          )}
 
-        <div className="protected-sidebar-nav">
-          <nav className="role-panel-menu" aria-label="Menú principal">
-            {groupedCategories.map(({ category, items }) => {
-              const isOpen = !collapsed[category];
-              const meta = categoryMeta[category];
-              return (
-                <div className="panel-menu-group" key={category}>
-                  <button
-                    type="button"
-                    className="panel-menu-root"
-                    aria-expanded={isOpen}
-                    onClick={() =>
-                      setCollapsed((prev) => ({ ...prev, [category]: !prev[category] }))
-                    }
-                  >
-                    <i className={`pi ${meta.icon}`} aria-hidden="true" />
-                    <span>{meta.label}</span>
-                    <i className="pi pi-angle-down panel-menu-chevron" aria-hidden="true" />
-                  </button>
-                  {isOpen && (
-                    <ul className="panel-menu-list">
-                      {items.map((item) => (
-                        <li key={item.to}>
-                          <NavLink
-                            to={item.to}
-                            className="panel-menu-entry"
-                            aria-current={location.pathname === item.to ? 'page' : undefined}
-                          >
-                            <i className={`pi ${item.icon}`} aria-hidden="true" />
-                            <span>{item.label}</span>
-                          </NavLink>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+          <div className="protected-sidebar-nav">
+            <nav className="role-panel-menu" aria-label="Menú principal">
+              {displayedGroups.map(({ category, items }, idx) => (
+                <div className="sidebar-nav-group" key={category}>
+                  {idx > 0 && <hr className="sidebar-nav-divider" />}
+                  <ul className="panel-menu-list">
+                    {items.map((item) => (
+                      <li key={item.to}>
+                        <NavLink
+                          to={item.to}
+                          className="panel-menu-entry"
+                          aria-current={location.pathname === item.to ? 'page' : undefined}
+                        >
+                          <i className={`pi ${item.icon}`} aria-hidden="true" />
+                          <span>{item.label}</span>
+                        </NavLink>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-              );
-            })}
-          </nav>
+              ))}
+            </nav>
+          </div>
+
+          <div className="sidebar-bottom-card">
+            <div className="sidebar-bottom-card-text">
+              <strong>{user?.username}</strong>
+              <span>{roleLabel}</span>
+            </div>
+            <button
+              type="button"
+              className="sidebar-bottom-card-btn"
+              onClick={() => void logout()}
+            >
+              <i className="pi pi-sign-out" aria-hidden="true" />
+              Cerrar sesión
+            </button>
+          </div>
         </div>
       </aside>
 

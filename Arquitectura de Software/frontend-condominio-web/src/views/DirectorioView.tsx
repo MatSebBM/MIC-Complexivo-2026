@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { apiClient } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { openPrintDocument } from '../lib/printTemplate';
 import { SectionTabs } from '../components/SectionTabs';
 
 type Miembro = {
@@ -184,27 +185,56 @@ export const DirectorioView: React.FC = () => {
   };
 
   const imprimirReporte = () => {
-    const win = window.open('', '_blank', 'width=900,height=700');
-    if (!win) return;
-    const html = periodos
-      .map((p) => {
-        const rows = p.miembros
-          .map(
-            (m) =>
-              `<tr><td>${m.cargo}</td><td>${m.persona_nombre}</td><td>${m.vivienda_codigo}</td><td>${m.tipo_asignacion}</td><td>${m.fecha_inicio} – ${m.fecha_fin || 'Vigente'}</td><td>${m.estado}</td></tr>`,
-          )
-          .join('');
-        return `<h3>Período ${p.anio} (${p.fecha_inicio} a ${p.fecha_fin}) — ${p.estado}</h3>
-          <table><thead><tr><th>Cargo</th><th>Integrante</th><th>Vivienda</th><th>Asignación</th><th>Vigencia</th><th>Estado</th></tr></thead><tbody>${rows}</tbody></table>`;
-      })
-      .join('');
-    win.document.write(`
-      <html><head><title>Directorio - ${user?.activeConjunto?.nombre}</title>
-      <style>body{font-family:sans-serif;padding:24px}table{width:100%;border-collapse:collapse;margin-bottom:16px}th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:left;font-size:12px}th{background:#f1f5f9}</style>
-      </head><body><h2>${user?.activeConjunto?.nombre} — Reporte de Directorios por Período</h2>${html}</body></html>
-    `);
-    win.document.close();
-    win.print();
+    const totalIntegrantes = periodos.reduce((acc, p) => acc + p.miembros.length, 0);
+    const ok = openPrintDocument({
+      conjuntoNombre: user?.activeConjunto?.nombre || 'Conjunto Habitacional',
+      conjuntoCodigo: user?.activeConjunto?.codigo,
+      documentType: 'INFORME DE GOBERNANZA',
+      title: 'Reporte Histórico de Directorios por Período',
+      subtitle: 'Conformación de cargos directivos, asignaciones y vigencias',
+      issuedBy: user?.username,
+      kpis: [
+        { label: 'Períodos registrados', value: String(periodos.length), tone: 'primary' },
+        { label: 'Integrantes históricos', value: String(totalIntegrantes), tone: 'default' },
+        {
+          label: 'Período vigente',
+          value: periodoVigente ? String(periodoVigente.anio) : 'Ninguno',
+          tone: periodoVigente ? 'success' : 'warning',
+        },
+      ],
+      sections: periodos.map((p) => ({
+        title: `Período ${p.anio} (${p.fecha_inicio} al ${p.fecha_fin})`,
+        subtitle: `Estado: ${p.estado}`,
+        headers: [
+          { text: 'Cargo' },
+          { text: 'Integrante' },
+          { text: 'Vivienda' },
+          { text: 'Asignación' },
+          { text: 'Vigencia' },
+          { text: 'Estado' },
+        ],
+        rows: p.miembros.map((m) => [
+          { text: m.cargo, bold: true },
+          { text: m.persona_nombre },
+          { text: m.vivienda_codigo, mono: true },
+          { text: m.tipo_asignacion },
+          { text: `${m.fecha_inicio} — ${m.fecha_fin || 'Vigente'}` },
+          {
+            text: m.estado,
+            badge: m.estado === 'ACTIVO' || m.estado === 'VIGENTE' ? 'success' : 'neutral',
+          },
+        ]),
+        emptyText: 'Sin integrantes asignados en este período.',
+      })),
+      signatures: [
+        { role: 'Presidencia' },
+        { role: 'Secretaría' },
+        { role: 'Administración', name: user?.username },
+      ],
+    });
+    if (!ok) {
+      setMsg({ tipo: 'danger', texto: 'Permita ventanas emergentes para imprimir el reporte del directorio.' });
+    }
   };
 
   const periodoVigente = periodos.find((p) => p.estado === 'VIGENTE') || periodos[0];

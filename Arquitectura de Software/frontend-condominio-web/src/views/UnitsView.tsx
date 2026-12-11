@@ -837,7 +837,7 @@ export function UnitsView() {
                     ['titularidades', 'Titularidades'],
                     ['ocupaciones', 'Ocupaciones'],
                     ['vehiculos', 'Vehículos'],
-                    ['anexos', 'Anexos'],
+                    ['anexos', 'Patrimonio complementario'],
                     ['visitas', 'Visitas'],
                   ] as const
                 ).map(([key, label]) => (

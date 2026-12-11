@@ -82,7 +82,7 @@ export function PropertyExtrasView() {
     return (
       <div className="alert-banner warning" role="alert">
         <i className="pi pi-exclamation-triangle" aria-hidden="true" />
-        <span className="alert-body">Solo el Administrador puede administrar anexos y visitas.</span>
+        <span className="alert-body">Solo el Administrador puede administrar patrimonio complementario y visitas.</span>
       </div>
     );
   }
@@ -95,7 +95,7 @@ export function PropertyExtrasView() {
             <i className="pi pi-key" />
           </span>
           <div>
-            <h1>Parqueaderos, bodegas y visitas</h1>
+            <h1>Patrimonio complementario y visitas</h1>
             <p>
               Conjunto: <strong>{user?.activeConjunto?.nombre}</strong> · Las asignaciones y cancelaciones conservan su historial.
             </p>
@@ -121,14 +121,14 @@ export function PropertyExtrasView() {
           sections={[
             {
               id: 'extras',
-              label: 'Anexos',
+              label: 'Patrimonio complementario',
               icon: 'pi-box',
               allowedRoles: moduleAccess.propertyExtras.tabs.extras,
               content: (
                 <div className="form-grid">
-                  <h2>Anexos</h2>
+                  <h2>Patrimonio complementario (parqueaderos y bodegas)</h2>
                   <div className="crud-table-scroll">
-                    <table className="admin-records" aria-label="Listado de anexos">
+                    <table className="admin-records" aria-label="Listado de patrimonio complementario">
                       <thead>
                         <tr>
                           <th scope="col">Código</th>
@@ -181,7 +181,7 @@ export function PropertyExtrasView() {
                         ))}
                         {!anexos.length && (
                           <tr>
-                            <td colSpan={4}>No hay anexos registrados.</td>
+                            <td colSpan={4}>No hay bienes complementarios registrados.</td>
                           </tr>
                         )}
                       </tbody>
@@ -195,10 +195,10 @@ export function PropertyExtrasView() {
                       void ejecutar(async () => {
                         await apiClient.post('/catastro/anexos', anexo);
                         setAnexo({ codigo: '', tipo: 'PARQUEADERO' });
-                      }, 'Anexo registrado.');
+                      }, 'Bien complementario registrado.');
                     }}
                   >
-                    <h3>Registrar anexo</h3>
+                    <h3>Registrar bien complementario</h3>
                     <div className="form-grid-3" style={{ alignItems: 'end' }}>
                       <label className="crud-field">
                         Código
@@ -221,7 +221,7 @@ export function PropertyExtrasView() {
                       <div>
                         <button type="submit" className="button primary session-button" disabled={busy}>
                           <i className="pi pi-plus" aria-hidden="true" />
-                          Registrar anexo
+                          Registrar bien
                         </button>
                       </div>
                     </div>
@@ -237,13 +237,13 @@ export function PropertyExtrasView() {
                           anexo_id: Number(asignacion.anexo_id),
                         });
                         setAsignacion({ ...asignacion, anexo_id: '', vivienda_id: '' });
-                      }, 'Anexo asignado.');
+                      }, 'Bien complementario asignado.');
                     }}
                   >
-                    <h3>Asignar anexo a vivienda</h3>
+                    <h3>Asignar bien complementario a vivienda</h3>
                     <div className="form-grid-4" style={{ alignItems: 'end' }}>
                       <label className="crud-field">
-                        Anexo
+                        Bien complementario
                         <select
                           required
                           value={asignacion.anexo_id}

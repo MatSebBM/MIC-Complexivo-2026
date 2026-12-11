@@ -90,7 +90,7 @@ test.describe('RF Sprint 1 y Sprint 2 — Configuración, Mapa, Catastro y Finan
     for (const [route, heading] of [
       ['/occupancies', /Control de ocupación|Ocupaciones/i],
       ['/vehicles', /Vehículos|Censo vehicular/i],
-      ['/property-extras', /Anexos y visitas|Anexos/i],
+      ['/property-extras', /Patrimonio complementario|Visitas/i],
       ['/users', /Usuarios/i],
       ['/backups', /Respaldo del conjunto/i],
     ] as const) {

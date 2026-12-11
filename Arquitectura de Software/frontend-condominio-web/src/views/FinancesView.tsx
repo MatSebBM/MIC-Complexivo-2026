@@ -4,6 +4,7 @@ import { apiClient } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { PresupuestoGestion } from '../components/PresupuestoGestion';
 import { InformesGestion } from '../components/InformesGestion';
+import { formatCurrency, openPrintDocument } from '../lib/printTemplate';
 import { CarteraGestion } from '../components/CarteraGestion';
 import { TableFilters, TablePagination, useTableControls } from '../components/TableControls';
 
@@ -277,41 +278,89 @@ export const FinancesView: React.FC = () => {
   };
 
   const imprimirEgreso = (expense: Expense) => {
-    const ventana = window.open('', '_blank', 'width=750,height=700');
-    if (!ventana) {
+    const ok = openPrintDocument({
+      conjuntoNombre: user?.activeConjunto?.nombre || 'Conjunto Habitacional',
+      conjuntoCodigo: user?.activeConjunto?.codigo,
+      documentType: 'COMPROBANTE DE EGRESO',
+      title: `Comprobante de Egreso ${expense.expenseNumber || `#${expense.id}`}`,
+      subtitle: expense.description,
+      documentCode: expense.expenseNumber || `EGR-${expense.id}`,
+      issuedBy: user?.username,
+      kpis: [
+        { label: 'Monto total', value: formatCurrency(expense.amount), tone: 'danger' },
+        {
+          label: 'Estado de aprobación',
+          value: expense.approvalStatus,
+          tone: expense.approvalStatus === 'APROBADO' ? 'success' : 'warning',
+        },
+        { label: 'Forma de pago', value: expense.paymentMethod || 'No indicada', tone: 'primary' },
+      ],
+      metadata: [
+        ['Fecha de emisión', expense.expenseDate],
+        ['Categoría / Rubro', expense.category || 'General'],
+        ['Proveedor / Beneficiario', expense.supplier],
+        ['Número de factura', expense.invoiceNumber || 'Sin factura'],
+        ['Concepto', expense.description],
+        ['Cargo autorizador requerido', expense.requiredApprovalRole || 'Pendiente de cargo'],
+        ['Aprobado por', expense.approvedBy || 'Pendiente'],
+        ['Firma de presidencia', expense.presidentSignedBy || 'Pendiente'],
+        ['Firma de tesorería / administración', expense.treasurerOrAdminSignedBy || 'Pendiente'],
+        ['Registrado por', expense.authorizedBy || user?.username || 'Administración'],
+      ],
+      signatures: [
+        { role: 'Presidencia', name: expense.presidentSignedBy || undefined },
+        { role: 'Tesorería / Administración', name: expense.treasurerOrAdminSignedBy || undefined },
+        { role: 'Recibí conforme (Proveedor)', name: expense.supplier },
+      ],
+      footerNote: 'Comprobante oficial de egreso con trazabilidad de aprobaciones y firmas conjuntas.',
+    });
+    if (!ok) {
       setActionError('Permita ventanas emergentes para imprimir el comprobante.');
-      return;
     }
-    ventana.document.title = `Comprobante ${expense.expenseNumber || expense.id}`;
-    const encabezado = ventana.document.createElement('h1');
-    encabezado.textContent = 'Comprobante de egreso';
-    ventana.document.body.appendChild(encabezado);
-    const datos: Array<[string, string]> = [
-      ['Conjunto', user?.activeConjunto?.nombre || ''],
-      ['Número', expense.expenseNumber || 'Sin número'],
-      ['Fecha', expense.expenseDate],
-      ['Concepto', expense.description],
-      ['Proveedor', expense.supplier],
-      ['Factura', expense.invoiceNumber || 'Sin factura'],
-      ['Forma de pago', expense.paymentMethod || 'No indicada'],
-      ['Monto', `$${Number(expense.amount).toFixed(2)}`],
-      ['Estado', expense.approvalStatus],
-      ['Aprobado por', expense.approvedBy || 'Pendiente'],
-      ['Firma de presidencia', expense.presidentSignedBy || 'Pendiente'],
-      ['Firma de tesorería o administración', expense.treasurerOrAdminSignedBy || 'Pendiente'],
-    ];
-    const lista = ventana.document.createElement('dl');
-    for (const [etiqueta, valor] of datos) {
-      const dt = ventana.document.createElement('dt');
-      const dd = ventana.document.createElement('dd');
-      dt.textContent = etiqueta;
-      dd.textContent = valor;
-      lista.append(dt, dd);
+  };
+
+  const imprimirResumenAnual = () => {
+    if (!periodicReport) return;
+    const anio = new Date().getFullYear();
+    const ok = openPrintDocument({
+      conjuntoNombre: user?.activeConjunto?.nombre || 'Conjunto Habitacional',
+      conjuntoCodigo: user?.activeConjunto?.codigo,
+      documentType: 'INFORME ECONÓMICO',
+      title: `Resumen Económico Anual ${anio}`,
+      subtitle: `Situación consolidada de ingresos, egresos y cartera del ejercicio ${anio}`,
+      issuedBy: user?.username,
+      kpis: [
+        { label: 'Ingresos', value: formatCurrency(periodicReport.ingresos), tone: 'success' },
+        { label: 'Pagos de expensas', value: formatCurrency(periodicReport.pagosExpensas), tone: 'primary' },
+        { label: 'Egresos aprobados', value: formatCurrency(periodicReport.egresosAprobados), tone: 'danger' },
+        { label: 'Cartera pendiente', value: formatCurrency(periodicReport.cartera), tone: 'warning' },
+      ],
+      sections: [
+        {
+          title: 'Indicadores financieros consolidados',
+          headers: [
+            { text: 'Concepto' },
+            { text: 'Valor consolidado', align: 'right' },
+          ],
+          rows: [
+            [{ text: 'Recaudación cobrada' }, { text: formatCurrency(summary?.totalCollected ?? 0), align: 'right', bold: true }],
+            [{ text: 'Cartera vencida (Mora)' }, { text: formatCurrency(summary?.totalOverdue ?? 0), align: 'right', bold: true }],
+            [{ text: 'Fondo de reserva neto' }, { text: formatCurrency(summary?.reserveFundBalance ?? 0), align: 'right', bold: true }],
+            [{ text: 'Pagos de expensas del ejercicio' }, { text: formatCurrency(periodicReport.pagosExpensas), align: 'right' }],
+            [{ text: 'Otros ingresos del ejercicio' }, { text: formatCurrency(periodicReport.ingresos), align: 'right' }],
+            [{ text: 'Egresos aprobados del ejercicio' }, { text: formatCurrency(periodicReport.egresosAprobados), align: 'right' }],
+          ],
+        },
+      ],
+      signatures: [
+        { role: 'Tesorería' },
+        { role: 'Administración', name: user?.username },
+        { role: 'Presidencia' },
+      ],
+    });
+    if (!ok) {
+      setActionError('Permita ventanas emergentes para imprimir el informe.');
     }
-    ventana.document.body.appendChild(lista);
-    ventana.document.close();
-    ventana.focus();
-    ventana.print();
   };
 
   const gastosFiltrados = expenses.filter(
@@ -889,6 +938,12 @@ export const FinancesView: React.FC = () => {
               <div>
                 <div className="card-header-bar">
                   <h2>Informe económico del año en curso</h2>
+                  {periodicReport && (
+                    <button type="button" className="button compact" onClick={imprimirResumenAnual}>
+                      <i className="pi pi-file-pdf" aria-hidden="true" />
+                      Imprimir resumen PDF
+                    </button>
+                  )}
                 </div>
                 {periodicReport ? (
                   <dl className="dashboard-stats" style={{ marginBottom: '1rem' }}>
@@ -924,7 +979,7 @@ export const FinancesView: React.FC = () => {
                 ) : (
                   <p>Resumen no disponible.</p>
                 )}
-                <InformesGestion key={user?.activeConjunto?.id} />
+                <InformesGestion key={user?.activeConjunto?.id} viviendas={viviendas} />
               </div>
             )}
           </>

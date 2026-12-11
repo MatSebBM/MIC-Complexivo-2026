@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { PresupuestoGestion } from '../components/PresupuestoGestion';
 import { InformesGestion } from '../components/InformesGestion';
 import { CarteraGestion } from '../components/CarteraGestion';
+import { TableFilters, TablePagination, useTableControls } from '../components/TableControls';
 
 interface FinancialSummary {
   totalCollected: number;
@@ -113,6 +114,13 @@ export const FinancesView: React.FC = () => {
   const [gastosDesde, setGastosDesde] = useState('');
   const [gastosHasta, setGastosHasta] = useState('');
   const [gastosRubro, setGastosRubro] = useState('');
+  const [showPadron, setShowPadron] = useState(false);
+
+  const alicuotasTable = useTableControls(
+    alicuotas,
+    (a) => `${a.period} ${a.unitCode} ${a.residentName} ${a.status}`,
+    5,
+  );
 
   const [rejectModalOpen, setRejectModalOpen] = useState(false);
   const [selectedPaymentId, setSelectedPaymentId] = useState<number | null>(null);
@@ -652,76 +660,91 @@ export const FinancesView: React.FC = () => {
 
             {activeTab === 'obligations' && (
               <div id="finance-obligations-panel" role="tabpanel" aria-labelledby="finance-obligations-tab">
-                <div className="card-header-bar">
-                  <div>
-                    <h2>Padrón de alícuotas emitidas</h2>
-                    <p className="card-subtitle">
-                      El vencimiento y la mora dependen de la configuración del conjunto.
-                    </p>
-                  </div>
-                </div>
-                <div className="crud-table-scroll">
-                  <table className="admin-records" aria-label="Padrón de alícuotas">
-                    <thead>
-                      <tr>
-                        <th scope="col">Período</th>
-                        <th scope="col">Vivienda</th>
-                        <th scope="col">Residente</th>
-                        <th scope="col">Vencimiento</th>
-                        <th scope="col">Monto base</th>
-                        <th scope="col">Recargo por mora</th>
-                        <th scope="col">Total</th>
-                        <th scope="col">Estado</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {alicuotas.map((a) => (
-                        <tr key={a.id}>
-                          <td>
-                            <strong>{a.period}</strong>
-                          </td>
-                          <td>
-                            <span className="status-badge">{a.unitCode}</span>
-                          </td>
-                          <td>{a.residentName}</td>
-                          <td>{a.dueDate}</td>
-                          <td>${a.baseAmount.toFixed(2)}</td>
-                          <td style={{ color: a.lateFee > 0 ? 'var(--danger)' : 'var(--muted)', fontWeight: a.lateFee > 0 ? 700 : 400 }}>
-                            ${a.lateFee.toFixed(2)}
-                          </td>
-                          <td>
-                            <strong>${a.totalAmount.toFixed(2)}</strong>
-                          </td>
-                          <td>
-                            {a.status === 'PAGADO' && (
-                              <span className="status-badge success">
-                                <i className="pi pi-check-circle" aria-hidden="true" />
-                                Pagado
-                              </span>
+                <section className="collapse-panel" data-open={showPadron}>
+                  <button
+                    type="button"
+                    className="collapse-trigger"
+                    aria-expanded={showPadron}
+                    onClick={() => setShowPadron((prev) => !prev)}
+                  >
+                    <span className="collapse-trigger-title">
+                      <i className="pi pi-file" aria-hidden="true" />
+                      Padrón de alícuotas emitidas
+                    </span>
+                    <span className="collapse-trigger-meta">
+                      <span className="collapse-summary">{alicuotas.length} registros emitidos</span>
+                      <i className="pi pi-chevron-down collapse-chevron" aria-hidden="true" />
+                    </span>
+                  </button>
+                  {showPadron && (
+                    <div className="collapse-body form-grid">
+                      <TableFilters table={alicuotasTable} placeholder="Buscar período, vivienda o residente…" />
+                      <div className="crud-table-scroll">
+                        <table className="admin-records" aria-label="Padrón de alícuotas">
+                          <thead>
+                            <tr>
+                              <th scope="col">Período</th>
+                              <th scope="col">Vivienda</th>
+                              <th scope="col">Residente</th>
+                              <th scope="col">Vencimiento</th>
+                              <th scope="col">Monto base</th>
+                              <th scope="col">Recargo por mora</th>
+                              <th scope="col">Total</th>
+                              <th scope="col">Estado</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {alicuotasTable.rows.map((a) => (
+                              <tr key={a.id}>
+                                <td>
+                                  <strong>{a.period}</strong>
+                                </td>
+                                <td>
+                                  <span className="status-badge">{a.unitCode}</span>
+                                </td>
+                                <td>{a.residentName}</td>
+                                <td>{a.dueDate}</td>
+                                <td>${a.baseAmount.toFixed(2)}</td>
+                                <td style={{ color: a.lateFee > 0 ? 'var(--danger)' : 'var(--muted)', fontWeight: a.lateFee > 0 ? 700 : 400 }}>
+                                  ${a.lateFee.toFixed(2)}
+                                </td>
+                                <td>
+                                  <strong>${a.totalAmount.toFixed(2)}</strong>
+                                </td>
+                                <td>
+                                  {a.status === 'PAGADO' && (
+                                    <span className="status-badge success">
+                                      <i className="pi pi-check-circle" aria-hidden="true" />
+                                      Pagado
+                                    </span>
+                                  )}
+                                  {a.status === 'PENDIENTE' && (
+                                    <span className="status-badge primary">
+                                      <i className="pi pi-clock" aria-hidden="true" />
+                                      Pendiente
+                                    </span>
+                                  )}
+                                  {a.status === 'VENCIDO' && (
+                                    <span className="status-badge danger">
+                                      <i className="pi pi-exclamation-circle" aria-hidden="true" />
+                                      Vencido
+                                    </span>
+                                  )}
+                                </td>
+                              </tr>
+                            ))}
+                            {!alicuotasTable.rows.length && (
+                              <tr>
+                                <td colSpan={8}>No hay alícuotas emitidas.</td>
+                              </tr>
                             )}
-                            {a.status === 'PENDIENTE' && (
-                              <span className="status-badge primary">
-                                <i className="pi pi-clock" aria-hidden="true" />
-                                Pendiente
-                              </span>
-                            )}
-                            {a.status === 'VENCIDO' && (
-                              <span className="status-badge danger">
-                                <i className="pi pi-exclamation-circle" aria-hidden="true" />
-                                Vencido
-                              </span>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                      {!alicuotas.length && (
-                        <tr>
-                          <td colSpan={8}>No hay alícuotas emitidas.</td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
+                          </tbody>
+                        </table>
+                      </div>
+                      <TablePagination table={alicuotasTable} />
+                    </div>
+                  )}
+                </section>
                 <CarteraGestion viviendas={viviendas} onChange={() => void fetchData(false)} />
               </div>
             )}
@@ -848,28 +871,6 @@ export const FinancesView: React.FC = () => {
 
             {activeTab === 'budget' && (
               <div>
-                <div className="card-header-bar">
-                  <h2>Presupuesto anual y catálogo de rubros</h2>
-                </div>
-                {budgets.length === 0 ? (
-                  <p>No hay un presupuesto vigente registrado.</p>
-                ) : (
-                  <ul className="protected-modules" style={{ marginBottom: '1rem' }}>
-                    {budgets.map((budget) => (
-                      <li key={String(budget.id)}>
-                        <div>
-                          <strong>
-                            Año {String(budget.anio)} · ${Number(budget.monto_aprobado || 0).toFixed(2)}
-                          </strong>
-                          <div style={{ fontSize: '.82rem', color: 'var(--muted)' }}>
-                            Acta: {String(budget.acta_aprobacion || '—')}
-                          </div>
-                        </div>
-                        <span className="status-badge primary">Aprobado</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
                 <PresupuestoGestion
                   key={user?.activeConjunto?.id}
                   viviendas={viviendas}

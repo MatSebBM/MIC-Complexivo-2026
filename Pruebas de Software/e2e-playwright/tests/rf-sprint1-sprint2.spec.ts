@@ -116,12 +116,12 @@ test.describe('RF Sprint 1 y Sprint 2 — Configuración, Mapa, Catastro y Finan
 
     // HU-03 + RF-25: Pestaña Presupuesto y rubros (Presupuesto, Rubros, Expensas, Cuota extraordinaria, Otros ingresos, Cierre)
     await page.getByRole('tab', { name: /Presupuesto/i }).click();
-    await expect(page.getByText(/Nuevo rubro \(RF-18\)/i)).toBeVisible();
-    await expect(page.getByText(/Presupuesto anual \(RF-17\)/i)).toBeVisible();
-    await expect(page.getByText(/Generar expensas ordinarias \(RF-19\)/i)).toBeVisible();
-    await expect(page.getByText(/Cuota extraordinaria \(RF-20\)/i)).toBeVisible();
-    await expect(page.getByText(/Otros ingresos \(RF-25\)/i)).toBeVisible();
-    await expect(page.getByText(/Cierre mensual y fondo de reserva/i)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Nuevo rubro' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Presupuesto anual', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Generar expensas ordinarias' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Cuota extraordinaria' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Otros ingresos', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Cierre mensual y fondo de reserva' })).toBeVisible();
 
     // HU-04: Pestaña Padrón de alícuotas + Cartera (Cuentas por cobrar, Aviso, Certificado, Anticipos, Restricciones, Acuerdos, Historial)
     await page.getByRole('tab', { name: /Padrón de alícuotas/i }).click();

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { apiClient } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { openPrintDocument } from '../lib/printTemplate';
 import { SectionTabs } from '../components/SectionTabs';
 
 type AsambleaItem = {
@@ -236,34 +237,78 @@ export const AsambleasView: React.FC = () => {
 
   const imprimirActa = () => {
     if (!detalle?.acta) return;
-    const win = window.open('', '_blank', 'width=900,height=700');
-    if (!win) return;
-    const resHtml = detalle.resoluciones
-      .map((r) => `<li><strong>Resolución #${r.numero}:</strong> ${r.descripcion} (Resp.: ${r.responsable})</li>`)
-      .join('');
-    const asisHtml = detalle.asistencia
-      .filter((a) => a.tipo_asistencia === 'TITULAR' || a.tipo_asistencia === 'REPRESENTANTE')
-      .map((a) => `<li>${a.vivienda_codigo} — ${a.asistente_nombre} (${a.tipo_asistencia}, ${a.alicuota_pct}%)</li>`)
-      .join('');
-    win.document.write(`
-      <html><head><title>${detalle.acta.numero_acta}</title>
-      <style>body{font-family:sans-serif;padding:28px;line-height:1.45}h2,h3{margin-bottom:6px}.firmas{display:flex;justify-content:space-between;margin-top:56px}.firma{width:42%;border-top:1px solid #334155;padding-top:8px;text-align:center}</style>
-      </head><body>
-      <h2>${user?.activeConjunto?.nombre} — ${detalle.acta.numero_acta}</h2>
-      <p><strong>Asamblea:</strong> ${detalle.asamblea.titulo} (${detalle.asamblea.tipo})<br/>
-      <strong>Fecha:</strong> ${detalle.asamblea.fecha_hora.slice(0, 16).replace('T', ' ')} · <strong>Lugar:</strong> ${detalle.asamblea.lugar}<br/>
-      <strong>Quórum:</strong> ${detalle.quorum.porcentaje_actual}% (${detalle.quorum.presentes}/${detalle.quorum.total_viviendas} viviendas)<br/>
-      <strong>Estado del acta:</strong> ${detalle.acta.estado}</p>
-      <h3>Resumen</h3><p>${detalle.acta.resumen}</p>
-      <h3>Resoluciones adoptadas</h3><ul>${resHtml || '<li>Sin resoluciones registradas</li>'}</ul>
-      <h3>Asistentes</h3><ul>${asisHtml || '<li>Sin asistentes registrados</li>'}</ul>
-      <div class="firmas">
-        <div class="firma"><strong>Presidente</strong><br/>${detalle.acta.firma_presidente || 'Pendiente de firma'}</div>
-        <div class="firma"><strong>Secretario</strong><br/>${detalle.acta.firma_secretario || 'Pendiente de firma'}</div>
-      </div></body></html>
-    `);
-    win.document.close();
-    win.print();
+    const presentes = detalle.asistencia.filter(
+      (a) => a.tipo_asistencia === 'TITULAR' || a.tipo_asistencia === 'REPRESENTANTE',
+    );
+    const ok = openPrintDocument({
+      conjuntoNombre: user?.activeConjunto?.nombre || 'Conjunto Habitacional',
+      conjuntoCodigo: user?.activeConjunto?.codigo,
+      documentType: 'ACTA DE ASAMBLEA',
+      title: `${detalle.acta.numero_acta} — ${detalle.asamblea.titulo}`,
+      subtitle: `Asamblea ${detalle.asamblea.tipo} · ${detalle.asamblea.fecha_hora.slice(0, 16).replace('T', ' ')} · ${detalle.asamblea.lugar}`,
+      documentCode: detalle.acta.numero_acta,
+      issuedBy: user?.username,
+      kpis: [
+        { label: 'Quórum registrado', value: `${detalle.quorum.porcentaje_actual}%`, tone: 'primary' },
+        {
+          label: 'Viviendas presentes',
+          value: `${detalle.quorum.presentes} / ${detalle.quorum.total_viviendas}`,
+          tone: 'success',
+        },
+        { label: 'Resoluciones', value: String(detalle.resoluciones.length), tone: 'default' },
+        {
+          label: 'Estado del acta',
+          value: detalle.acta.estado,
+          tone: detalle.acta.estado === 'APROBADA' ? 'success' : 'warning',
+        },
+      ],
+      statement: detalle.acta.resumen,
+      sections: [
+        {
+          title: 'Resoluciones adoptadas',
+          subtitle: `${detalle.resoluciones.length} registros`,
+          headers: [
+            { text: 'N.º', align: 'center' },
+            { text: 'Descripción de la resolución' },
+            { text: 'Responsable' },
+          ],
+          rows: detalle.resoluciones.map((r) => [
+            { text: `#${r.numero}`, align: 'center', bold: true, mono: true },
+            { text: r.descripcion },
+            { text: r.responsable || '—' },
+          ]),
+          emptyText: 'Sin resoluciones registradas en esta sesión.',
+        },
+        {
+          title: 'Registro de asistentes',
+          subtitle: `${presentes.length} presentes`,
+          headers: [
+            { text: 'Vivienda' },
+            { text: 'Asistente' },
+            { text: 'Calidad' },
+            { text: 'Alícuota', align: 'right' },
+          ],
+          rows: presentes.map((a) => [
+            { text: a.vivienda_codigo, mono: true, bold: true },
+            { text: a.asistente_nombre },
+            {
+              text: a.tipo_asistencia,
+              badge: a.tipo_asistencia === 'TITULAR' ? 'success' : 'primary',
+            },
+            { text: `${Number(a.alicuota_pct).toFixed(4)} %`, align: 'right' },
+          ]),
+          emptyText: 'Sin asistentes registrados.',
+        },
+      ],
+      signatures: [
+        { role: 'Presidente de Asamblea', name: detalle.acta.firma_presidente || 'Pendiente de firma' },
+        { role: 'Secretario de Asamblea', name: detalle.acta.firma_secretario || 'Pendiente de firma' },
+      ],
+      footerNote: 'Acta oficial generada para archivo y aprobación en la siguiente Asamblea General.',
+    });
+    if (!ok) {
+      setMsg({ tipo: 'danger', texto: 'Permita ventanas emergentes para imprimir el acta.' });
+    }
   };
 
   return (

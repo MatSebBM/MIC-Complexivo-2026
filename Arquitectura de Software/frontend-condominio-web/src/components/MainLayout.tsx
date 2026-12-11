@@ -71,7 +71,7 @@ export const MainLayout: React.FC = () => {
     },
     {
       to: '/property-extras',
-      label: 'Anexos y Visitas',
+      label: 'Patrimonio y Visitas',
       icon: 'pi-key',
       allowedRoles: moduleAccess.propertyExtras.roles,
       category: 'ADMINISTRACIÓN',

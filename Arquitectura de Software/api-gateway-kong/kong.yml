@@ -51,8 +51,6 @@ services:
         paths:
           - /api/v1/configuracion
           - /api/v1/catastro
-          - /api/v1/asambleas
-          - /api/v1/directorio
         strip_path: false
 
   - name: finances-service

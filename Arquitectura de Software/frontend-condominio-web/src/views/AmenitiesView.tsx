@@ -262,7 +262,7 @@ export const AmenitiesView: React.FC = () => {
           startTime: evForm.startTime,
           endTime: evForm.endTime,
         }),
-      'Evento comunitario agendado con prioridad (RN-07).',
+      'Evento comunitario agendado con prioridad.',
     );
   };
 
@@ -281,7 +281,7 @@ export const AmenitiesView: React.FC = () => {
           fechaInicio: suspForm.fechaInicio,
           fechaFin: suspForm.fechaFin,
         }),
-      'Suspensión del derecho de uso registrada (RF-52).',
+      'Suspensión del derecho de uso registrada.',
     );
   };
 
@@ -301,7 +301,7 @@ export const AmenitiesView: React.FC = () => {
           placa: mudForm.placa || null,
           observaciones: mudForm.observaciones,
         }),
-      'Aviso registrado y notificado a copropietarios (RF-53).',
+      'Aviso registrado y notificado a copropietarios.',
     );
   };
 
@@ -585,7 +585,7 @@ export const AmenitiesView: React.FC = () => {
                 content: (
                   <div className="form-grid">
                     <div className="card-header-bar" style={{ marginBottom: 0 }}>
-                      <h2>Avisos de mudanza y parqueo prolongado (RF-53)</h2>
+                      <h2>Avisos de mudanza y parqueo prolongado</h2>
                       <button
                         type="button"
                         className="button compact primary"
@@ -649,7 +649,7 @@ export const AmenitiesView: React.FC = () => {
                       content: (
                         <div className="form-grid">
                           <div className="card-header-bar" style={{ marginBottom: 0 }}>
-                            <h2>Suspensiones del derecho de uso (RF-52)</h2>
+                            <h2>Suspensiones del derecho de uso</h2>
                             {esAdmin && (
                               <button
                                 type="button"
@@ -800,11 +800,11 @@ export const AmenitiesView: React.FC = () => {
               <div className="dialog-header">
                 <h2 className="dialog-title">
                   <i className="pi pi-calendar" aria-hidden="true" />
-                  {modal === 'espacio' && 'Nuevo espacio común (RF-47)'}
-                  {modal === 'reserva' && 'Solicitar reserva (RF-48)'}
-                  {modal === 'comunitario' && 'Agendar evento comunitario prioritario (RF-50)'}
-                  {modal === 'suspension' && 'Suspender derecho de uso (RF-52)'}
-                  {modal === 'mudanza' && 'Aviso de mudanza o parqueo >48h (RF-53)'}
+                  {modal === 'espacio' && 'Nuevo espacio común'}
+                  {modal === 'reserva' && 'Solicitar reserva'}
+                  {modal === 'comunitario' && 'Agendar evento comunitario prioritario'}
+                  {modal === 'suspension' && 'Suspender derecho de uso'}
+                  {modal === 'mudanza' && 'Aviso de mudanza o parqueo >48h'}
                 </h2>
                 <button type="button" className="button icon-button" onClick={() => setModal(null)} aria-label="Cerrar">
                   <i className="pi pi-times" aria-hidden="true" />

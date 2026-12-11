@@ -300,6 +300,27 @@ export class AuthService implements OnModuleInit {
     };
   }
 
+  async updateActiveConjunto(
+    conjuntoId: number,
+    body: { nombre?: unknown; direccion?: unknown },
+  ) {
+    const nombre = typeof body?.nombre === 'string' ? body.nombre.trim() : '';
+    if (!nombre || nombre.length > 150) {
+      throw new BadRequestException(
+        'El nombre del conjunto es obligatorio y no debe superar 150 caracteres.',
+      );
+    }
+    const direccion =
+      typeof body?.direccion === 'string' && body.direccion.trim()
+        ? body.direccion.trim()
+        : null;
+    return this.usersService.updateConjuntoMetadata(
+      conjuntoId,
+      nombre,
+      direccion,
+    );
+  }
+
   async logout(userId: string): Promise<void> {
     await this.usersService.incrementTokenVersion(userId);
   }

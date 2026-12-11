@@ -320,7 +320,7 @@ export const MultasView: React.FC = () => {
                                               if (!notas) return;
                                               void run(
                                                 () => apiClient.patch(`/multas/justificaciones/${j.id}/resolver`, { aprobada: true, resolucionNotas: notas }),
-                                                'Justificación aprobada y multa anulada (RF-62).',
+                                                'Justificación aprobada y multa anulada.',
                                               );
                                             }}
                                           >
@@ -364,7 +364,7 @@ export const MultasView: React.FC = () => {
                                         type="button"
                                         className="button compact danger"
                                         onClick={() => {
-                                          const motivo = window.prompt('Motivo de anulación (RN-17):');
+                                          const motivo = window.prompt('Motivo de anulación:');
                                           if (!motivo) return;
                                           void run(() => apiClient.post(`/multas/${m.id}/anular`, { motivo }), 'Multa anulada sin borrar historial.');
                                         }}
@@ -427,7 +427,7 @@ export const MultasView: React.FC = () => {
                 content: (
                   <div className="form-grid">
                     <div className="card-header-bar" style={{ marginBottom: 0 }}>
-                      <h2>Catálogo de infracciones y multas (RF-59)</h2>
+                      <h2>Catálogo de infracciones y multas</h2>
                       {esAdmin && (
                         <button type="button" className="button compact primary" onClick={() => setModal('catalogo')}>
                           <i className="pi pi-plus" aria-hidden="true" />
@@ -487,9 +487,9 @@ export const MultasView: React.FC = () => {
               <div className="dialog-header">
                 <h2 className="dialog-title">
                   <i className="pi pi-exclamation-circle" aria-hidden="true" />
-                  {modal === 'catalogo' && 'Nueva infracción reglamentaria (RF-59)'}
-                  {modal === 'amonestacion' && 'Registrar amonestación previa (RF-61)'}
-                  {modal === 'multa' && 'Registrar multa con evidencia (RF-60)'}
+                  {modal === 'catalogo' && 'Nueva infracción reglamentaria'}
+                  {modal === 'amonestacion' && 'Registrar amonestación previa'}
+                  {modal === 'multa' && 'Registrar multa con evidencia'}
                 </h2>
                 <button type="button" className="button icon-button" onClick={() => setModal(null)} aria-label="Cerrar">
                   <i className="pi pi-times" aria-hidden="true" />
@@ -533,7 +533,7 @@ export const MultasView: React.FC = () => {
                   </label>
                   <label className="checkbox-row" style={{ alignSelf: 'end', paddingBottom: '.5rem' }}>
                     <input type="checkbox" checked={catForm.requiereAmonestacion} onChange={(e) => setCatForm({ ...catForm, requiereAmonestacion: e.target.checked })} />
-                    Exige amonestación previa (RF-61)
+                    Exige amonestación previa
                   </label>
                   <div className="actions form-grid-span-full">
                     <button type="button" className="button" onClick={() => setModal(null)}>Cancelar</button>
@@ -675,7 +675,7 @@ export const MultasView: React.FC = () => {
                   e.preventDefault();
                   void run(
                     () => apiClient.post(`/multas/${justTarget.id}/justificaciones`, justForm),
-                    'Justificación presentada para revisión del Directorio (RF-62).',
+                    'Justificación presentada para revisión del Directorio.',
                   );
                 }}
                 className="form-grid"

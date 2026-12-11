@@ -32,7 +32,7 @@ const roleDisplayLabels: Record<string, string> = {
 };
 
 export const MainLayout: React.FC = () => {
-  const { user, selectConjunto, logout } = useAuth();
+  const { user, selectConjunto } = useAuth();
   const { isDark, setDarkMode } = useTheme();
   const location = useLocation();
   const navigate = useNavigate();
@@ -132,6 +132,9 @@ export const MainLayout: React.FC = () => {
 
   const canConfig = visibleNavItems.some((i) => i.to === '/configuracion');
   const canBackups = visibleNavItems.some((i) => i.to === '/backups');
+  const quickAction = visibleNavItems.find((i) => i.to === '/finances')
+    ?? visibleNavItems.find((i) => i.to === '/resident')
+    ?? visibleNavItems[0];
 
   const handleConjuntoChange = async (e: React.ChangeEvent<HTMLSelectElement>) => {
     const newConjuntoId = parseInt(e.target.value, 10);
@@ -304,17 +307,19 @@ export const MainLayout: React.FC = () => {
 
           <div className="sidebar-bottom-card">
             <div className="sidebar-bottom-card-text">
-              <strong>{user?.username}</strong>
-              <span>{roleLabel}</span>
+              <strong>Gestión Condominal</strong>
+              <span>{roleLabel} · {user?.username}</span>
             </div>
-            <button
-              type="button"
-              className="sidebar-bottom-card-btn"
-              onClick={() => void logout()}
-            >
-              <i className="pi pi-sign-out" aria-hidden="true" />
-              Cerrar sesión
-            </button>
+            {quickAction && (
+              <button
+                type="button"
+                className="sidebar-bottom-card-btn"
+                onClick={() => navigate(quickAction.to)}
+              >
+                <i className={`pi ${quickAction.icon}`} aria-hidden="true" />
+                {quickAction.to === '/finances' ? 'Ir a Finanzas' : quickAction.label}
+              </button>
+            )}
           </div>
         </div>
       </aside>

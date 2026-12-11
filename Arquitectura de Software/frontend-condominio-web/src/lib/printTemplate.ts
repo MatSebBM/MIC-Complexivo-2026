@@ -56,23 +56,6 @@ function escapeHtml(value: string): string {
     .replaceAll("'", '&#39;');
 }
 
-function getActiveAccentColor(): string {
-  if (typeof window === 'undefined') return '#12654e';
-  const raw = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim();
-  const isDark = document.documentElement.dataset.theme?.endsWith('-dark');
-  if (!raw) return '#12654e';
-  if (isDark) {
-    const map: Record<string, string> = {
-      'teal-dark': '#12654e',
-      'blue-dark': '#1755b0',
-      'indigo-dark': '#4338a8',
-      'purple-dark': '#762b99',
-    };
-    return map[document.documentElement.dataset.theme || ''] || '#1755b0';
-  }
-  return raw;
-}
-
 function formatEmissionTimestamp(): string {
   const now = new Date();
   return now.toLocaleString('es-EC', {
@@ -84,47 +67,52 @@ function formatEmissionTimestamp(): string {
   });
 }
 
-function renderLogoSvg(accent: string): string {
-  return `<svg width="34" height="34" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <rect width="36" height="36" rx="9" fill="${escapeHtml(accent)}" />
-    <path d="M10 25V14.5L18 9L26 14.5V25H20.5V19H15.5V25H10Z" fill="#FFFFFF" />
-    <rect x="16.5" y="13.2" width="3" height="3" rx="0.6" fill="${escapeHtml(accent)}" />
-  </svg>`;
-}
-
-function renderBlock(options: PrintDocumentOptions, accent: string, emittedAt: string, copyBadge?: string): string {
-  const conjuntoLine = options.conjuntoCodigo
-    ? `${options.conjuntoNombre} · ${options.conjuntoCodigo}`
-    : options.conjuntoNombre;
-
+function renderBlock(options: PrintDocumentOptions, emittedAt: string, copyBadge?: string): string {
   const kpisHtml = options.kpis?.length
-    ? `<div class="kpi-grid" style="grid-template-columns: repeat(${Math.min(options.kpis.length, 4)}, minmax(0, 1fr));">
-        ${options.kpis
-          .map(
-            (k) => `<div class="kpi-card tone-${k.tone || 'default'}">
-              <div class="kpi-label">${escapeHtml(k.label)}</div>
-              <div class="kpi-value">${escapeHtml(k.value)}</div>
-            </div>`,
-          )
-          .join('')}
-      </div>`
+    ? `<table class="summary-strip" role="presentation">
+        <tbody>
+          <tr>
+            ${options.kpis
+              .map(
+                (k) => `<td>
+                  <div class="summary-label">${escapeHtml(k.label)}</div>
+                  <div class="summary-value">${escapeHtml(k.value)}</div>
+                </td>`,
+              )
+              .join('')}
+          </tr>
+        </tbody>
+      </table>`
     : '';
 
   const metadataHtml = options.metadata?.length
-    ? `<div class="meta-box">
-        ${options.metadata
-          .map(
-            ([label, value]) => `<div class="meta-item">
-              <div class="meta-label">${escapeHtml(label)}</div>
-              <div class="meta-value">${escapeHtml(value || '—')}</div>
-            </div>`,
-          )
-          .join('')}
-      </div>`
+    ? `<table class="meta-table">
+        <tbody>
+          ${options.metadata
+            .reduce<Array<Array<[string, string]>>>((pairs, item, index) => {
+              if (index % 2 === 0) pairs.push([item]);
+              else pairs[pairs.length - 1].push(item);
+              return pairs;
+            }, [])
+            .map((pair) => {
+              const [first, second] = pair;
+              return `<tr>
+                <th>${escapeHtml(first[0])}</th>
+                <td>${escapeHtml(first[1] || '—')}</td>
+                ${
+                  second
+                    ? `<th>${escapeHtml(second[0])}</th><td>${escapeHtml(second[1] || '—')}</td>`
+                    : '<th></th><td></td>'
+                }
+              </tr>`;
+            })
+            .join('')}
+        </tbody>
+      </table>`
     : '';
 
   const statementHtml = options.statement
-    ? `<div class="statement-box">${escapeHtml(options.statement)}</div>`
+    ? `<p class="statement-text">${escapeHtml(options.statement)}</p>`
     : '';
 
   const sectionsHtml = (options.sections || [])
@@ -143,13 +131,11 @@ function renderBlock(options: PrintDocumentOptions, accent: string, emittedAt: s
                       `align-${cell.align || 'left'}`,
                       cell.bold ? 'is-bold' : '',
                       cell.mono ? 'is-mono' : '',
+                      cell.badge ? 'is-status' : '',
                     ]
                       .filter(Boolean)
                       .join(' ');
-                    const inner = cell.badge
-                      ? `<span class="pill pill-${cell.badge}">${escapeHtml(cell.text)}</span>`
-                      : escapeHtml(cell.text);
-                    return `<td class="${cls}">${inner}</td>`;
+                    return `<td class="${cls}">${escapeHtml(cell.text)}</td>`;
                   })
                   .join('')}</tr>`,
             )
@@ -180,7 +166,8 @@ function renderBlock(options: PrintDocumentOptions, accent: string, emittedAt: s
     .join('');
 
   const notesHtml = options.notes?.length
-    ? `<div class="notes-box">
+    ? `<div class="notes-block">
+        <div class="notes-title">Observaciones</div>
         ${options.notes.map((n) => `<p>${escapeHtml(n)}</p>`).join('')}
       </div>`
     : '';
@@ -201,20 +188,14 @@ function renderBlock(options: PrintDocumentOptions, accent: string, emittedAt: s
 
   return `<article class="sheet-block">
     <header class="letterhead">
-      <div class="lh-brand">
-        ${renderLogoSvg(accent)}
-        <div>
-          <div class="lh-org">${escapeHtml(conjuntoLine)}</div>
-          <div class="lh-sub">Sistema de Gestión Condominal · Administración Residencial</div>
-        </div>
+      <div class="lh-left">
+        <div class="lh-org">${escapeHtml(options.conjuntoNombre)}</div>
+        <div class="lh-sub">Administración General · Propiedad Horizontal${options.conjuntoCodigo ? ` · Código ${escapeHtml(options.conjuntoCodigo)}` : ''}</div>
       </div>
-      <div class="lh-meta">
-        <div class="doc-type-row">
-          <span class="doc-type-badge">${escapeHtml(options.documentType)}</span>
-          ${copyBadge ? `<span class="copy-badge">${escapeHtml(copyBadge)}</span>` : ''}
-        </div>
+      <div class="lh-right">
+        <div class="lh-type">${escapeHtml(options.documentType)}${copyBadge ? ` — ${escapeHtml(copyBadge)}` : ''}</div>
         ${options.documentCode ? `<div class="lh-code">N.º ${escapeHtml(options.documentCode)}</div>` : ''}
-        <div class="lh-date">Emitido: ${escapeHtml(emittedAt)}${options.issuedBy ? ` · Por: ${escapeHtml(options.issuedBy)}` : ''}</div>
+        <div class="lh-date">Fecha de emisión: ${escapeHtml(emittedAt)}${options.issuedBy ? ` · Usuario: ${escapeHtml(options.issuedBy)}` : ''}</div>
       </div>
     </header>
 
@@ -231,22 +212,21 @@ function renderBlock(options: PrintDocumentOptions, accent: string, emittedAt: s
     ${signaturesHtml}
 
     <footer class="doc-footer">
-      <span>${escapeHtml(options.footerNote || 'Documento oficial emitido por el Sistema de Gestión Condominal.')}</span>
+      <span>${escapeHtml(options.footerNote || 'Documento emitido por el Sistema de Gestión Condominal.')}</span>
       <span>${escapeHtml(options.conjuntoNombre)} · ${escapeHtml(emittedAt)}</span>
     </footer>
   </article>`;
 }
 
 export function buildInstitutionalDocumentHtml(options: PrintDocumentOptions): string {
-  const accent = getActiveAccentColor();
   const emittedAt = formatEmissionTimestamp();
   const pageSize = options.orientation === 'landscape' ? 'A4 landscape' : 'A4 portrait';
 
   const contentHtml = options.copyLabel
-    ? `${renderBlock(options, accent, emittedAt, 'ORIGINAL')}
+    ? `${renderBlock(options, emittedAt, 'ORIGINAL')}
        <div class="cut-divider"><span>${escapeHtml(options.copyLabel)}</span></div>
-       ${renderBlock(options, accent, emittedAt, 'COPIA')}`
-    : renderBlock(options, accent, emittedAt);
+       ${renderBlock(options, emittedAt, 'COPIA')}`
+    : renderBlock(options, emittedAt);
 
   return `<!DOCTYPE html>
 <html lang="es">
@@ -257,16 +237,16 @@ export function buildInstitutionalDocumentHtml(options: PrintDocumentOptions): s
   <style>
     @page {
       size: ${pageSize};
-      margin: 14mm 15mm;
+      margin: 15mm 16mm;
     }
     * { box-sizing: border-box; }
     html, body {
       margin: 0;
       padding: 0;
-      background: #e2e8f0;
-      color: #0f172a;
-      font-family: 'Segoe UI', system-ui, -apple-system, Roboto, Arial, sans-serif;
-      font-size: 10pt;
+      background: #e5e5e5;
+      color: #111111;
+      font-family: 'Segoe UI', Arial, Helvetica, sans-serif;
+      font-size: 9.5pt;
       line-height: 1.45;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
@@ -279,9 +259,9 @@ export function buildInstitutionalDocumentHtml(options: PrintDocumentOptions): s
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      padding: 10px 20px;
-      background: #0f172a;
-      color: #f8fafc;
+      padding: 9px 20px;
+      background: #1f1f1f;
+      color: #f5f5f5;
       font-size: 13px;
     }
     .preview-toolbar-actions {
@@ -289,180 +269,143 @@ export function buildInstitutionalDocumentHtml(options: PrintDocumentOptions): s
       gap: 8px;
     }
     .preview-btn {
-      padding: 7px 14px;
-      border-radius: 999px;
-      border: 1px solid #475569;
-      background: #1e293b;
-      color: #f8fafc;
+      padding: 6px 14px;
+      border: 1px solid #666666;
+      background: #2e2e2e;
+      color: #ffffff;
       font: inherit;
       font-weight: 600;
       cursor: pointer;
     }
     .preview-btn.primary {
-      background: ${escapeHtml(accent)};
-      border-color: ${escapeHtml(accent)};
-      color: #ffffff;
+      background: #ffffff;
+      border-color: #ffffff;
+      color: #111111;
     }
     .page-canvas {
       max-width: ${options.orientation === 'landscape' ? '280mm' : '200mm'};
       margin: 18px auto 28px;
-      padding: 20px 26px;
+      padding: 24px 28px;
       background: #ffffff;
-      border-radius: 10px;
-      box-shadow: 0 10px 30px rgba(15, 23, 42, .12);
+      border: 1px solid #cccccc;
     }
     .sheet-block {
       break-inside: avoid;
     }
     .letterhead {
       display: flex;
-      align-items: flex-start;
+      align-items: flex-end;
       justify-content: space-between;
       gap: 16px;
-      padding-bottom: 12px;
-      border-bottom: 2.5px solid ${escapeHtml(accent)};
+      padding-bottom: 9px;
+      border-bottom: 2px solid #111111;
       margin-bottom: 14px;
     }
-    .lh-brand {
-      display: flex;
-      align-items: center;
-      gap: 11px;
-    }
     .lh-org {
-      font-size: 13pt;
-      font-weight: 800;
-      color: #0f172a;
-      letter-spacing: -0.01em;
+      font-size: 12.5pt;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: #111111;
     }
     .lh-sub {
-      font-size: 8.4pt;
-      color: #475569;
-      margin-top: 1px;
+      font-size: 8.2pt;
+      color: #444444;
+      margin-top: 2px;
     }
-    .lh-meta {
+    .lh-right {
       text-align: right;
       flex-shrink: 0;
     }
-    .doc-type-row {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      justify-content: flex-end;
-    }
-    .doc-type-badge {
-      display: inline-block;
-      padding: 3px 9px;
-      border-radius: 999px;
-      background: ${escapeHtml(accent)};
-      color: #ffffff;
-      font-size: 7.6pt;
+    .lh-type {
+      font-size: 8.5pt;
       font-weight: 700;
-      letter-spacing: 0.05em;
       text-transform: uppercase;
-    }
-    .copy-badge {
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 999px;
-      border: 1px solid #94a3b8;
-      color: #334155;
-      font-size: 7.4pt;
-      font-weight: 700;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.05em;
+      color: #111111;
     }
     .lh-code {
-      margin-top: 4px;
-      font-size: 9.5pt;
+      font-size: 9.2pt;
       font-weight: 700;
-      color: #0f172a;
+      color: #111111;
+      margin-top: 2px;
       font-variant-numeric: tabular-nums;
     }
     .lh-date {
-      margin-top: 2px;
       font-size: 7.8pt;
-      color: #64748b;
+      color: #444444;
+      margin-top: 2px;
     }
     .doc-title-block {
       margin-bottom: 14px;
     }
     .doc-title-block h1 {
       margin: 0;
-      font-size: 14pt;
-      font-weight: 800;
-      color: #0f172a;
-      letter-spacing: -0.01em;
+      font-size: 13pt;
+      font-weight: 700;
+      color: #111111;
     }
     .doc-subtitle {
       margin: 3px 0 0;
-      font-size: 9.2pt;
-      color: #475569;
+      font-size: 8.8pt;
+      color: #444444;
     }
-    .kpi-grid {
-      display: grid;
-      gap: 10px;
+    .summary-strip {
+      width: 100%;
+      border-collapse: collapse;
       margin-bottom: 14px;
+      table-layout: fixed;
     }
-    .kpi-card {
-      padding: 9px 11px;
-      border: 1px solid #cbd5e1;
-      border-top: 3px solid #64748b;
-      border-radius: 7px;
-      background: #f8fafc;
+    .summary-strip td {
+      border: 1px solid #999999;
+      padding: 7px 10px;
+      background: #fafafa;
+      vertical-align: top;
     }
-    .kpi-card.tone-primary { border-top-color: ${escapeHtml(accent)}; }
-    .kpi-card.tone-success { border-top-color: #15803d; }
-    .kpi-card.tone-danger { border-top-color: #b91c1c; }
-    .kpi-card.tone-warning { border-top-color: #b45309; }
-    .kpi-label {
-      font-size: 7.6pt;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: #64748b;
-    }
-    .kpi-value {
-      margin-top: 3px;
-      font-size: 12.5pt;
-      font-weight: 800;
-      color: #0f172a;
-      font-variant-numeric: tabular-nums;
-    }
-    .meta-box {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 8px 18px;
-      padding: 11px 14px;
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      background: #f8fafc;
-      margin-bottom: 14px;
-    }
-    .meta-item {
-      border-bottom: 1px dashed #e2e8f0;
-      padding-bottom: 5px;
-    }
-    .meta-label {
+    .summary-label {
       font-size: 7.4pt;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.04em;
-      color: #64748b;
+      color: #444444;
     }
-    .meta-value {
-      font-size: 9.6pt;
-      font-weight: 600;
-      color: #0f172a;
-      margin-top: 1px;
+    .summary-value {
+      margin-top: 3px;
+      font-size: 11.5pt;
+      font-weight: 700;
+      color: #111111;
+      font-variant-numeric: tabular-nums;
     }
-    .statement-box {
-      padding: 12px 14px;
-      border: 1px solid #cbd5e1;
-      border-left: 4px solid ${escapeHtml(accent)};
-      border-radius: 6px;
-      background: #f8fafc;
+    .meta-table {
+      width: 100%;
+      border-collapse: collapse;
       margin-bottom: 14px;
-      font-size: 9.6pt;
-      color: #1e293b;
+      font-size: 8.6pt;
+    }
+    .meta-table th,
+    .meta-table td {
+      border: 1px solid #bbbbbb;
+      padding: 5px 8px;
+      text-align: left;
+      vertical-align: top;
+    }
+    .meta-table th {
+      width: 20%;
+      background: #f4f4f4;
+      font-weight: 700;
+      color: #222222;
+    }
+    .meta-table td {
+      width: 30%;
+      color: #111111;
+    }
+    .statement-text {
+      margin: 0 0 14px;
+      padding: 10px 12px;
+      border: 1px solid #999999;
+      background: #ffffff;
+      font-size: 9.2pt;
+      color: #111111;
       text-align: justify;
     }
     .doc-section {
@@ -473,135 +416,132 @@ export function buildInstitutionalDocumentHtml(options: PrintDocumentOptions): s
       align-items: baseline;
       justify-content: space-between;
       gap: 8px;
-      margin-bottom: 6px;
+      margin-bottom: 5px;
     }
     .section-head h3 {
       margin: 0;
-      font-size: 10.2pt;
+      font-size: 9.6pt;
       font-weight: 700;
-      color: #0f172a;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: #111111;
     }
     .section-sub {
-      font-size: 8.2pt;
-      color: #64748b;
+      font-size: 8pt;
+      color: #555555;
     }
     .doc-table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 8.8pt;
+      font-size: 8.6pt;
       font-variant-numeric: tabular-nums;
     }
     .doc-table thead {
       display: table-header-group;
     }
     .doc-table th {
-      background: #f1f5f9;
-      color: #1e293b;
+      background: #f2f2f2;
+      color: #111111;
       font-weight: 700;
       padding: 6px 8px;
-      border-top: 1.5px solid ${escapeHtml(accent)};
-      border-bottom: 1.5px solid #cbd5e1;
+      border-top: 1.5px solid #111111;
+      border-bottom: 1.5px solid #111111;
+      border-left: 1px solid #cccccc;
+      border-right: 1px solid #cccccc;
       white-space: nowrap;
     }
     .doc-table td {
-      padding: 6px 8px;
-      border-bottom: 1px solid #e2e8f0;
-      color: #1e293b;
+      padding: 5.5px 8px;
+      border: 1px solid #d4d4d4;
+      color: #111111;
       vertical-align: middle;
     }
     .doc-table tbody tr:nth-child(even) {
-      background: #f8fafc;
+      background: #fafafa;
     }
     .doc-table tr {
       break-inside: avoid;
     }
     .doc-table tfoot td {
-      background: #f1f5f9;
-      border-top: 1.5px solid #94a3b8;
-      border-bottom: 1.5px solid #94a3b8;
+      background: #f2f2f2;
+      border-top: 1.5px solid #111111;
+      border-bottom: 1.5px solid #111111;
       font-weight: 700;
-      color: #0f172a;
+      color: #111111;
     }
     .align-left { text-align: left; }
     .align-right { text-align: right; }
     .align-center { text-align: center; }
-    .is-bold { font-weight: 700; color: #0f172a; }
-    .is-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 8.3pt; }
-    .empty-cell { text-align: center; color: #64748b; padding: 14px; font-style: italic; }
-    .pill {
-      display: inline-block;
-      padding: 1.5px 7px;
-      border-radius: 999px;
-      font-size: 7.4pt;
+    .is-bold { font-weight: 700; color: #111111; }
+    .is-mono { font-family: Consolas, 'Courier New', monospace; font-size: 8.2pt; }
+    .is-status { font-weight: 600; text-transform: uppercase; font-size: 8pt; letter-spacing: 0.02em; }
+    .empty-cell { text-align: center; color: #555555; padding: 14px; font-style: italic; }
+    .notes-block {
+      margin-bottom: 12px;
+      padding: 8px 10px;
+      border: 1px solid #cccccc;
+      font-size: 8.2pt;
+      color: #333333;
+    }
+    .notes-title {
       font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 0.02em;
+      font-size: 7.6pt;
+      letter-spacing: 0.04em;
+      margin-bottom: 3px;
+      color: #111111;
     }
-    .pill-primary { background: #dbeafe; color: #1e40af; }
-    .pill-success { background: #dcfce7; color: #166534; }
-    .pill-danger { background: #fee2e2; color: #991b1b; }
-    .pill-warning { background: #fef3c7; color: #92400e; }
-    .pill-neutral { background: #e2e8f0; color: #334155; }
-    .notes-box {
-      padding: 8px 12px;
-      border: 1px solid #e2e8f0;
-      border-radius: 6px;
-      background: #f8fafc;
-      margin-bottom: 12px;
-      font-size: 8.4pt;
-      color: #475569;
-    }
-    .notes-box p { margin: 2px 0; }
+    .notes-block p { margin: 2px 0; }
     .signatures-grid {
       display: grid;
-      gap: 24px;
-      margin-top: 26px;
+      gap: 28px;
+      margin-top: 32px;
       margin-bottom: 12px;
       break-inside: avoid;
     }
     .sig-slot {
       text-align: center;
-      padding-top: 22px;
+      padding-top: 26px;
     }
     .sig-line {
-      border-top: 1px solid #475569;
+      border-top: 1px solid #111111;
       margin-bottom: 5px;
     }
     .sig-role {
-      font-size: 8.4pt;
+      font-size: 8.3pt;
       font-weight: 700;
-      color: #0f172a;
+      color: #111111;
     }
     .sig-name {
-      font-size: 8pt;
-      color: #475569;
+      font-size: 7.9pt;
+      color: #444444;
     }
     .doc-footer {
       display: flex;
       justify-content: space-between;
       gap: 12px;
-      padding-top: 8px;
+      padding-top: 7px;
       margin-top: 12px;
-      border-top: 1px solid #cbd5e1;
-      font-size: 7.5pt;
-      color: #64748b;
+      border-top: 1px solid #999999;
+      font-size: 7.4pt;
+      color: #555555;
     }
     .cut-divider {
       display: flex;
       align-items: center;
       gap: 10px;
       margin: 18px 0;
-      color: #64748b;
-      font-size: 7.8pt;
+      color: #444444;
+      font-size: 7.6pt;
       font-weight: 700;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.05em;
       text-transform: uppercase;
     }
     .cut-divider::before,
     .cut-divider::after {
       content: '';
       flex: 1;
-      border-top: 1.5px dashed #94a3b8;
+      border-top: 1px dashed #666666;
     }
     @media print {
       html, body { background: #ffffff; }
@@ -610,8 +550,7 @@ export function buildInstitutionalDocumentHtml(options: PrintDocumentOptions): s
         max-width: none;
         margin: 0;
         padding: 0;
-        border-radius: 0;
-        box-shadow: none;
+        border: 0;
       }
     }
   </style>

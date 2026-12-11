@@ -103,6 +103,15 @@ export function UnitsView() {
     void cargar();
   }, [cargar]);
 
+  useEffect(() => {
+    if (!historial) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setHistorial(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [historial]);
+
   const nombreSector = useCallback(
     (id: string | null | undefined) => {
       if (!id) return 'Sin asignar';
@@ -435,52 +444,6 @@ export function UnitsView() {
                       </table>
                     </div>
                     <TablePagination table={viviendasTable} />
-
-                    {historial && (
-                      <section className="sub-panel" style={{ marginTop: '1rem' }}>
-                        <div className="card-header-bar">
-                          <h3>
-                            <i className="pi pi-history" style={{ color: 'var(--primary)' }} aria-hidden="true" />
-                            Historial: {historial.vivienda.codigo}
-                          </h3>
-                          <button
-                            type="button"
-                            className="button icon-button"
-                            aria-label="Cerrar historial"
-                            onClick={() => setHistorial(null)}
-                          >
-                            <i className="pi pi-times" aria-hidden="true" />
-                          </button>
-                        </div>
-                        <div className="form-grid-2">
-                          {(['titularidades', 'ocupaciones', 'vehiculos', 'anexos', 'visitas'] as const).map((key) => (
-                            <div key={key}>
-                              <h4 style={{ textTransform: 'capitalize', margin: '0 0 .35rem', fontSize: '.9rem' }}>
-                                {key}
-                              </h4>
-                              {historial[key].length ? (
-                                <ul className="protected-modules">
-                                  {historial[key].map((row, i) => (
-                                    <li key={row.id || i}>
-                                      {[
-                                        row.nombres || row.codigo || row.placa,
-                                        row.fecha_inicio || row.inicio,
-                                        row.fecha_fin || row.fin,
-                                        row.motivo_fin || row.motivo_cancelacion,
-                                      ]
-                                        .filter(Boolean)
-                                        .join(' · ')}
-                                    </li>
-                                  ))}
-                                </ul>
-                              ) : (
-                                <p style={{ fontSize: '.82rem', margin: 0 }}>Sin registros.</p>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      </section>
-                    )}
                   </>
                 ),
               },
@@ -836,6 +799,86 @@ export function UnitsView() {
             ]}
           />
         </div>
+      )}
+      {historial && (
+        <>
+          <div className="backdrop" onClick={() => setHistorial(null)} />
+          <div
+            className="dialog-positioner"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Historial de ${historial.vivienda.codigo}`}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setHistorial(null);
+            }}
+          >
+            <div className="dialog wide">
+              <div className="dialog-header">
+                <h2 className="dialog-title">
+                  <i className="pi pi-history" aria-hidden="true" />
+                  Historial: {historial.vivienda.codigo}
+                </h2>
+                <button
+                  type="button"
+                  className="button icon-button"
+                  aria-label="Cerrar historial"
+                  onClick={() => setHistorial(null)}
+                >
+                  <i className="pi pi-times" aria-hidden="true" />
+                </button>
+              </div>
+              <p style={{ margin: '0 0 .9rem', fontSize: '.86rem', color: 'var(--muted)' }}>
+                {historial.vivienda.ubicacion} · {historial.vivienda.area_m2} m² · Alícuota{' '}
+                <strong>{Number(historial.vivienda.alicuota_pct).toFixed(4)} %</strong>
+              </p>
+              <div className="form-grid-2">
+                {(
+                  [
+                    ['titularidades', 'Titularidades'],
+                    ['ocupaciones', 'Ocupaciones'],
+                    ['vehiculos', 'Vehículos'],
+                    ['anexos', 'Anexos'],
+                    ['visitas', 'Visitas'],
+                  ] as const
+                ).map(([key, label]) => (
+                  <div key={key} className="sub-panel">
+                    <h4 style={{ margin: '0 0 .45rem', fontSize: '.9rem' }}>{label}</h4>
+                    {historial[key].length ? (
+                      <ul className="protected-modules" style={{ margin: 0 }}>
+                        {historial[key].map((row, i) => {
+                          const vigente = !(row.fecha_fin || row.fin);
+                          return (
+                            <li key={row.id || i}>
+                              <span>
+                                <strong>{row.nombres || row.codigo || row.placa || 'Registro'}</strong>
+                                {row.tipo ? ` (${row.tipo})` : ''}
+                                {row.fecha_inicio || row.inicio ? ` · ${row.fecha_inicio || row.inicio}` : ''}
+                                {row.fecha_fin || row.fin ? ` → ${row.fecha_fin || row.fin}` : ''}
+                                {row.motivo_fin || row.motivo_cancelacion
+                                  ? ` · ${row.motivo_fin || row.motivo_cancelacion}`
+                                  : ''}
+                              </span>
+                              <span className={`status-badge ${vigente ? 'success' : ''}`}>
+                                {vigente ? 'Vigente' : 'Histórico'}
+                              </span>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    ) : (
+                      <p style={{ fontSize: '.82rem', margin: 0, color: 'var(--muted)' }}>Sin registros.</p>
+                    )}
+                  </div>
+                ))}
+              </div>
+              <div className="actions">
+                <button type="button" className="button primary session-button" onClick={() => setHistorial(null)}>
+                  Cerrar
+                </button>
+              </div>
+            </div>
+          </div>
+        </>
       )}
     </div>
   );

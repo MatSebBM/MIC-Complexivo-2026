@@ -114,21 +114,31 @@ test.describe('RF Sprint 1 y Sprint 2 — Configuración, Mapa, Catastro y Finan
     await expect(page.getByRole('heading', { name: /Gestión Financiera/i }).first()).toBeVisible();
     await expect(page.locator('.alert-banner.danger')).toHaveCount(0);
 
-    // HU-03 + RF-25: Pestaña Presupuesto y rubros (Presupuesto, Rubros, Expensas, Cuota extraordinaria, Otros ingresos, Cierre)
+    // HU-03 + RF-25: Pestaña Presupuesto y rubros con acordeón exclusivo (4 paneles, 1 abierto a la vez)
     await page.getByRole('tab', { name: /Presupuesto/i }).click();
+    await expect(page.locator('.collapse-panel')).toHaveCount(4);
+    await expect(page.locator('.collapse-panel[data-open="true"]')).toHaveCount(1);
     await expect(page.getByRole('heading', { name: 'Nuevo rubro' })).toBeVisible();
+
+    await page.getByRole('button', { name: /Presupuesto anual y asignación por rubro/i }).click();
+    await expect(page.locator('.collapse-panel[data-open="true"]')).toHaveCount(1);
     await expect(page.getByRole('heading', { name: 'Presupuesto anual', exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: /Expensas ordinarias y cuotas extraordinarias/i }).click();
+    await expect(page.locator('.collapse-panel[data-open="true"]')).toHaveCount(1);
     await expect(page.getByRole('heading', { name: 'Generar expensas ordinarias' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Cuota extraordinaria' })).toBeVisible();
+
+    await page.getByRole('button', { name: /Otros ingresos y cierre mensual/i }).click();
+    await expect(page.locator('.collapse-panel[data-open="true"]')).toHaveCount(1);
     await expect(page.getByRole('heading', { name: 'Otros ingresos', exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Cierre mensual y fondo de reserva' })).toBeVisible();
 
-    // HU-04: Pestaña Padrón de alícuotas + Cartera (Cuentas por cobrar, Aviso, Certificado, Anticipos, Restricciones, Acuerdos, Historial)
+    // HU-04: Pestaña Padrón de alícuotas + Cartera con acordeón exclusivo y paginación
     await page.getByRole('tab', { name: /Padrón de alícuotas/i }).click();
     await expect(page.getByText(/Cuentas por cobrar/i)).toBeVisible();
-    await expect(page.getByText(/Cuenta por vivienda/i)).toBeVisible();
 
-    // Seleccionar primera vivienda activa y verificar controles RF-23..RF-35
+    // Seleccionar primera vivienda activa y verificar controles en acordeones
     const vivSelect = page.locator('section.sub-panel select').first();
     const firstOpt = await vivSelect.locator('option').nth(1).getAttribute('value');
     expect(firstOpt).toBeTruthy();
@@ -136,11 +146,15 @@ test.describe('RF Sprint 1 y Sprint 2 — Configuración, Mapa, Catastro y Finan
 
     await expect(page.getByRole('button', { name: /Aviso de cobro/i })).toBeVisible();
     await expect(page.getByRole('button', { name: /Certificado al día/i })).toBeVisible();
-    await expect(page.getByText(/Registrar pago total o parcial/i)).toBeVisible();
-    await expect(page.getByText(/Registrar pago anticipado/i)).toBeVisible();
-    await expect(page.getByText(/Restricciones por mora/i)).toBeVisible();
-    await expect(page.getByText(/Acuerdos de pago/i)).toBeVisible();
-    await expect(page.getByText(/Historial de comprobantes y recibos/i)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Registrar pago total o parcial' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Registrar pago anticipado' })).toBeVisible();
+
+    await page.getByRole('button', { name: /Restricciones por mora y acuerdos de pago/i }).click();
+    await expect(page.getByRole('heading', { name: 'Restricciones por mora' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Acuerdos de pago' })).toBeVisible();
+
+    await page.getByRole('button', { name: /Historial de comprobantes y recibos/i }).click();
+    await expect(page.locator('.collapse-panel[data-open="true"]')).toHaveCount(1);
 
     // Probar Aviso de cobro (RF-27) y Certificado de estar al día (RF-33)
     await page.getByRole('button', { name: /Aviso de cobro/i }).click();

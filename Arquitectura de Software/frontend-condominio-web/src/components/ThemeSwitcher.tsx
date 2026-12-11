@@ -18,6 +18,18 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   return <ThemeContext.Provider value={{ theme, choose }}>{children}</ThemeContext.Provider>;
 }
 
+export function useTheme() {
+  const preference = useContext(ThemeContext);
+  const current = preference?.theme ?? getSavedTheme();
+  const isDark = current.endsWith('-dark');
+  const setDarkMode = (dark: boolean) => {
+    if (!preference) return;
+    const palette = current.replace(/-(light|dark)$/, '');
+    preference.choose(resolveTheme(`${palette}-${dark ? 'dark' : 'light'}`));
+  };
+  return { theme: current, choose: preference?.choose, isDark, setDarkMode };
+}
+
 export function ThemeSwitcher() {
   const preference = useContext(ThemeContext);
   if (!preference) return null;

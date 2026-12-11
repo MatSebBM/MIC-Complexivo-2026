@@ -196,8 +196,9 @@ export function PresupuestoGestion({
             </span>
           </button>
 
-          {openSection === 'rubros' && (
-            <div className="collapse-body">
+          <div className="collapse-content" aria-hidden={openSection !== 'rubros'}>
+            <div className="collapse-content-inner">
+              <div className="collapse-body">
               <div className="form-grid-2" style={{ alignItems: 'start' }}>
                 <form
                   className="sub-panel form-grid"
@@ -302,8 +303,9 @@ export function PresupuestoGestion({
                   <TablePagination table={rubrosTable} />
                 </div>
               </div>
+              </div>
             </div>
-          )}
+          </div>
         </section>
 
         {/* Panel 2: Presupuesto anual y asignación por rubro */}
@@ -328,8 +330,9 @@ export function PresupuestoGestion({
             </span>
           </button>
 
-          {openSection === 'presupuesto' && (
-            <div className="collapse-body form-grid">
+          <div className="collapse-content" aria-hidden={openSection !== 'presupuesto'}>
+            <div className="collapse-content-inner">
+              <div className="collapse-body form-grid">
               {presupuestos.length > 0 && (
                 <ul className="protected-modules" style={{ margin: 0 }}>
                   {presupuestos.map((p) => (
@@ -458,8 +461,9 @@ export function PresupuestoGestion({
                   </div>
                 </form>
               </div>
+              </div>
             </div>
-          )}
+          </div>
         </section>
 
         {/* Panel 3: Expensas ordinarias y cuotas extraordinarias */}
@@ -482,8 +486,9 @@ export function PresupuestoGestion({
             </span>
           </button>
 
-          {openSection === 'expensas' && (
-            <div className="collapse-body form-grid">
+          <div className="collapse-content" aria-hidden={openSection !== 'expensas'}>
+            <div className="collapse-content-inner">
+              <div className="collapse-body form-grid">
               <div className="form-grid-2" style={{ alignItems: 'start' }}>
                 <form
                   className="sub-panel form-grid"
@@ -708,8 +713,9 @@ export function PresupuestoGestion({
                   <TablePagination table={extrasTable} />
                 </div>
               )}
+              </div>
             </div>
-          )}
+          </div>
         </section>
 
         {/* Panel 4: Otros ingresos y cierre mensual */}
@@ -732,8 +738,9 @@ export function PresupuestoGestion({
             </span>
           </button>
 
-          {openSection === 'ingresos' && (
-            <div className="collapse-body form-grid">
+          <div className="collapse-content" aria-hidden={openSection !== 'ingresos'}>
+            <div className="collapse-content-inner">
+              <div className="collapse-body form-grid">
               <div className="form-grid-2" style={{ alignItems: 'start' }}>
                 <form
                   className="sub-panel form-grid"
@@ -902,8 +909,9 @@ export function PresupuestoGestion({
                   <TablePagination table={ingresosTable} />
                 </div>
               )}
+              </div>
             </div>
-          )}
+          </div>
         </section>
       </div>
     </div>

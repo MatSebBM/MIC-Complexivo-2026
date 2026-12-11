@@ -518,8 +518,9 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
             </span>
           </button>
 
-          {openSection === 'morosa' && (
-            <div className="collapse-body form-grid">
+          <div className="collapse-content" aria-hidden={openSection !== 'morosa'}>
+            <div className="collapse-content-inner">
+              <div className="collapse-body form-grid">
               {carteraMorosa.length ? (
                 <>
                   <TableFilters table={morosaTable} placeholder="Buscar vivienda…" />
@@ -570,8 +571,9 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
               ) : (
                 <p style={{ margin: 0 }}>Todas las viviendas se encuentran al día.</p>
               )}
+              </div>
             </div>
-          )}
+          </div>
         </section>
 
         {estado && (
@@ -596,8 +598,9 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
                 </span>
               </button>
 
-              {openSection === 'cobros' && (
-                <div className="collapse-body form-grid">
+              <div className="collapse-content" aria-hidden={openSection !== 'cobros'}>
+                <div className="collapse-content-inner">
+                  <div className="collapse-body form-grid">
                   {!estado.saldoCompleto && (
                     <div className="alert-banner warning">
                       <i className="pi pi-info-circle" aria-hidden="true" />
@@ -816,8 +819,9 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
                       </div>
                     </div>
                   )}
+                  </div>
                 </div>
-              )}
+              </div>
             </section>
 
             {/* Panel 3: Restricciones por mora y acuerdos de pago */}
@@ -840,8 +844,9 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
                 </span>
               </button>
 
-              {openSection === 'restricciones' && (
-                <div className="collapse-body">
+              <div className="collapse-content" aria-hidden={openSection !== 'restricciones'}>
+                <div className="collapse-content-inner">
+                  <div className="collapse-body">
                   <div className="form-grid-2" style={{ alignItems: 'start' }}>
                     <div className="sub-panel form-grid">
                       <h3>Restricciones por mora</h3>
@@ -972,8 +977,9 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
                       )}
                     </div>
                   </div>
+                  </div>
                 </div>
-              )}
+              </div>
             </section>
 
             {/* Panel 4: Historial de comprobantes y recibos */}
@@ -994,8 +1000,9 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
                 </span>
               </button>
 
-              {openSection === 'historial' && (
-                <div className="collapse-body form-grid">
+              <div className="collapse-content" aria-hidden={openSection !== 'historial'}>
+                <div className="collapse-content-inner">
+                  <div className="collapse-body form-grid">
                   {historial.length ? (
                     <>
                       <TableFilters table={historialTable} placeholder="Buscar recibo o referencia…" />
@@ -1080,8 +1087,9 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
                   ) : (
                     <p style={{ margin: 0 }}>No hay comprobantes para esta vivienda.</p>
                   )}
+                  </div>
                 </div>
-              )}
+              </div>
             </section>
           </>
         )}

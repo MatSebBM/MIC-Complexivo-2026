@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { AccountMenu } from './AccountMenu';
 import { useTheme } from './ThemeSwitcher';
@@ -36,7 +36,6 @@ export const MainLayout: React.FC = () => {
   const { user, selectConjunto } = useAuth();
   const { isDark, setDarkMode } = useTheme();
   const location = useLocation();
-  const navigate = useNavigate();
   const [switchingConjunto, setSwitchingConjunto] = useState(false);
   const [railFilter, setRailFilter] = useState<RailFilter>('ALL');
 
@@ -173,12 +172,6 @@ export const MainLayout: React.FC = () => {
       ? groupedCategories
       : groupedCategories.filter((g) => g.category === railFilter);
 
-  const canConfig = visibleNavItems.some((i) => i.to === '/configuracion');
-  const canBackups = visibleNavItems.some((i) => i.to === '/backups');
-  const quickAction = visibleNavItems.find((i) => i.to === '/finances')
-    ?? visibleNavItems.find((i) => i.to === '/resident')
-    ?? visibleNavItems[0];
-
   const handleConjuntoChange = async (e: React.ChangeEvent<HTMLSelectElement>) => {
     const newConjuntoId = parseInt(e.target.value, 10);
     if (!newConjuntoId || newConjuntoId === user?.activeConjunto?.id) return;
@@ -195,7 +188,6 @@ export const MainLayout: React.FC = () => {
   const currentItem = allNavItems.find((item) => item.to === location.pathname);
   const primaryRole = user?.activeRole || user?.roles?.[0] || '';
   const roleLabel = roleDisplayLabels[primaryRole] || primaryRole || 'Usuario';
-  const initials = (user?.username || 'U').slice(0, 2).toUpperCase();
 
   return (
     <div className="protected-shell">
@@ -245,29 +237,6 @@ export const MainLayout: React.FC = () => {
           <span className="sidebar-rail-divider" aria-hidden="true" />
 
           <div className="sidebar-rail-bottom">
-            {canConfig && (
-              <button
-                type="button"
-                className={`sidebar-rail-btn${location.pathname === '/configuracion' ? ' is-active' : ''}`}
-                title="Configuración"
-                aria-label="Ir a configuración"
-                onClick={() => navigate('/configuracion')}
-              >
-                <i className="pi pi-cog" aria-hidden="true" />
-              </button>
-            )}
-            {canBackups && (
-              <button
-                type="button"
-                className={`sidebar-rail-btn${location.pathname === '/backups' ? ' is-active' : ''}`}
-                title="Respaldos"
-                aria-label="Ir a respaldos"
-                onClick={() => navigate('/backups')}
-              >
-                <i className="pi pi-database" aria-hidden="true" />
-              </button>
-            )}
-
             <div className="sidebar-mode-pill" role="group" aria-label="Modo de brillo">
               <button
                 type="button"
@@ -290,14 +259,6 @@ export const MainLayout: React.FC = () => {
                 <i className="pi pi-moon" aria-hidden="true" />
               </button>
             </div>
-
-            <span
-              className="sidebar-rail-avatar"
-              title={`${user?.username || 'Usuario'} · ${roleLabel}`}
-              aria-hidden="true"
-            >
-              {initials}
-            </span>
           </div>
         </div>
 
@@ -351,18 +312,8 @@ export const MainLayout: React.FC = () => {
           <div className="sidebar-bottom-card">
             <div className="sidebar-bottom-card-text">
               <strong>Gestión Condominal</strong>
-              <span>{roleLabel} · {user?.username}</span>
+              <span>{roleLabel}</span>
             </div>
-            {quickAction && (
-              <button
-                type="button"
-                className="sidebar-bottom-card-btn"
-                onClick={() => navigate(quickAction.to)}
-              >
-                <i className={`pi ${quickAction.icon}`} aria-hidden="true" />
-                {quickAction.to === '/finances' ? 'Ir a Finanzas' : quickAction.label}
-              </button>
-            )}
           </div>
         </div>
       </aside>

@@ -278,6 +278,22 @@ export const ConjuntoPlanMap: React.FC<Props> = ({
               <dt>Ubicación</dt>
               <dd>{v.ubicacion}</dd>
             </div>
+            {(v.propietario_actual || v.ocupante_actual) && (
+              <>
+                {v.propietario_actual && (
+                  <div className="plan-hover-row">
+                    <dt>Propietario</dt>
+                    <dd>{v.propietario_actual}</dd>
+                  </div>
+                )}
+                {v.ocupante_actual && (
+                  <div className="plan-hover-row">
+                    <dt>{v.ocupacion_tipo === 'ARRENDATARIO' ? 'Arrendatario' : 'Residente'}</dt>
+                    <dd>{v.ocupante_actual}</dd>
+                  </div>
+                )}
+              </>
+            )}
             <div className="plan-hover-metrics">
               <div className="plan-hover-row">
                 <dt>Área</dt>

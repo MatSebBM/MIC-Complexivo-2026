@@ -679,8 +679,15 @@ fieldset {
 .protected-sidebar-nav {
   flex: 1;
   min-height: 0;
-  overflow: auto;
-  margin-top: .75rem;
+  overflow-y: auto;
+  overflow-x: hidden;
+  margin-top: .65rem;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.protected-sidebar-nav::-webkit-scrollbar {
+  display: none;
 }
 
 .role-panel-menu {
@@ -688,7 +695,7 @@ fieldset {
 }
 
 .panel-menu-group {
-  margin-bottom: .65rem;
+  margin-bottom: .45rem;
 }
 
 .panel-menu-root {
@@ -721,8 +728,8 @@ fieldset {
 
 .panel-menu-list {
   display: grid;
-  gap: .2rem;
-  margin: .3rem 0 0;
+  gap: .12rem;
+  margin: .22rem 0 0;
   padding: 0;
   list-style: none;
 }
@@ -731,12 +738,12 @@ fieldset {
 .panel-menu-entry {
   display: flex;
   align-items: center;
-  gap: .55rem;
+  gap: .5rem;
   width: 100%;
-  padding: .48rem .6rem;
+  padding: .38rem .55rem;
   border-radius: .45rem;
   color: var(--sidebar-text);
-  font-size: .875rem;
+  font-size: .84rem;
   text-decoration: none;
   transition: background-color .15s ease;
 }

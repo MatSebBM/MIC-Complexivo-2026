@@ -870,7 +870,11 @@ export const FinancesView: React.FC = () => {
                     ))}
                   </ul>
                 )}
-                <PresupuestoGestion key={user?.activeConjunto?.id} />
+                <PresupuestoGestion
+                  key={user?.activeConjunto?.id}
+                  viviendas={viviendas}
+                  onChange={() => void fetchData(false)}
+                />
               </div>
             )}
 

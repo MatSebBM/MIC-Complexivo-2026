@@ -10,6 +10,7 @@ export const moduleAccess = {
       general: roles('ADMIN', 'PRESIDENTE', 'SECRETARIO', 'TESORERO'),
       parameters: roles('ADMIN', 'PRESIDENTE', 'SECRETARIO', 'TESORERO'),
       versions: roles('ADMIN', 'PRESIDENTE', 'SECRETARIO', 'TESORERO'),
+      appearance: roles('ADMIN', 'PRESIDENTE', 'SECRETARIO', 'TESORERO'),
     },
   },
   units: {
@@ -55,6 +56,7 @@ export const moduleAccess = {
     roles: roles('RESIDENTE', 'CLIENTE'),
     tabs: {
       homes: roles('RESIDENTE', 'CLIENTE'),
+      statement: roles('RESIDENTE', 'CLIENTE'),
       occupancies: roles('RESIDENTE', 'CLIENTE'),
       vehicles: roles('RESIDENTE', 'CLIENTE'),
     },

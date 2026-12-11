@@ -125,7 +125,7 @@ export const SugerenciasView: React.FC = () => {
           </span>
           <div>
             <h1>Sugerencias y quejas</h1>
-            <p>{user?.activeConjunto?.nombre} · Registro escrito con número de seguimiento y respuesta formal (RN-18).</p>
+            <p>{user?.activeConjunto?.nombre} · Registro escrito con número de seguimiento y respuesta formal.</p>
           </div>
         </div>
         <button
@@ -290,7 +290,7 @@ export const SugerenciasView: React.FC = () => {
               <div className="dialog-header">
                 <h2 className="dialog-title">
                   <i className="pi pi-comments" aria-hidden="true" />
-                  Registrar sugerencia o queja (RF-78)
+                  Registrar sugerencia o queja
                 </h2>
                 <button type="button" className="button icon-button" onClick={() => setShowNew(false)} aria-label="Cerrar">
                   <i className="pi pi-times" aria-hidden="true" />

@@ -1,17 +1,20 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
   Get,
   HttpCode,
   HttpStatus,
+  Patch,
   Post,
   Put,
 } from '@nestjs/common';
 
-import { Throttle } from '@nestjs/throttler';
+import { SkipThrottle, Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service.js';
 import { Public } from './decorators/public/public.decorator.js';
+import { Roles } from './decorators/roles/roles.decorator.js';
 import { LoginDto } from './dto/login.dto/login.dto.js';
 import { GoogleLoginDto } from './dto/google-login.dto/google-login.dto.js';
 import { SelectConjuntoDto } from './dto/select-conjunto.dto/select-conjunto.dto.js';
@@ -31,7 +34,7 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @Throttle({
     default: {
-      limit: 15,
+      limit: 60,
       ttl: 60_000,
     },
   })
@@ -50,7 +53,7 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @Throttle({
     default: {
-      limit: 15,
+      limit: 60,
       ttl: 60_000,
     },
   })
@@ -94,6 +97,7 @@ export class AuthController {
    *
    * No requiere rol particular.
    */
+  @SkipThrottle()
   @Get('me')
   me(
     @CurrentUser()
@@ -102,6 +106,7 @@ export class AuthController {
     return user;
   }
 
+  @SkipThrottle()
   @Get('photo')
   photo(@CurrentUser() user: AuthenticatedUser) {
     return this.authService.getProfilePhoto(user.userId);
@@ -116,6 +121,18 @@ export class AuthController {
   @Put('photo')
   updatePhoto(@CurrentUser() user: AuthenticatedUser, @Body() body: { photo: unknown }) {
     return this.authService.updateProfilePhoto(user.userId, body.photo);
+  }
+
+  @Roles('ADMIN')
+  @Patch('active-conjunto')
+  updateActiveConjunto(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() body: { nombre?: unknown; direccion?: unknown },
+  ) {
+    if (!user.activeConjunto?.id) {
+      throw new BadRequestException('No existe un conjunto activo seleccionado.');
+    }
+    return this.authService.updateActiveConjunto(user.activeConjunto.id, body);
   }
 
   @Post('logout')

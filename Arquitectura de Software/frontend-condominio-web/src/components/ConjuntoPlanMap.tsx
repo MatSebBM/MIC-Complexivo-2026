@@ -14,8 +14,8 @@ type HoverTarget =
   | { kind: 'vivienda'; vivienda: ViviendaItem; rect: DOMRect }
   | { kind: 'sector'; sector: SectorItem; rect: DOMRect };
 
-const POPOVER_WIDTH = 304;
-const POPOVER_ESTIMATED_HEIGHT = 235;
+const POPOVER_WIDTH = 312;
+const POPOVER_ESTIMATED_HEIGHT = 295;
 const VIEWPORT_MARGIN = 12;
 
 function computePopoverStyle(rect: DOMRect): React.CSSProperties {
@@ -277,6 +277,32 @@ export const ConjuntoPlanMap: React.FC<Props> = ({
             <div className="plan-hover-row">
               <dt>Ubicación</dt>
               <dd>{v.ubicacion}</dd>
+            </div>
+            <div className="plan-hover-row">
+              <dt>Propietario</dt>
+              <dd>
+                {v.propietario_actual ? (
+                  <strong>{v.propietario_actual}</strong>
+                ) : (
+                  <span style={{ color: 'var(--muted)' }}>Sin propietario registrado</span>
+                )}
+              </dd>
+            </div>
+            <div className="plan-hover-row">
+              <dt>
+                {v.ocupante_actual
+                  ? v.ocupacion_tipo === 'ARRENDATARIO'
+                    ? 'Arrendatario'
+                    : 'Residente'
+                  : 'Residente / Arrendatario'}
+              </dt>
+              <dd>
+                {v.ocupante_actual ? (
+                  <strong>{v.ocupante_actual}</strong>
+                ) : (
+                  <span style={{ color: 'var(--muted)' }}>Sin residente registrado</span>
+                )}
+              </dd>
             </div>
             <div className="plan-hover-metrics">
               <div className="plan-hover-row">

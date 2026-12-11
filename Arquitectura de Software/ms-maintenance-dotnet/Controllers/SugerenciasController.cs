@@ -51,8 +51,8 @@ public sealed class SugerenciasController(MaintenanceDbContext db, ConjuntoAuthS
             )::text
             FROM sugerencias_quejas
             WHERE conjunto_id = @conjunto
-              AND (@tipo IS NULL OR tipo = @tipo)
-              AND (@estado IS NULL OR estado = @estado)
+              AND (@tipo::text IS NULL OR tipo = @tipo::text)
+              AND (@estado::text IS NULL OR estado = @estado::text)
               AND (@soloPropios = false OR usuario_id::text = @uid)
             ORDER BY creado_en DESC, id DESC
             """, ct,
@@ -136,11 +136,11 @@ public sealed class SugerenciasController(MaintenanceDbContext db, ConjuntoAuthS
 
         var updated = await PgQueryHelper.QueryJsonSingleAsync(db, """
             UPDATE sugerencias_quejas SET
-                asignado_a = COALESCE(@asig, asignado_a),
+                asignado_a = COALESCE(@asig::text, asignado_a),
                 estado = @est,
-                respuesta = COALESCE(@resp, respuesta),
-                respondido_por = CASE WHEN @resp IS NOT NULL THEN @actor ELSE respondido_por END,
-                respondido_en = CASE WHEN @resp IS NOT NULL THEN CURRENT_TIMESTAMP ELSE respondido_en END
+                respuesta = COALESCE(@resp::text, respuesta),
+                respondido_por = CASE WHEN @resp::text IS NOT NULL THEN @actor ELSE respondido_por END,
+                respondido_en = CASE WHEN @resp::text IS NOT NULL THEN CURRENT_TIMESTAMP ELSE respondido_en END
             WHERE id = @id AND conjunto_id = @conjunto
             RETURNING jsonb_build_object(
                 'id', id, 'codigoSeguimiento', codigo_seguimiento, 'estado', estado,
@@ -174,8 +174,8 @@ public sealed class SugerenciasController(MaintenanceDbContext db, ConjuntoAuthS
             FROM sugerencias_quejas
             WHERE conjunto_id = @conjunto
               AND creado_en::date BETWEEN @d1 AND @d2
-              AND (@tipo IS NULL OR tipo = @tipo)
-              AND (@estado IS NULL OR estado = @estado)
+              AND (@tipo::text IS NULL OR tipo = @tipo::text)
+              AND (@estado::text IS NULL OR estado = @estado::text)
             ORDER BY creado_en DESC
             """, ct,
             ("conjunto", actor!.ConjuntoId),
@@ -197,8 +197,8 @@ public sealed class SugerenciasController(MaintenanceDbContext db, ConjuntoAuthS
             FROM sugerencias_quejas
             WHERE conjunto_id = @conjunto
               AND creado_en::date BETWEEN @d1 AND @d2
-              AND (@tipo IS NULL OR tipo = @tipo)
-              AND (@estado IS NULL OR estado = @estado)
+              AND (@tipo::text IS NULL OR tipo = @tipo::text)
+              AND (@estado::text IS NULL OR estado = @estado::text)
             """, ct,
             ("conjunto", actor.ConjuntoId),
             ("d1", d1),

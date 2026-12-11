@@ -23,6 +23,9 @@ export interface ViviendaItem {
   alicuota_pct: string;
   activa: boolean;
   sector_id: string | null;
+  propietario_actual?: string | null;
+  ocupante_actual?: string | null;
+  ocupacion_tipo?: string | null;
 }
 
 interface SiguienteCodigoResponse {

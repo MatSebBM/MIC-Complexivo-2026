@@ -10,6 +10,7 @@ export const moduleAccess = {
       general: roles('ADMIN', 'PRESIDENTE', 'SECRETARIO', 'TESORERO'),
       parameters: roles('ADMIN', 'PRESIDENTE', 'SECRETARIO', 'TESORERO'),
       versions: roles('ADMIN', 'PRESIDENTE', 'SECRETARIO', 'TESORERO'),
+      appearance: roles('ADMIN', 'PRESIDENTE', 'SECRETARIO', 'TESORERO'),
     },
   },
   units: {

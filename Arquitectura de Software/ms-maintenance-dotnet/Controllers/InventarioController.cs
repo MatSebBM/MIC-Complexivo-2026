@@ -143,7 +143,7 @@ public sealed class InventarioController(MaintenanceDbContext db, ConjuntoAuthSe
             FROM bienes_inventario b
             JOIN categorias_inventario c ON c.id = b.categoria_id
             WHERE b.conjunto_id = @conjunto
-              AND (@catId IS NULL OR b.categoria_id = @catId)
+              AND (@catId::int IS NULL OR b.categoria_id = @catId::int)
               AND (@incBajas = true OR b.activo = true)
             ORDER BY b.activo DESC, c.codigo, b.codigo
             """, ct,

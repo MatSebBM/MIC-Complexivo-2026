@@ -89,7 +89,7 @@ public sealed class ReservationsController(MaintenanceDbContext db, ConjuntoAuth
             )::text
             FROM reservations r
             WHERE r.conjunto_id = @conjunto
-              AND (@status IS NULL OR r."Status" = @status)
+              AND (@status::text IS NULL OR r."Status" = @status::text)
               AND (@soloMias = false OR r.usuario_id::text = @uid)
             ORDER BY r."ReservationDate" DESC, r."StartTime" ASC
             """, ct,
@@ -317,7 +317,7 @@ public sealed class ReservationsController(MaintenanceDbContext db, ConjuntoAuth
                 pago_confirmado = @pago,
                 aprobado_por = @actor,
                 aprobado_en = CURRENT_TIMESTAMP,
-                motivo_rechazo = COALESCE(@motivo, motivo_rechazo)
+                motivo_rechazo = COALESCE(@motivo::text, motivo_rechazo)
             WHERE "Id" = @id AND conjunto_id = @conjunto
             RETURNING jsonb_build_object('id', "Id", 'status', "Status", 'pagoConfirmado', pago_confirmado, 'costoTotal', costo_total)::text
             """, ct,
@@ -370,12 +370,12 @@ public sealed class ReservationsController(MaintenanceDbContext db, ConjuntoAuth
 
         var updated = await PgQueryHelper.QueryJsonSingleAsync(db, """
             UPDATE reservations SET
-                "CheckInNotes" = COALESCE(@ci, "CheckInNotes"),
-                "CheckOutNotes" = COALESCE(@co, "CheckOutNotes"),
-                danos_reportados = COALESCE(@danos, danos_reportados),
+                "CheckInNotes" = COALESCE(@ci::text, "CheckInNotes"),
+                "CheckOutNotes" = COALESCE(@co::text, "CheckOutNotes"),
+                danos_reportados = COALESCE(@danos::text, danos_reportados),
                 costo_danos = @costoDanos,
-                cargo_financiero_id = COALESCE(@cargoId, cargo_financiero_id),
-                "Status" = CASE WHEN @co IS NOT NULL THEN 'FINALIZADA' ELSE "Status" END
+                cargo_financiero_id = COALESCE(@cargoId::bigint, cargo_financiero_id),
+                "Status" = CASE WHEN @co::text IS NOT NULL THEN 'FINALIZADA' ELSE "Status" END
             WHERE "Id" = @id AND conjunto_id = @conjunto
             RETURNING jsonb_build_object(
                 'id', "Id", 'status', "Status", 'checkInNotes', "CheckInNotes", 'checkOutNotes', "CheckOutNotes",

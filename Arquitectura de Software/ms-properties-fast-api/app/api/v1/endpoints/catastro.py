@@ -1045,9 +1045,22 @@ def crear_anexo(
     project = db.execute(text('SELECT 1 FROM proyecto_habitacional WHERE id=:id FOR UPDATE'), {'id': proyecto}).first()
     if not project:
         raise HTTPException(status_code=404, detail='Conjunto no configurado')
-    codigo = payload.codigo.strip().upper()
+    prefijo = 'PARQ' if payload.tipo == 'PARQUEADERO' else 'BOD'
+    codigo = (payload.codigo or '').strip().upper()
     if not codigo:
-        raise HTTPException(status_code=422, detail='El código no puede estar vacío')
+        ultimo = db.execute(
+            text(
+                '''SELECT COALESCE(MAX(CAST(substring(upper(codigo) FROM :patron) AS INTEGER)), 0)
+                   FROM anexo
+                   WHERE proyecto_habitacional_id=:proyecto AND upper(codigo) ~ :patron_full'''
+            ),
+            {
+                'proyecto': proyecto,
+                'patron': f'^{prefijo}-([0-9]+)$',
+                'patron_full': f'^{prefijo}-[0-9]+$',
+            },
+        ).scalar_one()
+        codigo = f'{prefijo}-{int(ultimo) + 1:03d}'
     if db.execute(
         text('SELECT 1 FROM anexo WHERE proyecto_habitacional_id=:proyecto AND upper(codigo)=:codigo'),
         {'proyecto': proyecto, 'codigo': codigo},

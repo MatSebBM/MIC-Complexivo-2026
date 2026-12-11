@@ -194,7 +194,7 @@ class VinculoUsuario(BaseModel):
 
 
 class AnexoNuevo(BaseModel):
-    codigo: str = Field(min_length=1, max_length=50)
+    codigo: str | None = Field(default=None, max_length=50)
     tipo: Literal['PARQUEADERO', 'BODEGA']
 
 

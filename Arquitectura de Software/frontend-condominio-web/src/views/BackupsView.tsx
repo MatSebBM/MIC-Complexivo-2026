@@ -3,6 +3,7 @@ import { SectionTabs } from '../components/SectionTabs';
 import { apiClient } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { moduleAccess } from '../config/moduleAccess';
+import { openPrintDocument } from '../lib/printTemplate';
 
 interface BackupManifest {
   version: number;
@@ -216,6 +217,92 @@ export const BackupsView: React.FC = () => {
     URL.revokeObjectURL(url);
   };
 
+  const handleDownloadCsvSummary = () => {
+    if (!lastBackup || !activeConjunto) return;
+    const escapeCsv = (val: string | number) => `"${String(val).replaceAll('"', '""')}"`;
+    const lines: string[] = [
+      [escapeCsv('CONSTANCIA DE RESPALDO DEL CONJUNTO')],
+      [escapeCsv('Conjunto habitacional'), escapeCsv(`${activeConjunto.nombre} (${activeConjunto.codigo})`)],
+      [escapeCsv('Fecha de generación'), escapeCsv(formatBackupTimestamp(lastBackup.manifest.timestamp))],
+      [escapeCsv('Solicitado por'), escapeCsv(lastBackup.manifest.solicitado_por)],
+      [escapeCsv('Huella de verificación (SHA-256)'), escapeCsv(lastBackup.manifest.sha256_checksum)],
+      [escapeCsv('Total de registros respaldados'), escapeCsv(totalRecords)],
+      [''],
+      [escapeCsv('Módulo'), escapeCsv('Sección'), escapeCsv('Registros respaldados')],
+      ...groupedCounts.flatMap((group) =>
+        group.items.map((item) => [escapeCsv(group.title), escapeCsv(item.label), escapeCsv(item.count)]),
+      ),
+      [escapeCsv('TOTAL GENERAL'), escapeCsv(`${countEntries.length} secciones`), escapeCsv(totalRecords)],
+    ].map((row) => row.join(','));
+
+    // BOM UTF-8 para abrir tildes y eñes correctamente en Microsoft Excel
+    const blob = new Blob([`\uFEFF${lines.join('\r\n')}`], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `resumen_respaldo_${activeConjunto.codigo}_${lastBackup.manifest.timestamp.slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const handlePrintPdfCertificate = () => {
+    if (!lastBackup || !activeConjunto) return;
+    const opened = openPrintDocument({
+      conjuntoNombre: activeConjunto.nombre,
+      conjuntoCodigo: activeConjunto.codigo,
+      documentType: 'CONSTANCIA DE RESPALDO',
+      title: 'Acta de Generación de Copia de Seguridad',
+      subtitle: 'Resumen oficial de registros respaldados y huella de integridad del conjunto habitacional',
+      documentCode: `RSP-${lastBackup.manifest.timestamp.slice(0, 10).replaceAll('-', '')}`,
+      issuedBy: user?.username || lastBackup.manifest.solicitado_por,
+      kpis: [
+        { label: 'Registros respaldados', value: String(totalRecords) },
+        { label: 'Módulos incluidos', value: String(groupedCounts.length) },
+        { label: 'Secciones verificadas', value: String(countEntries.length) },
+        { label: 'Versión de formato', value: `v${lastBackup.manifest.version}` },
+      ],
+      metadata: [
+        ['Conjunto habitacional', `${activeConjunto.nombre} (${activeConjunto.codigo})`],
+        ['Fecha de generación', formatBackupTimestamp(lastBackup.manifest.timestamp)],
+        ['Solicitado por', lastBackup.manifest.solicitado_por],
+        ['Verificación criptográfica', 'SHA-256 generada automáticamente'],
+        ['Huella SHA-256', lastBackup.manifest.sha256_checksum],
+        ['Estado de emisión', 'Copia completa y coherente'],
+      ],
+      statement:
+        'Se deja constancia de la generación íntegra de la copia de seguridad institucional del conjunto habitacional. El archivo de respaldo debe custodiarse en un medio seguro y puede comprobarse en cualquier momento mediante la opción Verificar respaldo del sistema.',
+      sections: groupedCounts.map((group) => ({
+        title: group.title,
+        subtitle: `${group.items.length} ${group.items.length === 1 ? 'sección' : 'secciones'}`,
+        headers: [
+          { text: 'Sección respaldada', align: 'left' },
+          { text: 'Cantidad de registros', align: 'right' },
+        ],
+        rows: group.items.map((item) => [
+          { text: item.label },
+          { text: String(item.count), align: 'right', bold: item.count > 0 },
+        ]),
+        footerRow: [
+          { text: `Subtotal — ${group.title}`, bold: true },
+          { text: String(group.subtotal), align: 'right', bold: true },
+        ],
+      })),
+      notes: [
+        'Este documento certifica el inventario respaldado; para restauraciones o validación técnica conserve el archivo de copia de seguridad original sin modificarlo.',
+        'La información respaldada contiene datos personales y financieros de los copropietarios. Trátese como documentación confidencial.',
+      ],
+      signatures: [
+        { role: 'Administrador del Conjunto', name: lastBackup.manifest.solicitado_por || user?.username },
+        { role: 'Presidente del Directorio' },
+      ],
+    });
+    if (!opened) {
+      setError('El navegador bloqueó la ventana de impresión. Habilite las ventanas emergentes para generar el PDF.');
+    }
+  };
+
   const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = '';
@@ -346,14 +433,33 @@ export const BackupsView: React.FC = () => {
                         Actualizar estado
                       </button>
                       {lastBackup && (
-                        <button
-                          className="button success session-button"
-                          type="button"
-                          onClick={handleDownloadBackup}
-                        >
-                          <i className="pi pi-download" aria-hidden="true" />
-                          Descargar JSON
-                        </button>
+                        <>
+                          <button
+                            className="button success session-button"
+                            type="button"
+                            onClick={handleDownloadBackup}
+                            title="Archivo íntegro para resguardo y verificación en el sistema"
+                          >
+                            <i className="pi pi-download" aria-hidden="true" />
+                            Descargar copia de seguridad
+                          </button>
+                          <button
+                            className="button session-button"
+                            type="button"
+                            onClick={handlePrintPdfCertificate}
+                          >
+                            <i className="pi pi-file-pdf" aria-hidden="true" />
+                            Constancia en PDF
+                          </button>
+                          <button
+                            className="button session-button"
+                            type="button"
+                            onClick={handleDownloadCsvSummary}
+                          >
+                            <i className="pi pi-file-excel" aria-hidden="true" />
+                            Resumen en Excel (CSV)
+                          </button>
+                        </>
                       )}
                     </div>
                   </div>
@@ -451,7 +557,7 @@ export const BackupsView: React.FC = () => {
                     </p>
                     <div className="profile-dropzone">
                       <label className="crud-field" style={{ width: '100%', maxWidth: '28rem' }}>
-                        Archivo de respaldo (.json)
+                        Archivo de copia de seguridad
                         <input
                           type="file"
                           accept=".json,application/json"
@@ -459,7 +565,7 @@ export const BackupsView: React.FC = () => {
                           disabled={verifying}
                         />
                       </label>
-                      <small>Tamaño máximo: 20 MB</small>
+                      <small>Seleccione el archivo descargado desde «Generar respaldo» (máximo 20 MB)</small>
                     </div>
                     {verifying && (
                       <div className="loading-state" style={{ padding: '1rem' }}>

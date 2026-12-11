@@ -293,7 +293,7 @@ export const MaintenanceInventoryView: React.FC = () => {
                 content: (
                   <div className="form-grid">
                     <div className="card-header-bar" style={{ marginBottom: 0 }}>
-                      <h2>Categorías de inventario (RF-55)</h2>
+                      <h2>Categorías de inventario</h2>
                       {puedeEditar && (
                         <button type="button" className="button compact primary" onClick={() => setModal('categoria')}>
                           <i className="pi pi-plus" aria-hidden="true" />
@@ -352,7 +352,7 @@ export const MaintenanceInventoryView: React.FC = () => {
                 content: (
                   <div className="form-grid">
                     <div className="card-header-bar" style={{ marginBottom: 0 }}>
-                      <h2>Bitácora de mantenimientos (RF-57)</h2>
+                      <h2>Bitácora de mantenimientos</h2>
                       {puedeRegistrarMant && (
                         <button type="button" className="button compact primary" onClick={() => setModal('mantenimiento')}>
                           <i className="pi pi-plus" aria-hidden="true" />
@@ -399,7 +399,7 @@ export const MaintenanceInventoryView: React.FC = () => {
                 content: (
                   <div className="form-grid">
                     <div className="card-header-bar" style={{ marginBottom: 0 }}>
-                      <h2>Daños a bienes comunes cargados a viviendas (RF-58 / RN-05)</h2>
+                      <h2>Daños a bienes comunes cargados a viviendas</h2>
                       {puedeRegistrarMant && (
                         <button
                           type="button"
@@ -463,10 +463,10 @@ export const MaintenanceInventoryView: React.FC = () => {
               <div className="dialog-header">
                 <h2 className="dialog-title">
                   <i className="pi pi-wrench" aria-hidden="true" />
-                  {modal === 'categoria' && 'Nueva categoría de inventario (RF-55)'}
-                  {modal === 'bien' && 'Nuevo bien de inventario (RF-56)'}
-                  {modal === 'mantenimiento' && 'Registrar mantenimiento (RF-57)'}
-                  {modal === 'dano' && 'Registrar daño a bien común (RF-58)'}
+                  {modal === 'categoria' && 'Nueva categoría de inventario'}
+                  {modal === 'bien' && 'Nuevo bien de inventario'}
+                  {modal === 'mantenimiento' && 'Registrar mantenimiento'}
+                  {modal === 'dano' && 'Registrar daño a bien común'}
                 </h2>
                 <button type="button" className="button icon-button" onClick={() => setModal(null)} aria-label="Cerrar">
                   <i className="pi pi-times" aria-hidden="true" />
@@ -649,7 +649,7 @@ export const MaintenanceInventoryView: React.FC = () => {
                           costo: Number(danoForm.costo),
                           evidencia: danoForm.evidencia,
                         }),
-                      'Daño registrado y cargado al estado de cuenta de la vivienda (RN-05).',
+                      'Daño registrado y cargado al estado de cuenta de la vivienda.',
                     );
                   }}
                   className="form-grid-2"

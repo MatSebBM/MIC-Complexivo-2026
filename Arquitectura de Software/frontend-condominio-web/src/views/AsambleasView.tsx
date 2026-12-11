@@ -376,7 +376,7 @@ export const AsambleasView: React.FC = () => {
                                         type="button"
                                         className="button compact"
                                         disabled={busy}
-                                        onClick={() => void run(() => apiClient.post(`/asambleas/${a.id}/recordatorio`), 'Recordatorio enviado (RF-65).')}
+                                        onClick={() => void run(() => apiClient.post(`/asambleas/${a.id}/recordatorio`), 'Recordatorio enviado.')}
                                       >
                                         Recordatorio
                                       </button>
@@ -457,7 +457,7 @@ export const AsambleasView: React.FC = () => {
                                   type="button"
                                   className="button compact"
                                   disabled={busy}
-                                  onClick={() => void run(() => apiClient.post(`/asambleas/${detalle.asamblea.id}/instalar`, { convocatoria: 'SEGUNDA' }), 'Asamblea instalada en segunda convocatoria (RN-09).')}
+                                  onClick={() => void run(() => apiClient.post(`/asambleas/${detalle.asamblea.id}/instalar`, { convocatoria: 'SEGUNDA' }), 'Asamblea instalada en segunda convocatoria.')}
                                 >
                                   Instalar 2da
                                 </button>
@@ -581,7 +581,7 @@ export const AsambleasView: React.FC = () => {
                                   if (!m) return;
                                   void run(
                                     () => apiClient.post(`/asambleas/${detalle.asamblea.id}/multas-inasistencia`, { monto: Number(m) }),
-                                    'Multas por inasistencia procesadas para ausentes sin justificación (RF-70).',
+                                    'Multas por inasistencia procesadas para ausentes sin justificación.',
                                   );
                                 }}
                               >
@@ -634,7 +634,7 @@ export const AsambleasView: React.FC = () => {
                                     if (!otra) return;
                                     void run(
                                       () => apiClient.patch(`/asambleas/actas/${detalle.acta!.id}/aprobar`, { aprobada_en_asamblea_id: otra.id }),
-                                      'Acta aprobada en la siguiente Asamblea (RN-10).',
+                                      'Acta aprobada en la siguiente Asamblea.',
                                     );
                                   }}
                                 >
@@ -667,12 +667,12 @@ export const AsambleasView: React.FC = () => {
               <div className="dialog-header">
                 <h2 className="dialog-title">
                   <i className="pi pi-megaphone" aria-hidden="true" />
-                  {modal === 'nueva' && 'Convocar Asamblea General (RF-64)'}
-                  {modal === 'rep' && 'Registrar representación / delegación (RF-66)'}
-                  {modal === 'asist' && 'Registrar asistencia (RF-67)'}
-                  {modal === 'vot' && 'Abrir moción de votación (RF-68)'}
-                  {modal === 'res' && 'Registrar resolución (RF-69)'}
-                  {modal === 'acta' && 'Generar acta de Asamblea (RF-69)'}
+                  {modal === 'nueva' && 'Convocar Asamblea General'}
+                  {modal === 'rep' && 'Registrar representación / delegación'}
+                  {modal === 'asist' && 'Registrar asistencia'}
+                  {modal === 'vot' && 'Abrir moción de votación'}
+                  {modal === 'res' && 'Registrar resolución'}
+                  {modal === 'acta' && 'Generar acta de Asamblea'}
                 </h2>
                 <button type="button" className="button icon-button" onClick={() => setModal(null)} aria-label="Cerrar">
                   <i className="pi pi-times" aria-hidden="true" />
@@ -886,7 +886,7 @@ export const AsambleasView: React.FC = () => {
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
-                    void run(() => apiClient.post(`/asambleas/${detalle.asamblea.id}/acta`, actaForm), 'Acta generada y lista para firmas (RF-69).');
+                    void run(() => apiClient.post(`/asambleas/${detalle.asamblea.id}/acta`, actaForm), 'Acta generada y lista para firmas.');
                   }}
                   className="form-grid"
                 >
@@ -915,7 +915,7 @@ export const AsambleasView: React.FC = () => {
           <div className="dialog-positioner">
             <div className="protected-card dialog" role="dialog" aria-modal="true">
               <div className="dialog-header">
-                <h2 className="dialog-title"><i className="pi pi-check-square" aria-hidden="true" /> Emitir voto (RF-68)</h2>
+                <h2 className="dialog-title"><i className="pi pi-check-square" aria-hidden="true" /> Emitir voto</h2>
                 <button type="button" className="button icon-button" onClick={() => setVotTarget(null)} aria-label="Cerrar">
                   <i className="pi pi-times" aria-hidden="true" />
                 </button>

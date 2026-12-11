@@ -343,7 +343,7 @@ export const DirectorioView: React.FC = () => {
                                               if (!mot) return;
                                               void run(
                                                 () => apiClient.patch(`/directorio/miembros/${m.id}/estado`, { estado: 'RENUNCIA', motivo_cambio: mot }),
-                                                'Estado actualizado preservando historial (RN-17).',
+                                                'Estado actualizado preservando historial.',
                                               );
                                             }}
                                           >
@@ -401,7 +401,7 @@ export const DirectorioView: React.FC = () => {
                 content: (
                   <div className="form-grid">
                     <div className="card-header-bar" style={{ marginBottom: 0 }}>
-                      <h2>Sesiones ordinarias y extraordinarias (RF-74)</h2>
+                      <h2>Sesiones ordinarias y extraordinarias</h2>
                       {esDirectiva && periodoVigente && (
                         <button
                           type="button"
@@ -453,7 +453,7 @@ export const DirectorioView: React.FC = () => {
                 content: (
                   <div className="form-grid">
                     <div className="card-header-bar" style={{ marginBottom: 0 }}>
-                      <h2>Administrador titular y reemplazo temporal (RF-75)</h2>
+                      <h2>Administrador titular y reemplazo temporal</h2>
                       {esAdminPres && (
                         <button type="button" className="button compact primary" onClick={() => setModal('admin')}>
                           + Registrar administrador
@@ -530,10 +530,10 @@ export const DirectorioView: React.FC = () => {
               <div className="dialog-header">
                 <h2 className="dialog-title">
                   <i className="pi pi-sitemap" aria-hidden="true" />
-                  {modal === 'periodo' && 'Nuevo período anual del Directorio (RF-72)'}
-                  {modal === 'miembro' && 'Asignar integrante al Directorio (RF-72)'}
-                  {modal === 'sesion' && 'Registrar sesión del Directorio (RF-74)'}
-                  {modal === 'admin' && 'Registrar Administrador del conjunto (RF-75)'}
+                  {modal === 'periodo' && 'Nuevo período anual del Directorio'}
+                  {modal === 'miembro' && 'Asignar integrante al Directorio'}
+                  {modal === 'sesion' && 'Registrar sesión del Directorio'}
+                  {modal === 'admin' && 'Registrar Administrador del conjunto'}
                 </h2>
                 <button type="button" className="button icon-button" onClick={() => setModal(null)} aria-label="Cerrar">
                   <i className="pi pi-times" aria-hidden="true" />

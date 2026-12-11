@@ -326,7 +326,7 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
   return (
     <section className="sub-panel form-grid" style={{ marginTop: '1.25rem' }}>
       <div>
-        <h3>Cuentas por cobrar — Cartera con saldo pendiente (RF-30)</h3>
+        <h3>Cuentas por cobrar — Cartera con saldo pendiente</h3>
         {carteraMorosa.length ? (
           <div className="crud-table-scroll">
             <table className="admin-records">
@@ -375,7 +375,7 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
         )}
       </div>
 
-      <h3>Cuenta por vivienda (RF-23 a RF-35)</h3>
+      <h3>Cuenta por vivienda</h3>
       <label className="crud-field" style={{ maxWidth: '22rem' }}>
         Vivienda
         <select value={vivienda} onChange={(e) => setVivienda(e.target.value)}>
@@ -421,11 +421,11 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
             <div className="toolbar-actions">
               <button type="button" className="button compact" disabled={busy} onClick={() => void consultarAviso()}>
                 <i className="pi pi-bell" aria-hidden="true" />
-                Aviso de cobro (RF-27)
+                Aviso de cobro
               </button>
               <button type="button" className="button compact success" disabled={busy} onClick={() => void consultarCertificado()}>
                 <i className="pi pi-verified" aria-hidden="true" />
-                Certificado al día (RF-33)
+                Certificado al día
               </button>
             </div>
           </div>
@@ -559,7 +559,7 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
 
           <div className="form-grid-2">
             <form className="protected-card form-grid" onSubmit={(e) => void registrar(e)}>
-              <h3>Registrar pago total o parcial (RF-23)</h3>
+              <h3>Registrar pago total o parcial</h3>
               <div className="form-grid-2">
                 <label className="crud-field">
                   Monto
@@ -603,7 +603,7 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
             </form>
 
             <form className="protected-card form-grid" onSubmit={(e) => void registrarAnticipo(e)}>
-              <h3>Registrar pago anticipado (RF-28)</h3>
+              <h3>Registrar pago anticipado</h3>
               <div className="form-grid-2">
                 <label className="crud-field">
                   Monto adelantado
@@ -666,7 +666,7 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
 
           {anticipos.length > 0 && (
             <div>
-              <h3>Anticipos registrados (RF-28)</h3>
+              <h3>Anticipos registrados</h3>
               <div className="crud-table-scroll">
                 <table className="admin-records">
                   <thead>
@@ -737,7 +737,7 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
 
           <div className="form-grid-2">
             <div className="protected-card form-grid">
-              <h3>Restricciones por mora (RF-31)</h3>
+              <h3>Restricciones por mora</h3>
               {restricciones.length > 0 ? (
                 <ul className="protected-modules">
                   {restricciones.map((r) => (
@@ -784,7 +784,7 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
             </div>
 
             <div className="protected-card form-grid">
-              <h3>Acuerdos de pago (RF-32)</h3>
+              <h3>Acuerdos de pago</h3>
               {!planesDisponibles && <p style={{ color: 'var(--warning)' }}>No se pudieron consultar los acuerdos.</p>}
               {acuerdos.map((a) => (
                 <div key={a.id} className="sub-panel">
@@ -869,7 +869,7 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
           </div>
 
           <div>
-            <h3>Historial de comprobantes y recibos (RF-24, RF-34 y RF-35)</h3>
+            <h3>Historial de comprobantes y recibos</h3>
             {historial.length ? (
               <div className="crud-table-scroll">
                 <table className="admin-records">

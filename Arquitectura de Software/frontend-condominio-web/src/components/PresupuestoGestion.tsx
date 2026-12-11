@@ -167,7 +167,7 @@ export function PresupuestoGestion({
             )
           }
         >
-          <h3>Nuevo rubro (RF-18)</h3>
+          <h3>Nuevo rubro</h3>
           <label className="crud-field">
             Código
             <input required value={rubro.codigo} onChange={(e) => setRubro({ ...rubro, codigo: e.target.value })} />
@@ -205,7 +205,7 @@ export function PresupuestoGestion({
             guardar(e, () => apiClient.post('/sprint2/presupuestos', presupuesto), 'Presupuesto registrado.')
           }
         >
-          <h3>Presupuesto anual (RF-17)</h3>
+          <h3>Presupuesto anual</h3>
           <label className="crud-field">
             Año
             <input
@@ -258,7 +258,7 @@ export function PresupuestoGestion({
             )
           }
         >
-          <h3>Asignar monto a un rubro (RF-17)</h3>
+          <h3>Asignar monto a un rubro</h3>
           <label className="crud-field">
             Presupuesto
             <select
@@ -323,7 +323,7 @@ export function PresupuestoGestion({
             )
           }
         >
-          <h3>Generar expensas ordinarias (RF-19)</h3>
+          <h3>Generar expensas ordinarias</h3>
           <label className="crud-field">
             Período
             <input
@@ -407,7 +407,7 @@ export function PresupuestoGestion({
             );
           }}
         >
-          <h3>Cuota extraordinaria (RF-20)</h3>
+          <h3>Cuota extraordinaria</h3>
           <label className="crud-field">
             Vivienda
             <select required value={extra.viviendaId} onChange={(e) => setExtra({ ...extra, viviendaId: e.target.value })}>
@@ -491,7 +491,7 @@ export function PresupuestoGestion({
             )
           }
         >
-          <h3>Otros ingresos (RF-25)</h3>
+          <h3>Otros ingresos</h3>
           <label className="crud-field">
             Rubro de ingreso
             <select
@@ -568,7 +568,7 @@ export function PresupuestoGestion({
           guardar(e, () => apiClient.post(`/sprint2/cierres/${cierre}`), 'Período cerrado y fondo de reserva separado.');
         }}
       >
-        <h3>Cierre mensual y fondo de reserva (RF-21 y RF-22)</h3>
+        <h3>Cierre mensual y fondo de reserva</h3>
         <p style={{ fontSize: '.85rem' }}>
           Antes de cerrar, revise los pagos y egresos pendientes del mes. Al cerrar se separa automáticamente el porcentaje configurado para el fondo de reserva y el período queda protegido contra modificaciones.
         </p>
@@ -628,7 +628,7 @@ export function PresupuestoGestion({
 
       {ingresos.length > 0 && (
         <div>
-          <h3>Otros ingresos registrados (RF-25 y RF-34)</h3>
+          <h3>Otros ingresos registrados</h3>
           <div className="crud-table-scroll">
             <table className="admin-records">
               <thead>

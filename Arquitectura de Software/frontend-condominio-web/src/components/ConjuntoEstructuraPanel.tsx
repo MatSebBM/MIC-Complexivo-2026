@@ -748,7 +748,7 @@ export const ConjuntoEstructuraPanel: React.FC<Props> = ({
             <div className="alert-banner warning" role="alert">
               <i className="pi pi-exclamation-triangle" aria-hidden="true" />
               <span className="alert-body">
-                <strong>Regla de exclusividad (RN-JER-02):</strong> Esta manzana ya contiene{' '}
+                <strong>No se pueden agregar casas aquí:</strong> Esta manzana ya contiene{' '}
                 <strong>{manzanaActualStatus.count} bloque(s)</strong>. Una manzana puede tener bloques o casas, pero no ambos simultáneamente.
               </span>
             </div>
@@ -860,7 +860,7 @@ export const ConjuntoEstructuraPanel: React.FC<Props> = ({
             <div className="alert-banner warning" role="alert">
               <i className="pi pi-exclamation-triangle" aria-hidden="true" />
               <span className="alert-body">
-                <strong>Regla de exclusividad (RN-JER-02):</strong> Esta manzana ya tiene{' '}
+                <strong>No se pueden agregar bloques aquí:</strong> Esta manzana ya tiene{' '}
                 <strong>{manzanaActualStatus.count} casa(s)</strong> registrada(s). Una manzana puede tener bloques o casas, pero no ambos simultáneamente.
               </span>
             </div>

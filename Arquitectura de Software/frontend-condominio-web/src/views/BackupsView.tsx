@@ -25,6 +25,116 @@ interface VerificationResult {
   message?: string;
 }
 
+type BackupGroupKey = 'usuarios' | 'catastro' | 'finanzas' | 'operaciones';
+
+interface BackupGroupMeta {
+  key: BackupGroupKey;
+  title: string;
+  icon: string;
+}
+
+const BACKUP_GROUPS: readonly BackupGroupMeta[] = [
+  { key: 'usuarios', title: 'Usuarios y acceso', icon: 'pi-users' },
+  { key: 'catastro', title: 'Catastro, viviendas y residentes', icon: 'pi-building' },
+  { key: 'finanzas', title: 'Finanzas y cartera', icon: 'pi-wallet' },
+  { key: 'operaciones', title: 'Operaciones y mantenimiento', icon: 'pi-wrench' },
+];
+
+const BACKUP_ENTITY_META: Record<string, { label: string; group: BackupGroupKey }> = {
+  // Usuarios y acceso
+  conjuntos: { label: 'Conjuntos habitacionales', group: 'usuarios' },
+  users: { label: 'Cuentas de usuario', group: 'usuarios' },
+  roles: { label: 'Catálogo de roles', group: 'usuarios' },
+  user_conjunto_roles: { label: 'Asignaciones de rol por conjunto', group: 'usuarios' },
+
+  // Catastro, viviendas y residentes
+  proyecto_habitacional: { label: 'Datos generales del conjunto', group: 'catastro' },
+  configuracion_conjunto: { label: 'Versiones de configuración', group: 'catastro' },
+  etapa: { label: 'Etapas registradas', group: 'catastro' },
+  manzana: { label: 'Manzanas registradas', group: 'catastro' },
+  bloque_torre: { label: 'Bloques o torres', group: 'catastro' },
+  piso_nivel: { label: 'Pisos o niveles', group: 'catastro' },
+  unidad_inmobiliaria: { label: 'Unidades inmobiliarias', group: 'catastro' },
+  titularidad: { label: 'Titularidades registradas', group: 'catastro' },
+  persona: { label: 'Personas registradas', group: 'catastro' },
+  anexo: { label: 'Patrimonio complementario (parqueaderos y bodegas)', group: 'catastro' },
+  area_comun: { label: 'Áreas comunes del conjunto', group: 'catastro' },
+  sector_sprint1: { label: 'Sectores (etapas, manzanas, bloques y pisos)', group: 'catastro' },
+  vivienda_sprint1: { label: 'Viviendas del padrón', group: 'catastro' },
+  persona_conjunto: { label: 'Copropietarios y residentes', group: 'catastro' },
+  titularidad_sprint1: { label: 'Titularidades de viviendas', group: 'catastro' },
+  ocupacion_sprint1: { label: 'Ocupaciones y arriendos', group: 'catastro' },
+  asignacion_anexo_sprint1: { label: 'Asignaciones de patrimonio complementario', group: 'catastro' },
+  vehiculo_sprint1: { label: 'Censo vehicular', group: 'catastro' },
+  autorizacion_visita_sprint1: { label: 'Autorizaciones de visitas', group: 'catastro' },
+
+  // Finanzas y cartera
+  rubros: { label: 'Rubros presupuestarios', group: 'finanzas' },
+  presupuestos_anuales: { label: 'Presupuestos anuales', group: 'finanzas' },
+  presupuesto_lineas: { label: 'Líneas de presupuesto', group: 'finanzas' },
+  cierres_mensuales: { label: 'Cierres mensuales', group: 'finanzas' },
+  cuotas_extraordinarias: { label: 'Cuotas extraordinarias', group: 'finanzas' },
+  alicuota_obligations: { label: 'Obligaciones de alícuotas', group: 'finanzas' },
+  payment_proofs: { label: 'Comprobantes de pago', group: 'finanzas' },
+  payment_allocations: { label: 'Aplicaciones de pagos', group: 'finanzas' },
+  ingresos: { label: 'Otros ingresos', group: 'finanzas' },
+  acuerdos_pago: { label: 'Acuerdos de pago', group: 'finanzas' },
+  acuerdo_cuotas: { label: 'Cuotas de acuerdos de pago', group: 'finanzas' },
+  restricciones_mora: { label: 'Restricciones por mora', group: 'finanzas' },
+  fondo_reserva_movimientos: { label: 'Movimientos del fondo de reserva', group: 'finanzas' },
+  expenses: { label: 'Egresos y gastos', group: 'finanzas' },
+  comprobante_secuencias: { label: 'Secuencias de comprobantes', group: 'finanzas' },
+  anticipos: { label: 'Pagos anticipados', group: 'finanzas' },
+
+  // Operaciones y mantenimiento
+  amenities: { label: 'Espacios comunes', group: 'operaciones' },
+  daily_logs: { label: 'Bitácora diaria de novedades', group: 'operaciones' },
+  incidents: { label: 'Incidencias reportadas', group: 'operaciones' },
+  incident_comments: { label: 'Seguimientos de incidencias', group: 'operaciones' },
+  reservations: { label: 'Reservas de áreas comunes', group: 'operaciones' },
+  work_orders: { label: 'Órdenes de trabajo', group: 'operaciones' },
+  suspensiones_espacios: { label: 'Suspensiones de espacios comunes', group: 'operaciones' },
+  avisos_mudanza: { label: 'Avisos de mudanza', group: 'operaciones' },
+  categorias_inventario: { label: 'Categorías de inventario', group: 'operaciones' },
+  bienes_inventario: { label: 'Bienes del inventario', group: 'operaciones' },
+  mantenimientos_bienes: { label: 'Mantenimientos de bienes', group: 'operaciones' },
+  danos_bienes: { label: 'Reportes de daños en bienes', group: 'operaciones' },
+  sugerencias_quejas: { label: 'Sugerencias y quejas', group: 'operaciones' },
+  notificaciones_operativas: { label: 'Notificaciones operativas', group: 'operaciones' },
+  multas_sanciones: { label: 'Multas y sanciones', group: 'finanzas' },
+};
+
+const VERIFICATION_STATUS_LABELS: Record<string, string> = {
+  INTEGRIDAD_VERIFICADA: 'Integridad verificada correctamente',
+  FALLIDO_INTEGRIDAD: 'La integridad del archivo no coincide',
+  ARCHIVO_DEMASIADO_GRANDE: 'El archivo supera el límite permitido de 20 MB',
+  ERROR_ARCHIVO_INVALIDO: 'Formato de archivo no válido',
+  ERROR_LECTURA_ARCHIVO: 'No se pudo leer el archivo seleccionado',
+};
+
+function formatEntityLabel(rawKey: string): string {
+  const known = BACKUP_ENTITY_META[rawKey];
+  if (known) return known.label;
+  const cleaned = rawKey.replace(/_sprint\d+$/i, '').replace(/_/g, ' ').trim();
+  return cleaned ? cleaned.charAt(0).toUpperCase() + cleaned.slice(1) : rawKey;
+}
+
+function formatVerificationStatus(rawStatus: string): string {
+  const known = VERIFICATION_STATUS_LABELS[rawStatus];
+  if (known) return known;
+  const cleaned = rawStatus.toLowerCase().replace(/_/g, ' ').trim();
+  return cleaned ? cleaned.charAt(0).toUpperCase() + cleaned.slice(1) : rawStatus;
+}
+
+function formatBackupTimestamp(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return new Intl.DateTimeFormat('es-EC', {
+    dateStyle: 'medium',
+    timeStyle: 'medium',
+  }).format(date);
+}
+
 function errorMessage(error: unknown, fallback: string): string {
   if (typeof error === 'object' && error !== null && 'response' in error) {
     const response = (error as { response?: { data?: { message?: unknown } } }).response;
@@ -48,6 +158,7 @@ export const BackupsView: React.FC = () => {
   const [success, setSuccess] = useState<string | null>(null);
   const [verifying, setVerifying] = useState(false);
   const [verification, setVerification] = useState<VerificationResult | null>(null);
+  const [openGroup, setOpenGroup] = useState<BackupGroupKey | null>('usuarios');
 
   const checkStatus = useCallback(async () => {
     if (!activeConjuntoId || !isAdmin) return;
@@ -151,6 +262,20 @@ export const BackupsView: React.FC = () => {
   }
 
   const counts = lastBackup?.manifest.conteo_registros ?? {};
+  const countEntries = Object.entries(counts);
+  const totalRecords = countEntries.reduce((sum, [, count]) => sum + Number(count || 0), 0);
+
+  const groupedCounts = BACKUP_GROUPS.map((group) => {
+    const items = countEntries
+      .filter(([key]) => (BACKUP_ENTITY_META[key]?.group ?? 'catastro') === group.key)
+      .map(([key, count]) => ({
+        key,
+        label: formatEntityLabel(key),
+        count,
+      }));
+    const subtotal = items.reduce((sum, item) => sum + Number(item.count || 0), 0);
+    return { ...group, items, subtotal };
+  }).filter((group) => group.items.length > 0);
 
   return (
     <div className="page-stack">
@@ -235,36 +360,78 @@ export const BackupsView: React.FC = () => {
 
                   {lastBackup && (
                     <div className="sub-panel" style={{ borderTop: '3px solid var(--primary)' }}>
-                      <h2>Manifiesto de integridad</h2>
+                      <div className="card-header-bar">
+                        <h2>Manifiesto de integridad</h2>
+                        <span className="status-badge primary">
+                          {totalRecords} registros respaldados
+                        </span>
+                      </div>
                       <dl className="profile-details profile-columns">
                         <div>
-                          <dt>Versión</dt>
+                          <dt>Versión del formato</dt>
                           <dd>{lastBackup.manifest.version}</dd>
                         </div>
                         <div>
-                          <dt>Fecha UTC</dt>
-                          <dd>{lastBackup.manifest.timestamp}</dd>
+                          <dt>Fecha de generación</dt>
+                          <dd>{formatBackupTimestamp(lastBackup.manifest.timestamp)}</dd>
                         </div>
                         <div>
                           <dt>Solicitado por</dt>
                           <dd>{lastBackup.manifest.solicitado_por}</dd>
                         </div>
                         <div>
-                          <dt>SHA-256</dt>
+                          <dt>Huella de verificación (SHA-256)</dt>
                           <dd>
-                            <code>{lastBackup.manifest.sha256_checksum}</code>
+                            <code style={{ wordBreak: 'break-all' }}>{lastBackup.manifest.sha256_checksum}</code>
                           </dd>
                         </div>
                       </dl>
-                      <h3 style={{ marginTop: '1rem' }}>Registros incluidos</h3>
-                      <ul className="protected-modules">
-                        {Object.entries(counts).map(([table, count]) => (
-                          <li key={table}>
-                            <span>{table}</span>
-                            <strong>{count}</strong>
-                          </li>
-                        ))}
-                      </ul>
+                      <h3 style={{ marginTop: '1rem', marginBottom: '0.6rem' }}>Resumen de registros incluidos</h3>
+                      <div className="collapse-stack">
+                        {groupedCounts.map((group) => {
+                          const isOpen = openGroup === group.key;
+                          return (
+                            <div
+                              key={group.key}
+                              className="collapse-panel"
+                              data-open={isOpen ? 'true' : 'false'}
+                            >
+                              <button
+                                type="button"
+                                className="collapse-trigger"
+                                aria-expanded={isOpen}
+                                onClick={() => setOpenGroup(isOpen ? null : group.key)}
+                              >
+                                <span className="collapse-trigger-title">
+                                  <i className={`pi ${group.icon}`} aria-hidden="true" />
+                                  {group.title}
+                                </span>
+                                <span className="collapse-trigger-meta">
+                                  <span className="collapse-summary">
+                                    {group.subtotal} {group.subtotal === 1 ? 'registro' : 'registros'} · {group.items.length}{' '}
+                                    {group.items.length === 1 ? 'sección' : 'secciones'}
+                                  </span>
+                                  <i className="pi pi-chevron-down collapse-chevron" aria-hidden="true" />
+                                </span>
+                              </button>
+                              <div className="collapse-content" aria-hidden={!isOpen}>
+                                <div className="collapse-content-inner">
+                                  <div className="collapse-body">
+                                    <ul className="protected-modules backup-counts-grid">
+                                      {group.items.map((item) => (
+                                        <li key={item.key}>
+                                          <span>{item.label}</span>
+                                          <strong>{item.count}</strong>
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -311,9 +478,7 @@ export const BackupsView: React.FC = () => {
                         />
                         <div className="alert-body">
                           <strong>{verification.valid ? 'Integridad verificada' : 'Paquete rechazado'}</strong>
-                          <div>
-                            Estado: <code>{verification.status}</code>
-                          </div>
+                          <div>Estado: {formatVerificationStatus(verification.status)}</div>
                           {verification.message && <div>{verification.message}</div>}
                         </div>
                       </div>

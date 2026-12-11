@@ -2033,6 +2033,17 @@ fieldset {
   margin: .5rem 0 0;
 }
 
+.protected-modules.backup-counts-grid {
+  grid-template-columns: repeat(auto-fill, minmax(17.5rem, 1fr));
+  gap: .45rem .65rem;
+  margin-top: 0;
+}
+
+.protected-modules.backup-counts-grid li {
+  padding: .48rem .75rem;
+  font-size: .9rem;
+}
+
 .protected-modules li {
   display: flex;
   align-items: center;

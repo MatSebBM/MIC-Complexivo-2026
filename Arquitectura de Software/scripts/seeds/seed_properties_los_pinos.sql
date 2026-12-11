@@ -18,6 +18,15 @@ DELETE FROM configuracion_conjunto WHERE proyecto_id = 1;
 DELETE FROM anexo WHERE proyecto_habitacional_id = 1;
 DELETE FROM area_comun WHERE proyecto_habitacional_id = 1;
 
+-- 1b. Limpiar tablas heredadas previas a multitenancy para permitir respaldos íntegros
+DELETE FROM legacy_vehicles;
+DELETE FROM legacy_occupancies;
+DELETE FROM vehicles;
+DELETE FROM occupancies;
+DELETE FROM housing_units;
+DELETE FROM blocks;
+DELETE FROM persona p WHERE NOT EXISTS (SELECT 1 FROM titularidad t WHERE t.persona_id = p.id);
+
 -- 2. Actualizar metadatos institucionales del proyecto 1 (sin textos DEMO)
 UPDATE proyecto_habitacional
 SET

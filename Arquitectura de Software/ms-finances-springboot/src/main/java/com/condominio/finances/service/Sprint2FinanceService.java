@@ -148,6 +148,18 @@ public class Sprint2FinanceService {
         return result("periodo", period, "generadas", generated, "generadoPor", actor);
     }
 
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> extraordinaryList(int conjunto) {
+        return jdbc.queryForList("""
+            SELECT c.id, c.vivienda_id, c.periodo, c.monto, c.acta_aprobacion, c.destino, c.fecha_limite, c.created_by,
+              a.unit_code, a.status
+            FROM cuotas_extraordinarias c
+            LEFT JOIN alicuota_obligations a ON a.id=c.alicuota_id AND a.conjunto_id=c.conjunto_id
+            WHERE c.conjunto_id=?
+            ORDER BY c.id DESC
+            """, conjunto);
+    }
+
     public Map<String, Object> createExtraordinary(int conjunto, Map<String, Object> body, String actor) {
         String period = required(body, "periodo");
         YearMonth billingPeriod = FinancialPeriodGuard.parse(period);
@@ -532,6 +544,16 @@ public class Sprint2FinanceService {
         return Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM alicuota_obligations WHERE conjunto_id IS NULL OR vivienda_id IS NULL)", Boolean.class));
     }
 
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> restrictions(int conjunto, UUID vivienda) {
+        return jdbc.queryForList("""
+            SELECT id, vivienda_id, tipo, motivo, activa, created_at, levantada_at, acuerdo_id
+            FROM restricciones_mora
+            WHERE conjunto_id=? AND vivienda_id=?
+            ORDER BY activa DESC, created_at DESC, id DESC
+            """, conjunto, vivienda);
+    }
+
     public Map<String, Object> createRestriction(int conjunto, Map<String, Object> body) {
         UUID vivienda = uuid(body.get("viviendaId"));
         if (vivienda == null) throw badRequest("viviendaId es obligatorio");
@@ -566,6 +588,18 @@ public class Sprint2FinanceService {
             FROM payment_proofs p JOIN alicuota_obligations a ON a.id=p.alicuota_id
             WHERE a.conjunto_id=? AND a.vivienda_id=? ORDER BY p.payment_date DESC,p.id DESC
             """, conjunto, vivienda);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Map<String, Object>> incomes(int conjunto) {
+        return jdbc.queryForList("""
+            SELECT i.id, i.rubro_id, r.codigo AS rubro_codigo, r.nombre AS rubro_nombre, r.tipo AS rubro_tipo,
+              i.monto, i.concepto, i.fecha_ingreso, i.forma_pago, i.numero_recibo, i.anulada, i.motivo_anulacion
+            FROM ingresos i
+            JOIN rubros r ON r.id=i.rubro_id AND r.conjunto_id=i.conjunto_id
+            WHERE i.conjunto_id=?
+            ORDER BY i.fecha_ingreso DESC, i.id DESC
+            """, conjunto);
     }
 
     public Map<String, Object> createIncome(int conjunto, Map<String, Object> body, String actor, JsonNode config) {

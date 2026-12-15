@@ -35,7 +35,7 @@ class Sprint2FinanceServiceDatabaseTest {
     void anticipoAprobadoCubrePeriodosFuturosSinDuplicarCredito() {
         int conjunto = 935; UUID vivienda = UUID.randomUUID();
         var config = new ObjectMapper().valueToTree(List.of(Map.of("vigente_desde", "2000-01-01", "datos", Map.of("numero_inicial_recibo", 1, "cobro", Map.of("fondo_reserva_pct", 0)))));
-        var body = new LinkedHashMap<String, Object>(Map.of("viviendaId", vivienda, "monto", 150, "referencia", "ANT-935", "banco", "Banco"));
+        var body = new LinkedHashMap<String, Object>(Map.of("viviendaId", vivienda, "monto", 150, "referencia", "ANT-935", "formaPago", "TRANSFERENCIA", "banco", "Banco"));
         long advance = ((Number) sprint2.createAdvance(conjunto, body).get("id")).longValue();
         assertEquals(404, assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> sprint2.reviewAdvance(936, advance, true, "admin", null, config)).getStatusCode().value());
         sprint2.reviewAdvance(conjunto, advance, true, "admin", null, config);
@@ -125,13 +125,13 @@ class Sprint2FinanceServiceDatabaseTest {
         var config = new ObjectMapper().valueToTree(List.of(
             Map.of("vigente_desde", "2026-03-01", "datos", Map.of("cobro", Map.of("fondo_reserva_pct", 5))),
             Map.of("vigente_desde", "2026-04-01", "datos", Map.of("cobro", Map.of("fondo_reserva_pct", 10)))));
-        var first = sprint2.registerPayment(conjunto, new LinkedHashMap<>(Map.of("viviendaId", vivienda, "monto", 40, "referencia", "RES-1", "fechaPago", "2026-03-05")));
+        var first = sprint2.registerPayment(conjunto, new LinkedHashMap<>(Map.of("viviendaId", vivienda, "monto", 40, "referencia", "RES-1", "formaPago", "TRANSFERENCIA", "banco", "Banco", "fechaPago", "2026-03-05")));
         long firstId = ((Number) ((Map<?, ?>) ((List<?>) first.get("comprobantes")).get(0)).get("id")).longValue();
         jdbc.update("UPDATE payment_proofs SET status='APROBADO' WHERE id=?", firstId);
         var march = sprint2.closeMonth(conjunto, "2026-03", "admin", config);
         assertEquals(0, new BigDecimal("40.00").compareTo((BigDecimal) march.get("reserva_base")));
         assertEquals(0, new BigDecimal("2.00").compareTo((BigDecimal) march.get("reserva_monto")));
-        var second = sprint2.registerPayment(conjunto, new LinkedHashMap<>(Map.of("viviendaId", vivienda, "monto", 75, "referencia", "RES-2", "fechaPago", "2026-04-05")));
+        var second = sprint2.registerPayment(conjunto, new LinkedHashMap<>(Map.of("viviendaId", vivienda, "monto", 75, "referencia", "RES-2", "formaPago", "TRANSFERENCIA", "banco", "Banco", "fechaPago", "2026-04-05")));
         long secondId = ((Number) ((Map<?, ?>) ((List<?>) second.get("comprobantes")).get(0)).get("id")).longValue();
         jdbc.update("UPDATE payment_proofs SET status='APROBADO' WHERE id=?", secondId);
         var april = sprint2.closeMonth(conjunto, "2026-04", "admin", config);
@@ -201,7 +201,7 @@ class Sprint2FinanceServiceDatabaseTest {
         UUID vivienda = UUID.randomUUID();
         var home = new LinkedHashMap<String, Object>(Map.of("id", vivienda, "codigo", "CASA-921", "alicuota_pct", "100"));
         sprint2.generateExpensas(conjunto, new LinkedHashMap<>(Map.of("periodo", "2026-03", "valorBase", 100)), List.of(home), "admin");
-        var pago = sprint2.registerPayment(conjunto, new LinkedHashMap<>(Map.of("viviendaId", vivienda, "monto", 30, "referencia", "PAGO-921", "fechaPago", "2026-03-15")));
+        var pago = sprint2.registerPayment(conjunto, new LinkedHashMap<>(Map.of("viviendaId", vivienda, "monto", 30, "referencia", "PAGO-921", "formaPago", "TRANSFERENCIA", "banco", "Banco", "fechaPago", "2026-03-15")));
         long pagoId = ((Number) ((Map<?, ?>) ((List<?>) pago.get("comprobantes")).get(0)).get("id")).longValue();
         long rubro = ((Number) sprint2.createRubro(conjunto, new LinkedHashMap<>(Map.of("codigo", "I921", "nombre", "Ingreso", "tipo", "INGRESO"))).get("id")).longValue();
         long ingreso = jdbc.queryForObject("INSERT INTO ingresos(conjunto_id,rubro_id,monto,concepto,fecha_ingreso,forma_pago,numero_recibo) VALUES (?,?,10,'Prueba','2026-03-12','EFECTIVO','I921') RETURNING id", Long.class, conjunto, rubro);
@@ -214,7 +214,7 @@ class Sprint2FinanceServiceDatabaseTest {
 
         assertEquals(409, assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> sprint2.voidPayment(conjunto, pagoId, "Motivo", "admin")).getStatusCode().value());
         assertEquals(409, assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> sprint2.voidIncome(conjunto, ingreso, "Motivo", "admin")).getStatusCode().value());
-        assertEquals(409, assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> sprint2.registerPayment(conjunto, new LinkedHashMap<>(Map.of("viviendaId", vivienda, "monto", 10, "referencia", "OTRO", "fechaPago", "2026-03-20")))).getStatusCode().value());
+        assertEquals(409, assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> sprint2.registerPayment(conjunto, new LinkedHashMap<>(Map.of("viviendaId", vivienda, "monto", 10, "referencia", "OTRO", "formaPago", "TRANSFERENCIA", "banco", "Banco", "fechaPago", "2026-03-20")))).getStatusCode().value());
         assertFalse(jdbc.queryForObject("SELECT anulada FROM payment_proofs WHERE id=?", Boolean.class, pagoId));
         assertFalse(jdbc.queryForObject("SELECT anulada FROM ingresos WHERE id=?", Boolean.class, ingreso));
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM payment_proofs WHERE alicuota_id=(SELECT id FROM alicuota_obligations WHERE conjunto_id=? AND vivienda_id=?)", Integer.class, conjunto, vivienda));
@@ -282,7 +282,7 @@ class Sprint2FinanceServiceDatabaseTest {
         var home = new LinkedHashMap<String, Object>();
         home.put("id", vivienda); home.put("codigo", "CASA-903"); home.put("alicuota_pct", "100");
         sprint2.generateExpensas(conjunto, new LinkedHashMap<>(Map.of("periodo", "2026-08", "valorBase", 80)), List.of(home), "admin");
-        var pago = sprint2.registerPayment(conjunto, new LinkedHashMap<>(Map.of("viviendaId", vivienda, "monto", 80, "referencia", "PAGO-903", "banco", "Banco")));
+        var pago = sprint2.registerPayment(conjunto, new LinkedHashMap<>(Map.of("viviendaId", vivienda, "monto", 80, "referencia", "PAGO-903", "formaPago", "TRANSFERENCIA", "banco", "Banco")));
         long pagoId = ((Number) ((Map<?, ?>) ((List<?>) pago.get("comprobantes")).get(0)).get("id")).longValue();
         jdbc.update("UPDATE payment_proofs SET status='APROBADO' WHERE id=?", pagoId);
         jdbc.update("UPDATE alicuota_obligations SET status='PAGADO' WHERE conjunto_id=? AND vivienda_id=?", conjunto, vivienda);

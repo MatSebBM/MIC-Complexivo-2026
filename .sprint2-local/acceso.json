@@ -1,0 +1,30 @@
+{
+  "url": "http://localhost:5173",
+  "conjuntoId": 4,
+  "viviendas": [
+    "2b6adc53-e43b-4512-8287-e76684e4754e",
+    "f49da2c0-3efc-493f-9d1d-4d62345cb3b7"
+  ],
+  "usuarios": {
+    "ADMIN": {
+      "username": "s2.admin.8544717",
+      "password": "Sprint2!oif5duouLxqvzzD3"
+    },
+    "PRESIDENTE": {
+      "username": "s2.presidente.8544717",
+      "password": "Sprint2!oif5duouLxqvzzD3"
+    },
+    "TESORERO": {
+      "username": "s2.tesorero.8544717",
+      "password": "Sprint2!oif5duouLxqvzzD3"
+    },
+    "RESIDENTE": {
+      "username": "s2.residente.8544717",
+      "password": "Sprint2!oif5duouLxqvzzD3"
+    },
+    "SECRETARIO": {
+      "username": "s2.secretario.8544717",
+      "password": "Sprint2!oif5duouLxqvzzD3"
+    }
+  }
+}

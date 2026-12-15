@@ -1699,6 +1699,9 @@ fieldset {
 }
 
 .plan-map {
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
   position: relative;
   width: 100%;
   height: 100%;
@@ -1740,16 +1743,48 @@ fieldset {
 }
 
 .plan-fit-stage {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
 }
 
 .plan-fit-canvas {
-  width: 100%;
-  transform-origin: top center;
-  will-change: transform;
+  width: 72rem;
+  margin-inline: auto;
+  padding: .3rem;
+}
+
+.plan-controls {
+  display: flex;
+  align-self: flex-end;
+  border-radius: .6rem;
+  background: var(--surface);
+  border: 1px solid var(--control-line);
+}
+
+.plan-controls button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+  padding: .4rem .6rem;
+  color: var(--primary);
+  font-size: .85rem;
+  font-weight: 600;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.plan-controls button:hover {
+  background: var(--highlight);
+}
+
+.plan-controls button:disabled {
+  opacity: .45;
+  cursor: default;
 }
 
 .plan-etapas-grid {
@@ -1854,7 +1889,7 @@ fieldset {
 }
 
 .plan-parcel-button:hover,
-.plan-parcel-button[aria-pressed="true"] {
+.plan-parcel-button:focus-visible {
   border-color: var(--primary);
   background: var(--highlight);
 }
@@ -1870,15 +1905,20 @@ fieldset {
   color: var(--danger);
 }
 
-.plan-sector-hoverable {
-  cursor: default;
+.plan-sector-button {
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  text-align: start;
+  width: calc(100% + .7rem);
   border-radius: .35rem;
   padding: .15rem .35rem;
   margin-inline: -.35rem;
   transition: background-color .15s ease;
 }
 
-.plan-sector-hoverable:hover {
+.plan-sector-button:hover,
+.plan-sector-button:focus-visible {
   background: var(--highlight);
 }
 
@@ -1891,20 +1931,134 @@ fieldset {
   border-color: var(--primary);
 }
 
-.plan-hover-popover {
-  position: fixed;
-  z-index: 60;
-  width: 19rem;
+.plan-preview,
+.plan-dialog {
+  margin: auto;
+  width: 26rem;
   max-width: calc(100vw - 1.5rem);
-  padding: .85rem .95rem;
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  padding: 0;
   border: 1px solid var(--control-line);
   border-top: 3px solid var(--primary);
   border-radius: .75rem;
   background: var(--surface);
   color: var(--text);
   box-shadow: var(--shadow-lg, 0 14px 36px rgba(15, 23, 42, 0.16));
-  pointer-events: none;
   animation: plan-popover-in .12s ease-out;
+}
+
+.plan-preview {
+  position: fixed;
+  z-index: 60;
+  width: 19rem;
+  padding: .85rem .95rem;
+  pointer-events: none;
+  overflow-wrap: anywhere;
+}
+
+.plan-dialog::backdrop {
+  background: rgb(15 23 42 / 45%);
+}
+
+.plan-dialog:has(.plan-contents) {
+  width: 34rem;
+}
+
+.plan-dialog.cuenta-dialog {
+  width: 68rem;
+}
+
+.cuenta-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+}
+
+.cuenta-dialog-header h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.cuenta-dialog .form-grid > * {
+  min-width: 0;
+}
+
+.banco-opciones {
+  max-height: 11rem;
+  overflow-y: auto;
+  list-style: none;
+  margin: 0;
+  padding: .2rem;
+  border: 1px solid var(--control-line);
+  border-radius: .4rem;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.banco-opciones [role="option"] {
+  padding: .4rem .55rem;
+  border-radius: .25rem;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.banco-opciones [role="option"]:hover,
+.banco-opciones [aria-selected="true"] {
+  background: var(--highlight);
+  color: var(--primary);
+}
+
+.plan-contents {
+  margin-top: 1rem;
+  border-top: 1px solid var(--control-line);
+  font-size: .85rem;
+}
+
+.plan-contents h3 {
+  margin: .85rem 0 .5rem;
+  font-size: .95rem;
+}
+
+.plan-contents details {
+  margin-top: .3rem;
+}
+
+.plan-contents details details {
+  margin-inline-start: clamp(.3rem, 1.5vw, .85rem);
+  padding-inline-start: .35rem;
+  border-inline-start: 1px solid var(--control-line);
+}
+
+.plan-contents summary {
+  padding: .55rem;
+  border-radius: .4rem;
+  background: var(--surface-alt);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.plan-contents summary:hover,
+.plan-contents details[open] > summary {
+  background: var(--highlight);
+  color: var(--primary);
+}
+
+.plan-contents .plan-hover-header {
+  margin-top: .6rem;
+  flex-wrap: wrap;
+}
+
+.plan-detail {
+  padding: 1.2rem;
+  overflow-wrap: anywhere;
+}
+
+.plan-detail > form {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 1rem;
 }
 
 @keyframes plan-popover-in {

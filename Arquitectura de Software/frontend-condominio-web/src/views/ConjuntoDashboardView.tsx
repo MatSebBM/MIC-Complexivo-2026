@@ -52,8 +52,8 @@ export function ConjuntoDashboardView() {
     };
   }, [user?.activeConjunto?.id]);
 
-  const handleHoverVivienda = useCallback(
-    (viviendaId: string | null) => {
+  const consultarSaldo = useCallback(
+    (viviendaId: string) => {
       if (!viviendaId || !puedeVerSaldo) return;
       if (saldosCache[viviendaId] || inFlightRef.current.has(viviendaId)) return;
 
@@ -88,7 +88,7 @@ export function ConjuntoDashboardView() {
     [puedeVerSaldo, saldosCache],
   );
 
-  const renderSaldoHover = useCallback(
+  const renderSaldo = useCallback(
     (v: ViviendaItem) => {
       if (!puedeVerSaldo) return null;
       const entry = saldosCache[v.id];
@@ -179,8 +179,8 @@ export function ConjuntoDashboardView() {
           <ConjuntoPlanMap
             sectores={sectores}
             viviendas={viviendas}
-            onHoverVivienda={handleHoverVivienda}
-            renderViviendaExtra={renderSaldoHover}
+            onShowVivienda={consultarSaldo}
+            renderViviendaExtra={renderSaldo}
           />
         </section>
       )}

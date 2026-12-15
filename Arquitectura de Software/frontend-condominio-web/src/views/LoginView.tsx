@@ -106,22 +106,6 @@ export const LoginView: React.FC = () => {
           </div>
         )}
 
-        <div className="google-login-wrap">
-          <GoogleLogin
-            onSuccess={handleGoogleSuccess}
-            onError={handleGoogleError}
-            shape="rectangular"
-            size="large"
-            width="100%"
-            theme="outline"
-            text="continue_with"
-          />
-        </div>
-
-        <div className="login-divider">
-          <span>o con credenciales</span>
-        </div>
-
         <form className="login-form" onSubmit={handleSubmit}>
           <label htmlFor="login-user">Usuario o correo electrónico</label>
           <div className="input-with-icon">
@@ -165,6 +149,22 @@ export const LoginView: React.FC = () => {
             )}
           </button>
         </form>
+
+        <div className="login-divider" aria-hidden="true">
+          <span>o</span>
+        </div>
+
+        <div className="google-login-wrap">
+          <GoogleLogin
+            onSuccess={handleGoogleSuccess}
+            onError={handleGoogleError}
+            shape="rectangular"
+            size="large"
+            width="100%"
+            theme="outline"
+            text="signin_with"
+          />
+        </div>
       </section>
     </main>
   );

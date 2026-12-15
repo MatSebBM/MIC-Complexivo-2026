@@ -1,5 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import axios from 'axios';
+import { CamposPago } from './CamposPago';
 import { apiClient } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { formatCurrency, openPrintDocument } from '../lib/printTemplate';
@@ -68,12 +69,15 @@ type Certificado = {
   certificado: string | null;
 };
 
-type CarteraSection = 'morosa' | 'cobros' | 'restricciones' | 'historial';
+type CarteraSection = 'cobros' | 'restricciones' | 'historial';
 
 export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[]; onChange: () => void }) {
   const { user } = useAuth();
   const hoy = new Date().toISOString().slice(0, 10);
-  const [openSection, setOpenSection] = useState<CarteraSection | null>('morosa');
+  const [openSection, setOpenSection] = useState<CarteraSection | null>('cobros');
+  const [morosaAbierta, setMorosaAbierta] = useState(true);
+  const [cuentaModal, setCuentaModal] = useState(false);
+  const dialogoCuenta = useRef<HTMLDialogElement>(null);
   const [carteraMorosa, setCarteraMorosa] = useState<CarteraMorosa[]>([]);
   const [vivienda, setVivienda] = useState('');
   const [estado, setEstado] = useState<Estado | null>(null);
@@ -89,13 +93,13 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const [pago, setPago] = useState({ monto: '', referencia: '', banco: '', formaPago: 'TRANSFERENCIA' });
+  const [pago, setPago] = useState({ monto: '', referencia: '', banco: '', formaPago: '' });
   const [anticipoForm, setAnticipoForm] = useState({
     monto: '',
     fechaPago: hoy,
     referencia: '',
     banco: '',
-    formaPago: 'TRANSFERENCIA',
+    formaPago: '',
   });
   const [restriccionForm, setRestriccionForm] = useState({ tipo: 'SERVICIOS', motivo: 'Mora vencida pendiente' });
 
@@ -104,6 +108,16 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
   const toggleSection = (section: CarteraSection) => {
     setOpenSection((prev) => (prev === section ? null : section));
   };
+
+  const abrirCuenta = (id: string) => {
+    setOpenSection('cobros');
+    setVivienda(id);
+    setCuentaModal(true);
+  };
+
+  useLayoutEffect(() => {
+    if (cuentaModal) dialogoCuenta.current?.showModal();
+  }, [cuentaModal]);
 
   const cargarCarteraMorosa = async () => {
     try {
@@ -146,6 +160,8 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
     setCertificado(null);
     setPlanesDisponibles(false);
     setCuotas([{ monto: '', fechaLimite: '' }]);
+    setPago({ monto: '', referencia: '', banco: '', formaPago: '' });
+    setAnticipoForm({ monto: '', fechaPago: hoy, referencia: '', banco: '', formaPago: '' });
     setError('');
     setAviso(null);
     if (vivienda) {
@@ -176,7 +192,7 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
     return () => {
       vigente = false;
     };
-  }, [vivienda]);
+  }, [vivienda, hoy]);
 
   const msgErr = (e: unknown, fallback: string) =>
     axios.isAxiosError(e) && typeof e.response?.data?.message === 'string' ? e.response.data.message : fallback;
@@ -189,7 +205,7 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
     try {
       await apiClient.post('/sprint2/pagos/distribuir', { ...pago, viviendaId: vivienda });
       setAviso('Pago registrado y pendiente de validación.');
-      setPago({ monto: '', referencia: '', banco: '', formaPago: 'TRANSFERENCIA' });
+      setPago({ monto: '', referencia: '', banco: '', formaPago: '' });
       await cargar(vivienda);
       onChange();
     } catch (e) {
@@ -207,7 +223,7 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
     try {
       await apiClient.post('/sprint2/anticipos', { ...anticipoForm, viviendaId: vivienda });
       setAviso('Pago anticipado registrado y pendiente de aprobación.');
-      setAnticipoForm({ monto: '', fechaPago: hoy, referencia: '', banco: '', formaPago: 'TRANSFERENCIA' });
+      setAnticipoForm({ monto: '', fechaPago: hoy, referencia: '', banco: '', formaPago: '' });
       await cargar(vivienda);
       onChange();
     } catch (e) {
@@ -331,30 +347,13 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
   );
   const restriccionesActivas = restricciones.filter((r) => r.activa).length;
 
-  return (
-    <section className="sub-panel form-grid" style={{ marginTop: '.75rem' }}>
-      <div className="card-header-bar" style={{ marginBottom: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'flex-end', gap: '.75rem', flexWrap: 'wrap' }}>
-          <label className="crud-field" style={{ minWidth: '14rem', margin: 0 }}>
-            Cuenta por vivienda
-            <select value={vivienda} onChange={(e) => setVivienda(e.target.value)}>
-              <option value="">Seleccione vivienda…</option>
-              {viviendas
-                .filter((v) => v.activa)
-                .map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.codigo}
-                  </option>
-                ))}
-            </select>
-          </label>
-          {estado && (
-            <span className={`status-badge ${Number(estado.saldo) > 0 ? 'warning' : 'success'}`}>
-              {estado.saldoCompleto ? 'Saldo' : 'Conocido'}: ${Number(estado.saldo).toFixed(2)}
-            </span>
-          )}
-        </div>
-        {estado && (
+  const resumenCuenta = (
+    <>
+      {estado && (
+        <div className="card-header-bar">
+          <span className={`status-badge ${Number(estado.saldo) > 0 ? 'warning' : 'success'}`}>
+            {estado.saldoCompleto ? 'Saldo' : 'Conocido'}: ${Number(estado.saldo).toFixed(2)}
+          </span>
           <div className="toolbar-actions">
             <button type="button" className="button compact" disabled={busy} onClick={() => void consultarAviso()}>
               <i className="pi pi-bell" aria-hidden="true" />
@@ -365,8 +364,9 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
               Certificado al día
             </button>
           </div>
-        )}
-      </div>
+        </div>
+      )}
+      {!estado && !error && <p role="status">Cargando cuenta…</p>}
 
       {error && (
         <div className="alert-banner warning" role="alert">
@@ -540,95 +540,11 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
         </div>
       )}
 
-      <div className="collapse-group">
-        {/* Panel 1: Cuentas por cobrar (cartera morosa) */}
-        <section className="collapse-panel" data-open={openSection === 'morosa'}>
-          <button
-            type="button"
-            className="collapse-trigger"
-            aria-expanded={openSection === 'morosa'}
-            onClick={() => toggleSection('morosa')}
-          >
-            <span className="collapse-trigger-title">
-              <i className="pi pi-exclamation-circle" aria-hidden="true" />
-              Cuentas por cobrar — Cartera con saldo pendiente
-            </span>
-            <span className="collapse-trigger-meta">
-              <span className="collapse-summary">{carteraMorosa.length} viviendas con deuda</span>
-              <i className="pi pi-chevron-down collapse-chevron" aria-hidden="true" />
-            </span>
-          </button>
+    </>
+  );
 
-          <div className="collapse-content" aria-hidden={openSection !== 'morosa'}>
-            <div className="collapse-content-inner">
-              <div className="collapse-body form-grid">
-              {carteraMorosa.length ? (
-                <>
-                  <TableFilters table={morosaTable} placeholder="Buscar vivienda…" />
-                  <div className="table-stage">
-                    <div className="crud-table-scroll">
-                      <table className="admin-records">
-                        <thead>
-                          <tr>
-                            <th scope="col">Vivienda</th>
-                            <th scope="col">Primer vencimiento</th>
-                            <th scope="col">Días de atraso</th>
-                            <th scope="col">Saldo pendiente</th>
-                            <th scope="col" className="table-actions">
-                              Detalle
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {morosaTable.rows.length ? (
-                            morosaTable.rows.map((c) => (
-                              <tr key={c.vivienda_id}>
-                                <td>
-                                  <strong>{vivMap.get(c.vivienda_id) || c.vivienda_id.slice(0, 8)}</strong>
-                                </td>
-                                <td>{c.primer_vencimiento}</td>
-                                <td>
-                                  <span className={`status-badge ${Number(c.dias_mora) > 0 ? 'danger' : 'warning'}`}>
-                                    {c.dias_mora} días
-                                  </span>
-                                </td>
-                                <td>
-                                  <strong>${Number(c.saldo).toFixed(2)}</strong>
-                                </td>
-                                <td className="table-actions">
-                                  <button
-                                    type="button"
-                                    className="button compact"
-                                    onClick={() => setVivienda(c.vivienda_id)}
-                                  >
-                                    Ver cuenta
-                                  </button>
-                                </td>
-                              </tr>
-                            ))
-                          ) : (
-                            <tr>
-                              <td colSpan={5} className="table-empty-cell">
-                                No hay viviendas que coincidan con la búsqueda.
-                              </td>
-                            </tr>
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                  <TablePagination table={morosaTable} />
-                </>
-              ) : (
-                <p style={{ margin: 0 }}>Todas las viviendas se encuentran al día.</p>
-              )}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {estado && (
-          <>
+  const detalleCuenta = estado && (
+        <div className="collapse-group">
             {/* Panel 2: Estado de cuenta, pagos y anticipos */}
             <section className="collapse-panel" data-open={openSection === 'cobros'}>
               <button
@@ -697,38 +613,10 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
                     <form className="sub-panel" onSubmit={(e) => void registrar(e)}>
                       <h3>Registrar pago total o parcial</h3>
                       <div className="form-grid-2">
-                        <label className="crud-field">
-                          Monto
-                          <input
-                            required
-                            type="number"
-                            min="0.01"
-                            step="0.01"
-                            value={pago.monto}
-                            onChange={(e) => setPago({ ...pago, monto: e.target.value })}
-                          />
-                        </label>
-                        <label className="crud-field">
-                          Referencia
-                          <input
-                            required
-                            value={pago.referencia}
-                            onChange={(e) => setPago({ ...pago, referencia: e.target.value })}
-                          />
-                        </label>
-                        <label className="crud-field">
-                          Banco
-                          <input value={pago.banco} onChange={(e) => setPago({ ...pago, banco: e.target.value })} />
-                        </label>
-                        <label className="crud-field">
-                          Forma de pago
-                          <select value={pago.formaPago} onChange={(e) => setPago({ ...pago, formaPago: e.target.value })}>
-                            <option value="TRANSFERENCIA">Transferencia</option>
-                            <option value="DEPOSITO">Depósito</option>
-                            <option value="CHEQUE">Cheque</option>
-                            <option value="EFECTIVO">Efectivo</option>
-                          </select>
-                        </label>
+                        <CamposPago
+                          datos={pago}
+                          onChange={cambios => setPago(actual => ({ ...actual, ...cambios }))}
+                        />
                       </div>
                       <div className="panel-card-footer">
                         <button type="submit" className="button primary session-button" disabled={busy}>
@@ -741,17 +629,11 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
                     <form className="sub-panel" onSubmit={(e) => void registrarAnticipo(e)}>
                       <h3>Registrar pago anticipado</h3>
                       <div className="form-grid-2">
-                        <label className="crud-field">
-                          Monto adelantado
-                          <input
-                            required
-                            type="number"
-                            min="0.01"
-                            step="0.01"
-                            value={anticipoForm.monto}
-                            onChange={(e) => setAnticipoForm({ ...anticipoForm, monto: e.target.value })}
-                          />
-                        </label>
+                        <CamposPago
+                          datos={anticipoForm}
+                          onChange={cambios => setAnticipoForm(actual => ({ ...actual, ...cambios }))}
+                          etiquetaMonto="Monto adelantado (USD)"
+                        />
                         <label className="crud-field">
                           Fecha de pago
                           <input
@@ -762,35 +644,7 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
                             onChange={(e) => setAnticipoForm({ ...anticipoForm, fechaPago: e.target.value })}
                           />
                         </label>
-                        <label className="crud-field">
-                          Referencia
-                          <input
-                            required
-                            value={anticipoForm.referencia}
-                            onChange={(e) => setAnticipoForm({ ...anticipoForm, referencia: e.target.value })}
-                          />
-                        </label>
-                        <label className="crud-field">
-                          Banco
-                          <input
-                            required
-                            value={anticipoForm.banco}
-                            onChange={(e) => setAnticipoForm({ ...anticipoForm, banco: e.target.value })}
-                          />
-                        </label>
                       </div>
-                      <label className="crud-field">
-                        Forma de pago
-                        <select
-                          value={anticipoForm.formaPago}
-                          onChange={(e) => setAnticipoForm({ ...anticipoForm, formaPago: e.target.value })}
-                        >
-                          <option value="TRANSFERENCIA">Transferencia</option>
-                          <option value="DEPOSITO">Depósito</option>
-                          <option value="CHEQUE">Cheque</option>
-                          <option value="EFECTIVO">Efectivo</option>
-                        </select>
-                      </label>
                       <div className="panel-card-footer">
                         <button type="submit" className="button primary session-button" disabled={busy}>
                           <i className="pi pi-forward" aria-hidden="true" />
@@ -1167,9 +1021,145 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
                 </div>
               </div>
             </section>
-          </>
-        )}
+        </div>
+  );
+
+  return (
+    <section className="sub-panel form-grid" style={{ marginTop: '.75rem' }}>
+      <label className="crud-field" style={{ minWidth: '14rem', margin: 0 }}>
+        Cuenta por vivienda
+        <select value={vivienda} disabled={busy} onChange={(e) => setVivienda(e.target.value)}>
+          <option value="">Seleccione vivienda…</option>
+          {viviendas
+            .filter((v) => v.activa)
+            .map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.codigo}
+              </option>
+            ))}
+        </select>
+      </label>
+      {!cuentaModal && vivienda && resumenCuenta}
+
+      <div className="collapse-group">
+        {/* Panel 1: Cuentas por cobrar (cartera morosa) */}
+        <section className="collapse-panel" data-open={morosaAbierta}>
+          <button
+            type="button"
+            className="collapse-trigger"
+            aria-expanded={morosaAbierta}
+            onClick={() => setMorosaAbierta(abierta => !abierta)}
+          >
+            <span className="collapse-trigger-title">
+              <i className="pi pi-exclamation-circle" aria-hidden="true" />
+              Cuentas por cobrar — Cartera con saldo pendiente
+            </span>
+            <span className="collapse-trigger-meta">
+              <span className="collapse-summary">{carteraMorosa.length} viviendas con deuda</span>
+              <i className="pi pi-chevron-down collapse-chevron" aria-hidden="true" />
+            </span>
+          </button>
+
+          <div className="collapse-content" aria-hidden={!morosaAbierta}>
+            <div className="collapse-content-inner">
+              <div className="collapse-body form-grid">
+              {carteraMorosa.length ? (
+                <>
+                  <TableFilters table={morosaTable} placeholder="Buscar vivienda…" />
+                  <div className="table-stage">
+                    <div className="crud-table-scroll">
+                      <table className="admin-records">
+                        <thead>
+                          <tr>
+                            <th scope="col">Vivienda</th>
+                            <th scope="col">Primer vencimiento</th>
+                            <th scope="col">Días de atraso</th>
+                            <th scope="col">Saldo pendiente</th>
+                            <th scope="col" className="table-actions">
+                              Detalle
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {morosaTable.rows.length ? (
+                            morosaTable.rows.map((c) => (
+                              <tr key={c.vivienda_id}>
+                                <td>
+                                  <strong>{vivMap.get(c.vivienda_id) || c.vivienda_id.slice(0, 8)}</strong>
+                                </td>
+                                <td>{c.primer_vencimiento}</td>
+                                <td>
+                                  <span className={`status-badge ${Number(c.dias_mora) > 0 ? 'danger' : 'warning'}`}>
+                                    {c.dias_mora} días
+                                  </span>
+                                </td>
+                                <td>
+                                  <strong>${Number(c.saldo).toFixed(2)}</strong>
+                                </td>
+                                <td className="table-actions">
+                                  <button
+                                    type="button"
+                                    className="button compact"
+                                    aria-haspopup="dialog"
+                                    disabled={busy}
+                                    onClick={() => abrirCuenta(c.vivienda_id)}
+                                  >
+                                    Ver cuenta
+                                  </button>
+                                </td>
+                              </tr>
+                            ))
+                          ) : (
+                            <tr>
+                              <td colSpan={5} className="table-empty-cell">
+                                No hay viviendas que coincidan con la búsqueda.
+                              </td>
+                            </tr>
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                  <TablePagination table={morosaTable} />
+                </>
+              ) : (
+                <p style={{ margin: 0 }}>Todas las viviendas se encuentran al día.</p>
+              )}
+              </div>
+            </div>
+          </div>
+        </section>
       </div>
+      {!cuentaModal && detalleCuenta}
+
+      <dialog
+        ref={dialogoCuenta}
+        className="plan-dialog cuenta-dialog"
+        aria-labelledby="cuenta-dialog-title"
+        onClose={() => {
+          setCuentaModal(false);
+          setVivienda('');
+        }}
+        onCancel={event => {
+          if (busy) event.preventDefault();
+        }}
+        onClick={event => {
+          if (!busy && event.target === event.currentTarget) event.currentTarget.close();
+        }}
+      >
+        {cuentaModal && (
+          <div className="plan-detail form-grid">
+            <header className="cuenta-dialog-header">
+              <h2 id="cuenta-dialog-title">Cuenta de {codigoActual}</h2>
+              <button type="button" className="button compact" disabled={busy} onClick={() => dialogoCuenta.current?.close()}>
+                Cerrar
+              </button>
+            </header>
+            {resumenCuenta}
+            {detalleCuenta}
+          </div>
+        )}
+      </dialog>
     </section>
   );
 }

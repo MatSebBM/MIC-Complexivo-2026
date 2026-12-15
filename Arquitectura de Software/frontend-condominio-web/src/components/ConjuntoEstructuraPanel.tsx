@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { formatAlicuota } from '../utils/formatAlicuota';
 import axios from 'axios';
 import { apiClient } from '../api/client';
 
@@ -772,7 +773,7 @@ export const ConjuntoEstructuraPanel: React.FC<Props> = ({
                       </td>
                       <td>{c.ubicacion}</td>
                       <td>{c.area_m2} m²</td>
-                      <td>{c.alicuota_pct} %</td>
+                      <td>{formatAlicuota(c.alicuota_pct)}</td>
                       <td>
                         <span className={`status-badge ${c.activa ? 'success' : 'danger'}`}>
                           {c.activa ? 'Activa' : 'Inactiva'}
@@ -995,7 +996,7 @@ export const ConjuntoEstructuraPanel: React.FC<Props> = ({
                                         <span className="status-badge success">Departamento</span>
                                       </td>
                                       <td>
-                                        {dep.area_m2} m² · {dep.alicuota_pct} %
+                                        {dep.area_m2} m² · {formatAlicuota(dep.alicuota_pct)}
                                       </td>
                                       <td className="table-actions">
                                         <span className={`status-badge ${dep.activa ? 'success' : 'danger'}`}>
@@ -1250,8 +1251,8 @@ export const ConjuntoEstructuraPanel: React.FC<Props> = ({
                         <strong>Vista previa del lote:</strong> se crearán <strong>{masivoCount}</strong> casas desde{' '}
                         <code>CAS-{String(masivoStart).padStart(3, '0')}</code> hasta{' '}
                         <code>CAS-{String(Math.min(999, masivoEnd)).padStart(3, '0')}</code>. Alícuota total del lote:{' '}
-                        <strong>{masivoAliTotal.toFixed(4)} %</strong> (acumulado del conjunto:{' '}
-                        <strong>{masivoAliResultante.toFixed(4)} %</strong>).
+                        <strong>{formatAlicuota(masivoAliTotal)}</strong> (acumulado del conjunto:{' '}
+                        <strong>{formatAlicuota(masivoAliResultante)}</strong>).
                       </div>
                     </div>
                   </div>

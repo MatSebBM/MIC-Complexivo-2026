@@ -246,6 +246,8 @@ public class Sprint2FinanceService {
         UUID vivienda = uuid(body.get("viviendaId"));
         if (vivienda == null) throw badRequest("viviendaId es obligatorio para distribuir un pago");
         BigDecimal amount = money(body, "monto");
+        String method = paymentMethod(body, amount);
+        String bank = paymentBank(body, method);
         LocalDate paymentDate = date(body, "fechaPago", LocalDate.now());
         FinancialPeriodGuard.lock(jdbc, conjunto);
         FinancialPeriodGuard.requireOpen(jdbc, conjunto, paymentDate);
@@ -266,8 +268,8 @@ public class Sprint2FinanceService {
                     proof_file_url,payment_date,status,payment_method,concepto,created_at,updated_at)
                 VALUES (?,?,?,?,?,?,?,?,'PENDIENTE_VALIDACION',?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP) RETURNING id
                 """, Long.class, ((Number) row.get("id")).longValue(), body.get("residentId"), body.get("residentName"),
-                allocation, reference + "-" + row.get("period"), body.getOrDefault("banco", "N/D"), body.get("comprobanteUrl"),
-                Date.valueOf(paymentDate), body.getOrDefault("formaPago", "TRANSFERENCIA"), body.getOrDefault("concepto", "Pago anticipado"));
+                allocation, reference + "-" + row.get("period"), bank, body.get("comprobanteUrl"),
+                Date.valueOf(paymentDate), method, body.getOrDefault("concepto", "Pago anticipado"));
             jdbc.update("INSERT INTO payment_allocations(payment_id,alicuota_id,monto) VALUES (?,?,?)", paymentId, row.get("id"), allocation);
             created.add(one("SELECT * FROM payment_proofs WHERE id=?", paymentId));
             remaining = remaining.subtract(allocation);
@@ -281,6 +283,8 @@ public class Sprint2FinanceService {
         UUID vivienda = uuid(body.get("viviendaId"));
         if (vivienda == null) throw badRequest("viviendaId es obligatorio");
         BigDecimal amount = money(body, "monto");
+        String method = paymentMethod(body, amount);
+        String bank = paymentBank(body, method);
         LocalDate date = date(body, "fechaPago", LocalDate.now());
         if (date.isAfter(LocalDate.now())) throw badRequest("La fecha de pago no puede ser futura");
         FinancialPeriodGuard.lock(jdbc, conjunto);
@@ -290,7 +294,7 @@ public class Sprint2FinanceService {
                 INSERT INTO anticipos(conjunto_id,vivienda_id,monto,fecha_pago,referencia,banco,forma_pago)
                 VALUES (?,?,?,?,?,?,?) RETURNING id
                 """, Long.class, conjunto, vivienda, amount, Date.valueOf(date), required(body, "referencia"),
-                required(body, "banco"), body.getOrDefault("formaPago", "TRANSFERENCIA"));
+                bank, method);
             return one("SELECT * FROM anticipos WHERE id=? AND conjunto_id=?", id, conjunto);
         } catch (org.springframework.dao.DuplicateKeyException ex) { throw conflict("La referencia ya existe en el conjunto", ex); }
     }
@@ -741,6 +745,24 @@ public class Sprint2FinanceService {
         Object value = body.get(key);
         if (value == null || value.toString().isBlank()) throw badRequest(key + " es obligatorio");
         return value.toString();
+    }
+
+    private String paymentMethod(Map<String, Object> body, BigDecimal amount) {
+        String method = required(body, "formaPago");
+        if (!List.of("TRANSFERENCIA", "DEPOSITO", "CHEQUE", "EFECTIVO").contains(method)) {
+            throw badRequest("Tipo de pago inválido");
+        }
+        if ("EFECTIVO".equals(method) && amount.compareTo(BigDecimal.valueOf(500)) >= 0) {
+            throw badRequest("El efectivo solo se admite para montos menores a $500");
+        }
+        return method;
+    }
+
+    private String paymentBank(Map<String, Object> body, String method) {
+        if ("EFECTIVO".equals(method)) return "N/D";
+        String bank = required(body, "banco").strip();
+        if (bank.length() > 100) throw badRequest("El banco admite hasta 100 caracteres");
+        return bank;
     }
 
     private BigDecimal money(Map<String, Object> body, String key) {

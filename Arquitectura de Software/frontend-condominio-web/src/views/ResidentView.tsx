@@ -1,3 +1,4 @@
+import { CamposPago } from '../components/CamposPago';
 import React, { useEffect, useState, type FormEvent } from 'react';
 import axios from 'axios';
 import { SectionTabs } from '../components/SectionTabs';
@@ -83,7 +84,7 @@ export const ResidentView: React.FC = () => {
     fechaPago: hoy,
     referencia: '',
     banco: '',
-    formaPago: 'TRANSFERENCIA',
+    formaPago: '',
   });
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
@@ -189,7 +190,7 @@ export const ResidentView: React.FC = () => {
     try {
       await apiClient.post('/sprint2/anticipos', anticipoForm);
       setNotice('Pago anticipado registrado y enviado para aprobación de tesorería.');
-      setAnticipoForm((prev) => ({ ...prev, monto: '', referencia: '', banco: '' }));
+      setAnticipoForm((prev) => ({ ...prev, monto: '', referencia: '', banco: '', formaPago: '' }));
       await cargarFinanzasViviendas(viviendas);
     } catch (err) {
       setError(
@@ -438,17 +439,10 @@ export const ResidentView: React.FC = () => {
                               ))}
                             </select>
                           </label>
-                          <label className="crud-field">
-                            Monto (USD)
-                            <input
-                              required
-                              type="number"
-                              min="0.01"
-                              step="0.01"
-                              value={anticipoForm.monto}
-                              onChange={(e) => setAnticipoForm({ ...anticipoForm, monto: e.target.value })}
-                            />
-                          </label>
+                          <CamposPago
+                            datos={anticipoForm}
+                            onChange={cambios => setAnticipoForm(actual => ({ ...actual, ...cambios }))}
+                          />
                           <label className="crud-field">
                             Fecha de pago
                             <input
@@ -458,34 +452,6 @@ export const ResidentView: React.FC = () => {
                               value={anticipoForm.fechaPago}
                               onChange={(e) => setAnticipoForm({ ...anticipoForm, fechaPago: e.target.value })}
                             />
-                          </label>
-                          <label className="crud-field">
-                            Referencia
-                            <input
-                              required
-                              value={anticipoForm.referencia}
-                              onChange={(e) => setAnticipoForm({ ...anticipoForm, referencia: e.target.value })}
-                            />
-                          </label>
-                          <label className="crud-field">
-                            Banco
-                            <input
-                              required
-                              value={anticipoForm.banco}
-                              onChange={(e) => setAnticipoForm({ ...anticipoForm, banco: e.target.value })}
-                            />
-                          </label>
-                          <label className="crud-field">
-                            Forma de pago
-                            <select
-                              value={anticipoForm.formaPago}
-                              onChange={(e) => setAnticipoForm({ ...anticipoForm, formaPago: e.target.value })}
-                            >
-                              <option value="TRANSFERENCIA">Transferencia</option>
-                              <option value="DEPOSITO">Depósito</option>
-                              <option value="CHEQUE">Cheque</option>
-                              <option value="EFECTIVO">Efectivo</option>
-                            </select>
                           </label>
                         </div>
                         <div>

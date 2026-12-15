@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { formatAlicuota } from '../utils/formatAlicuota';
 import axios from 'axios';
 import { SectionTabs } from '../components/SectionTabs';
 import { TableFilters, TablePagination, useTableControls } from '../components/TableControls';
@@ -257,7 +258,7 @@ export function UnitsView() {
             <h1>Viviendas y copropietarios</h1>
             <p>
               Conjunto: <strong>{user?.activeConjunto?.nombre}</strong> · Alícuotas registradas:{' '}
-              <strong>{total.toFixed(4)} %</strong>
+              <strong>{formatAlicuota(total)}</strong>
             </p>
           </div>
         </div>
@@ -406,7 +407,7 @@ export function UnitsView() {
                                 <td>{v.ubicacion}</td>
                                 <td>{v.area_m2} m²</td>
                                 <td>
-                                  <code>{v.alicuota_pct} %</code>
+                                  <code>{formatAlicuota(v.alicuota_pct)}</code>
                                 </td>
                                 <td className="table-actions">
                                   <div className="role-actions">
@@ -829,7 +830,7 @@ export function UnitsView() {
               </div>
               <p style={{ margin: '0 0 .9rem', fontSize: '.86rem', color: 'var(--muted)' }}>
                 {historial.vivienda.ubicacion} · {historial.vivienda.area_m2} m² · Alícuota{' '}
-                <strong>{Number(historial.vivienda.alicuota_pct).toFixed(4)} %</strong>
+                <strong>{formatAlicuota(historial.vivienda.alicuota_pct)}</strong>
               </p>
               <div className="form-grid-2">
                 {(

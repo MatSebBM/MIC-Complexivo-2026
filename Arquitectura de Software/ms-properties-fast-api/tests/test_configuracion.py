@@ -14,6 +14,7 @@ from app.security.dependencies import get_current_user
 
 URL = os.environ.get('TEST_DATABASE_URL')
 
+
 @unittest.skipUnless(URL, 'Requiere TEST_DATABASE_URL de una base desechable')
 class ConfiguracionTests(unittest.TestCase):
     @classmethod
@@ -36,9 +37,11 @@ class ConfiguracionTests(unittest.TestCase):
     def test_aislamiento_versiones_y_roles(self):
         proyecto = {'nombre':'Uno', 'direccion':'Calle 1', 'representante_legal':'Ana', 'reglamento':'Reglas', 'tipo_proyecto':'CONJUNTO', 'tipo_desarrollo':'HORIZONTAL', 'regimen_propiedad':'Propiedad horizontal'}
         self.assertEqual(self.client.put('/configuracion/proyecto', json=proyecto).status_code, 200)
-        parametros = {'cobro': {'dia_limite':10,'tipo_mora':'PORCENTAJE','valor_mora':30,'fondo_reserva_pct':5}, 'asamblea': {'periodicidad_meses':12,'plazo_convocatoria_dias':7,'quorum_pct':50,'segunda_convocatoria_minutos':30,'voto':'PERSONA'}, 'cargos':[{'nombre':'Presidente','asignacion':'ELECCION','limite_gasto':2,'unidad_limite':'SALARIOS_BASICOS'}], 'numero_inicial_recibo':1,'numero_inicial_egreso':1,'numero_inicial_cheque':1}
+        fecha_asamblea = _next_month(date.today()).isoformat()
+        parametros = {'cobro': {'dia_limite':10,'tipo_mora':'PORCENTAJE','valor_mora':30,'fondo_reserva_pct':5}, 'asamblea': {'fecha_asamblea':fecha_asamblea,'plazo_convocatoria_dias':7,'quorum_pct':50,'segunda_convocatoria_minutos':30,'voto':'PERSONA'}, 'cargos':[{'nombre':'Presidente','asignacion':'ELECCION','limite_gasto':2,'unidad_limite':'SALARIOS_BASICOS'}], 'numero_inicial_recibo':1,'numero_inicial_egreso':1,'numero_inicial_cheque':1}
         body = {'vigente_desde':_next_month(date.today()).isoformat(), 'parametros':parametros}
         self.assertEqual(self.client.post('/configuracion/parametros', json=body).status_code, 201)
+        self.assertEqual(self.client.get('/configuracion').json()['versiones'][0]['datos']['asamblea']['fecha_asamblea'], fecha_asamblea)
         self.assertEqual(self.client.post('/configuracion/parametros', json=body).status_code, 409)
         body['vigente_desde'] = date.today().replace(day=1).isoformat()
         self.assertEqual(self.client.post('/configuracion/parametros', json=body).status_code, 422)

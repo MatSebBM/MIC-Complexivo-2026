@@ -1,7 +1,8 @@
-from datetime import date
+from calendar import monthrange
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Literal
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 class DatosProyecto(BaseModel):
@@ -22,11 +23,22 @@ class Cobro(BaseModel):
 
 
 class Asamblea(BaseModel):
-    periodicidad_meses: int = Field(ge=1)
+    fecha_asamblea: date
     plazo_convocatoria_dias: int = Field(ge=0)
     quorum_pct: Decimal = Field(ge=0, le=100)
     segunda_convocatoria_minutos: int = Field(ge=0)
     voto: Literal['ALICUOTA', 'PERSONA']
+
+    @field_validator('fecha_asamblea')
+    @classmethod
+    def validar_fecha_asamblea(cls, fecha: date) -> date:
+        hoy = datetime.now(timezone(timedelta(hours=-5))).date()
+        anio_limite = hoy.year + 2
+        ultimo_dia = monthrange(anio_limite, hoy.month)[1]
+        limite = hoy.replace(year=anio_limite, day=min(hoy.day, ultimo_dia))
+        if not hoy <= fecha <= limite:
+            raise ValueError('La fecha de la asamblea debe estar entre hoy y dentro de dos años')
+        return fecha
 
 
 class Cargo(BaseModel):

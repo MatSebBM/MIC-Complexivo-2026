@@ -29,7 +29,7 @@ type Parametros = {
     fondo_reserva_pct: number;
   };
   asamblea: {
-    periodicidad_meses: number;
+    fecha_asamblea?: string;
     plazo_convocatoria_dias: number;
     quorum_pct: number;
     segunda_convocatoria_minutos: number;
@@ -56,7 +56,6 @@ const proyectoInicial: Proyecto = {
 const parametrosIniciales: Parametros = {
   cobro: { dia_limite: 10, tipo_mora: 'PORCENTAJE', valor_mora: 0, fondo_reserva_pct: 0 },
   asamblea: {
-    periodicidad_meses: 12,
     plazo_convocatoria_dias: 7,
     quorum_pct: 50,
     segunda_convocatoria_minutos: 30,
@@ -78,6 +77,15 @@ const mesSiguiente = () => {
   d.setDate(1);
   d.setMonth(d.getMonth() + 1);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
+};
+
+const rangoFechaAsamblea = () => {
+  const min = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Guayaquil' }).format(new Date());
+  const [anio, mes, dia] = min.split('-').map(Number);
+  const anioLimite = anio + 2;
+  const ultimoDia = new Date(anioLimite, mes, 0).getDate();
+  const max = `${anioLimite}-${String(mes).padStart(2, '0')}-${String(Math.min(dia, ultimoDia)).padStart(2, '0')}`;
+  return { min, max };
 };
 
 const errorTexto = (error: unknown) => {
@@ -105,6 +113,7 @@ export function ConfiguracionView() {
   const [guardando, setGuardando] = useState(false);
   const [mensaje, setMensaje] = useState<{ tipo: 'success' | 'danger'; texto: string } | null>(null);
   const [openSection, setOpenSection] = useState<ParamSection | null>('cobro');
+  const rangoAsamblea = rangoFechaAsamblea();
 
   const toggleSection = (section: ParamSection) => {
     setOpenSection((prev) => (prev === section ? null : section));
@@ -167,6 +176,13 @@ export function ConfiguracionView() {
     if (!vigencia) {
       setOpenSection('cobro');
       setMensaje({ tipo: 'danger', texto: 'Indique la fecha de vigencia antes de registrar la versión.' });
+      return;
+    }
+    const { fecha_asamblea: fecha } = parametros.asamblea;
+    const { min, max } = rangoFechaAsamblea();
+    if (!fecha || fecha < min || fecha > max) {
+      setOpenSection('asamblea');
+      setMensaje({ tipo: 'danger', texto: 'Seleccione una fecha de asamblea entre hoy y dentro de dos años.' });
       return;
     }
     if (parametros.cargos.some((c) => !c.nombre.trim())) {
@@ -457,7 +473,7 @@ export function ConfiguracionView() {
                               </span>
                               <span className="collapse-trigger-meta">
                                 <span className="collapse-summary">
-                                  Cada {parametros.asamblea.periodicidad_meses} meses · Quórum {parametros.asamblea.quorum_pct}% · {parametros.asamblea.voto === 'ALICUOTA' ? 'Por alícuota' : 'Por persona'}
+                                  {parametros.asamblea.fecha_asamblea?.split('-').reverse().join('/') || 'Sin fecha definida'} · Quórum {parametros.asamblea.quorum_pct}% · {parametros.asamblea.voto === 'ALICUOTA' ? 'Por alícuota' : 'Por persona'}
                                 </span>
                                 <i className="pi pi-chevron-down collapse-chevron" aria-hidden="true" />
                               </span>
@@ -467,15 +483,21 @@ export function ConfiguracionView() {
                                 <div className="collapse-body">
                                   <fieldset disabled={!esAdmin || guardando} className="form-grid-3">
                                     {input(
-                                      'Periodicidad de asamblea (meses)',
-                                      parametros.asamblea.periodicidad_meses,
+                                      'Fecha de la asamblea',
+                                      parametros.asamblea.fecha_asamblea ?? '',
                                       (v) =>
                                         setParametros({
                                           ...parametros,
-                                          asamblea: { ...parametros.asamblea, periodicidad_meses: Number(v) },
+                                          asamblea: { ...parametros.asamblea, fecha_asamblea: v },
                                         }),
-                                      'number',
-                                      { min: 1 },
+                                      'date',
+                                      {
+                                        ...rangoAsamblea,
+                                        onInvalid: () => {
+                                          setOpenSection('asamblea');
+                                          setMensaje({ tipo: 'danger', texto: 'Seleccione una fecha de asamblea entre hoy y dentro de dos años.' });
+                                        },
+                                      },
                                     )}
                                     {input(
                                       'Convocatoria (días)',

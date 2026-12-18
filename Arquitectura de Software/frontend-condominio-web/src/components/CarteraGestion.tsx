@@ -75,7 +75,6 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
   const { user } = useAuth();
   const hoy = new Date().toISOString().slice(0, 10);
   const [openSection, setOpenSection] = useState<CarteraSection | null>('cobros');
-  const [morosaAbierta, setMorosaAbierta] = useState(true);
   const [cuentaModal, setCuentaModal] = useState(false);
   const dialogoCuenta = useRef<HTMLDialogElement>(null);
   const [carteraMorosa, setCarteraMorosa] = useState<CarteraMorosa[]>([]);
@@ -1025,111 +1024,98 @@ export function CarteraGestion({ viviendas, onChange }: { viviendas: Vivienda[];
   );
 
   return (
-    <section className="sub-panel form-grid" style={{ marginTop: '.75rem' }}>
-      <label className="crud-field" style={{ minWidth: '14rem', margin: 0 }}>
-        Cuenta por vivienda
-        <select value={vivienda} disabled={busy} onChange={(e) => setVivienda(e.target.value)}>
-          <option value="">Seleccione vivienda…</option>
-          {viviendas
-            .filter((v) => v.activa)
-            .map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.codigo}
-              </option>
-            ))}
-        </select>
-      </label>
+    <section className="form-grid" style={{ marginTop: '.25rem' }}>
+      <div className="card-header-bar">
+        <h2>
+          <i className="pi pi-exclamation-circle" aria-hidden="true" />
+          Cuentas por cobrar — Cartera con saldo pendiente
+        </h2>
+        <div className="toolbar-actions">
+          <select
+            className="toolbar-inline-select"
+            aria-label="Cuenta por vivienda"
+            value={vivienda}
+            disabled={busy}
+            onChange={(e) => setVivienda(e.target.value)}
+          >
+            <option value="">Ver cuenta por vivienda…</option>
+            {viviendas
+              .filter((v) => v.activa)
+              .map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.codigo}
+                </option>
+              ))}
+          </select>
+          {carteraMorosa.length > 0 && (
+            <TableFilters table={morosaTable} label="" placeholder="Buscar vivienda…" />
+          )}
+        </div>
+      </div>
+
       {!cuentaModal && vivienda && resumenCuenta}
 
-      <div className="collapse-group">
-        {/* Panel 1: Cuentas por cobrar (cartera morosa) */}
-        <section className="collapse-panel" data-open={morosaAbierta}>
-          <button
-            type="button"
-            className="collapse-trigger"
-            aria-expanded={morosaAbierta}
-            onClick={() => setMorosaAbierta(abierta => !abierta)}
-          >
-            <span className="collapse-trigger-title">
-              <i className="pi pi-exclamation-circle" aria-hidden="true" />
-              Cuentas por cobrar — Cartera con saldo pendiente
-            </span>
-            <span className="collapse-trigger-meta">
-              <span className="collapse-summary">{carteraMorosa.length} viviendas con deuda</span>
-              <i className="pi pi-chevron-down collapse-chevron" aria-hidden="true" />
-            </span>
-          </button>
-
-          <div className="collapse-content" aria-hidden={!morosaAbierta}>
-            <div className="collapse-content-inner">
-              <div className="collapse-body form-grid">
-              {carteraMorosa.length ? (
-                <>
-                  <TableFilters table={morosaTable} placeholder="Buscar vivienda…" />
-                  <div className="table-stage">
-                    <div className="crud-table-scroll">
-                      <table className="admin-records">
-                        <thead>
-                          <tr>
-                            <th scope="col">Vivienda</th>
-                            <th scope="col">Primer vencimiento</th>
-                            <th scope="col">Días de atraso</th>
-                            <th scope="col">Saldo pendiente</th>
-                            <th scope="col" className="table-actions">
-                              Detalle
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {morosaTable.rows.length ? (
-                            morosaTable.rows.map((c) => (
-                              <tr key={c.vivienda_id}>
-                                <td>
-                                  <strong>{vivMap.get(c.vivienda_id) || c.vivienda_id.slice(0, 8)}</strong>
-                                </td>
-                                <td>{c.primer_vencimiento}</td>
-                                <td>
-                                  <span className={`status-badge ${Number(c.dias_mora) > 0 ? 'danger' : 'warning'}`}>
-                                    {c.dias_mora} días
-                                  </span>
-                                </td>
-                                <td>
-                                  <strong>${Number(c.saldo).toFixed(2)}</strong>
-                                </td>
-                                <td className="table-actions">
-                                  <button
-                                    type="button"
-                                    className="button compact"
-                                    aria-haspopup="dialog"
-                                    disabled={busy}
-                                    onClick={() => abrirCuenta(c.vivienda_id)}
-                                  >
-                                    Ver cuenta
-                                  </button>
-                                </td>
-                              </tr>
-                            ))
-                          ) : (
-                            <tr>
-                              <td colSpan={5} className="table-empty-cell">
-                                No hay viviendas que coincidan con la búsqueda.
-                              </td>
-                            </tr>
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-                  <TablePagination table={morosaTable} />
-                </>
-              ) : (
-                <p style={{ margin: 0 }}>Todas las viviendas se encuentran al día.</p>
-              )}
-              </div>
+      {carteraMorosa.length ? (
+        <>
+          <div className="table-stage">
+            <div className="crud-table-scroll">
+              <table className="admin-records">
+                <thead>
+                  <tr>
+                    <th scope="col">Vivienda</th>
+                    <th scope="col">Primer vencimiento</th>
+                    <th scope="col">Días de atraso</th>
+                    <th scope="col">Saldo pendiente</th>
+                    <th scope="col" className="table-actions">
+                      Detalle
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {morosaTable.rows.length ? (
+                    morosaTable.rows.map((c) => (
+                      <tr key={c.vivienda_id}>
+                        <td>
+                          <strong>{vivMap.get(c.vivienda_id) || c.vivienda_id.slice(0, 8)}</strong>
+                        </td>
+                        <td>{c.primer_vencimiento}</td>
+                        <td>
+                          <span className={`status-badge ${Number(c.dias_mora) > 0 ? 'danger' : 'warning'}`}>
+                            {c.dias_mora} días
+                          </span>
+                        </td>
+                        <td>
+                          <strong>${Number(c.saldo).toFixed(2)}</strong>
+                        </td>
+                        <td className="table-actions">
+                          <button
+                            type="button"
+                            className="button compact"
+                            aria-haspopup="dialog"
+                            disabled={busy}
+                            onClick={() => abrirCuenta(c.vivienda_id)}
+                          >
+                            Ver cuenta
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td colSpan={5} className="table-empty-cell">
+                        No hay viviendas que coincidan con la búsqueda.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
             </div>
           </div>
-        </section>
-      </div>
+          <TablePagination table={morosaTable} />
+        </>
+      ) : (
+        <p style={{ margin: 0 }}>Todas las viviendas se encuentran al día.</p>
+      )}
       {!cuentaModal && detalleCuenta}
 
       <dialog

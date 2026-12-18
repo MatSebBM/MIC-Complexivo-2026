@@ -5,6 +5,13 @@ import { AccountMenu } from './AccountMenu';
 import { useTheme } from './ThemeSwitcher';
 import type { RoleType } from '../types/auth';
 import { moduleAccess } from '../config/moduleAccess';
+import logoImg from '../../img/Imagen1.png';
+
+interface NavSubItem {
+  to: string;
+  label: string;
+  icon: string;
+}
 
 interface NavItem {
   to: string;
@@ -12,6 +19,7 @@ interface NavItem {
   icon: string;
   allowedRoles: RoleType[];
   category: 'ADMINISTRACIÓN' | 'OPERACIONES' | 'RESIDENCIA';
+  children?: NavSubItem[];
 }
 
 type NavCategory = NavItem['category'];
@@ -37,6 +45,8 @@ export const MainLayout: React.FC = () => {
   const location = useLocation();
   const [switchingConjunto, setSwitchingConjunto] = useState(false);
   const [activeCategory, setActiveCategory] = useState<NavCategory | null>(null);
+  const [openMenus, setOpenMenus] = useState<Record<string, boolean>>({ '/finances': true });
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   const allNavItems: NavItem[] = [
     {
@@ -83,10 +93,15 @@ export const MainLayout: React.FC = () => {
     },
     {
       to: '/finances',
-      label: 'Finanzas y Egresos',
+      label: 'Finanzas',
       icon: 'pi-wallet',
       allowedRoles: moduleAccess.finances.roles,
       category: 'OPERACIONES',
+      children: [
+        { to: '/finances/ingresos', label: 'Ingresos', icon: 'pi-arrow-down-left' },
+        { to: '/finances/egresos', label: 'Egresos', icon: 'pi-arrow-up-right' },
+        { to: '/finances/consultas', label: 'Consultas', icon: 'pi-chart-bar' },
+      ],
     },
     {
       to: '/occupancies',
@@ -124,13 +139,19 @@ export const MainLayout: React.FC = () => {
     }))
     .filter((group) => group.items.length > 0);
 
-  const currentItem = allNavItems.find((item) => item.to === location.pathname);
+  const currentItem = allNavItems.find(
+    (item) => item.to === location.pathname || item.children?.some((child) => child.to === location.pathname),
+  );
+  const currentSubItem = currentItem?.children?.find((child) => child.to === location.pathname);
 
   useEffect(() => {
     if (currentItem) {
       setActiveCategory(currentItem.category);
+      if (currentItem.children) {
+        setOpenMenus((prev) => ({ ...prev, [currentItem.to]: true }));
+      }
     }
-  }, [currentItem?.category]);
+  }, [currentItem?.category, currentItem?.to]);
 
   const resolvedCategory: NavCategory | null =
     activeCategory && groupedCategories.some((g) => g.category === activeCategory)
@@ -156,7 +177,7 @@ export const MainLayout: React.FC = () => {
   const roleLabel = roleDisplayLabels[primaryRole] || primaryRole || 'Usuario';
 
   return (
-    <div className="protected-shell">
+    <div className={`protected-shell${sidebarCollapsed ? ' is-sidebar-collapsed' : ''}`}>
       <aside className="protected-sidebar">
         {/* Riel izquierdo de iconos */}
         <div className="sidebar-rail">
@@ -166,7 +187,7 @@ export const MainLayout: React.FC = () => {
             title="Gestión Condominal"
             aria-label="Gestión Condominal, inicio"
           >
-            <i className="pi pi-sitemap" aria-hidden="true" />
+            <img src={logoImg} alt="Gestión Condominal" className="sidebar-rail-brand-img" />
           </Link>
 
           <div className="sidebar-rail-groups" role="tablist" aria-label="Secciones del sistema">
@@ -182,7 +203,10 @@ export const MainLayout: React.FC = () => {
                   title={meta.label}
                   aria-label={meta.label}
                   aria-selected={active}
-                  onClick={() => setActiveCategory(category)}
+                  onClick={() => {
+                    setActiveCategory(category);
+                    setSidebarCollapsed(false);
+                  }}
                 >
                   <i className={`pi ${meta.icon}`} aria-hidden="true" />
                 </button>
@@ -247,18 +271,61 @@ export const MainLayout: React.FC = () => {
                 <div className="sidebar-nav-group" key={activeGroup.category}>
                   <div className="sidebar-section-heading">{categoryMeta[activeGroup.category].label}</div>
                   <ul className="panel-menu-list">
-                    {activeGroup.items.map((item) => (
-                      <li key={item.to}>
-                        <NavLink
-                          to={item.to}
-                          className="panel-menu-entry"
-                          aria-current={location.pathname === item.to ? 'page' : undefined}
-                        >
-                          <i className={`pi ${item.icon}`} aria-hidden="true" />
-                          <span>{item.label}</span>
-                        </NavLink>
-                      </li>
-                    ))}
+                    {activeGroup.items.map((item) => {
+                      if (item.children && item.children.length > 0) {
+                        const isOpen = !!openMenus[item.to];
+                        const hasActiveChild = item.children.some((child) => child.to === location.pathname);
+                        return (
+                          <li key={item.to}>
+                            <button
+                              type="button"
+                              className={`panel-menu-entry panel-menu-parent${hasActiveChild ? ' has-active-child' : ''}`}
+                              aria-expanded={isOpen}
+                              onClick={() =>
+                                setOpenMenus((prev) => ({ ...prev, [item.to]: !prev[item.to] }))
+                              }
+                            >
+                              <span className="panel-menu-entry-label">
+                                <i className={`pi ${item.icon}`} aria-hidden="true" />
+                                <span>{item.label}</span>
+                              </span>
+                              <i
+                                className={`pi ${isOpen ? 'pi-chevron-down' : 'pi-chevron-right'} panel-menu-chevron`}
+                                aria-hidden="true"
+                              />
+                            </button>
+                            {isOpen && (
+                              <ul className="panel-submenu-list">
+                                {item.children.map((child) => (
+                                  <li key={child.to}>
+                                    <NavLink
+                                      to={child.to}
+                                      className="panel-menu-entry panel-submenu-entry"
+                                      aria-current={location.pathname === child.to ? 'page' : undefined}
+                                    >
+                                      <i className={`pi ${child.icon}`} aria-hidden="true" />
+                                      <span>{child.label}</span>
+                                    </NavLink>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                          </li>
+                        );
+                      }
+                      return (
+                        <li key={item.to}>
+                          <NavLink
+                            to={item.to}
+                            className="panel-menu-entry"
+                            aria-current={location.pathname === item.to ? 'page' : undefined}
+                          >
+                            <i className={`pi ${item.icon}`} aria-hidden="true" />
+                            <span>{item.label}</span>
+                          </NavLink>
+                        </li>
+                      );
+                    })}
                   </ul>
                 </div>
               )}
@@ -277,14 +344,23 @@ export const MainLayout: React.FC = () => {
       <div className="protected-body">
         <header className="protected-topbar">
           <div className="protected-location">
-            <i className="pi pi-th-large" aria-hidden="true" />
-            <span>Espacio de trabajo</span>
-            <strong>{currentItem ? currentItem.label : 'Inicio'}</strong>
-            {user?.activeConjunto && (
-              <span className="status-badge primary" style={{ marginInlineStart: '.35rem' }}>
-                <i className="pi pi-building" aria-hidden="true" />
-                {user.activeConjunto.nombre}
-              </span>
+            <button
+              type="button"
+              className="button icon-button sidebar-toggle-btn"
+              onClick={() => setSidebarCollapsed((prev) => !prev)}
+              title={sidebarCollapsed ? 'Expandir menú' : 'Colapsar menú'}
+              aria-label={sidebarCollapsed ? 'Expandir menú lateral' : 'Colapsar menú lateral'}
+              aria-expanded={!sidebarCollapsed}
+            >
+              <i className={`pi ${sidebarCollapsed ? 'pi-bars' : 'pi-angle-double-left'}`} aria-hidden="true" />
+            </button>
+            {currentSubItem ? (
+              <>
+                <span>{currentItem?.label}</span>
+                <strong>{currentSubItem.label}</strong>
+              </>
+            ) : (
+              <strong>{currentItem ? currentItem.label : 'Inicio'}</strong>
             )}
           </div>
           <div className="protected-account">

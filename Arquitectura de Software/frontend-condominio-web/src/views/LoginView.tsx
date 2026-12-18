@@ -3,10 +3,12 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { GoogleLogin } from '@react-oauth/google';
 import { useAuth } from '../context/AuthContext';
 import { ThemeSwitcher } from '../components/ThemeSwitcher';
+import logoImg from '../../img/Imagen1.png';
 
 export const LoginView: React.FC = () => {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -71,99 +73,115 @@ export const LoginView: React.FC = () => {
   };
 
   return (
-    <main className="login-page">
+    <main className="login-page login-split">
       <div className="login-theme-bar">
         <ThemeSwitcher />
       </div>
 
-      <section className="panel login-panel" aria-labelledby="login-heading">
-        <div className="brand-row">
-          <span className="brand-emblem" aria-hidden="true">
-            <i className="pi pi-sitemap" />
-          </span>
-          <div>
+      <aside className="login-brand-pane" aria-label="Identidad del sistema">
+        <div className="login-brand-card">
+          <img src={logoImg} alt="Gestión Condominal" className="login-brand-logo" />
+          <div className="login-brand-copy">
             <span className="brand">Gestión Condominal</span>
-            <span className="brand-subtitle">Sistema de Administración de Conjuntos</span>
+            <span className="brand-subtitle">Sistema de Administración de Conjuntos Habitacionales</span>
           </div>
         </div>
+      </aside>
 
-        <h1 id="login-heading">Iniciar sesión</h1>
-        <p style={{ marginTop: '.4rem', marginBottom: '1rem' }}>
-          Ingresa con tu cuenta institucional o credenciales asignadas.
-        </p>
-
-        {isExpired && (
-          <div className="alert-banner warning" role="alert">
-            <i className="pi pi-exclamation-triangle" aria-hidden="true" />
-            <span className="alert-body">Tu sesión expiró. Por favor ingresa nuevamente.</span>
+      <section className="login-form-pane" aria-labelledby="login-heading">
+        <div className="login-form-shell">
+          <div className="login-form-header">
+            <h1 id="login-heading">Ingresa a Gestión Condominal</h1>
+            <p className="login-form-subtitle">
+              Con tu <strong>usuario y contraseña</strong> asignados
+            </p>
           </div>
-        )}
 
-        {errorMsg && (
-          <div className="alert-banner danger" role="alert">
-            <i className="pi pi-times-circle" aria-hidden="true" />
-            <span className="alert-body">{errorMsg}</span>
+          {isExpired && (
+            <div className="alert-banner warning" role="alert">
+              <i className="pi pi-exclamation-triangle" aria-hidden="true" />
+              <span className="alert-body">Tu sesión expiró. Por favor ingresa nuevamente.</span>
+            </div>
+          )}
+
+          {errorMsg && (
+            <div className="alert-banner danger" role="alert">
+              <i className="pi pi-times-circle" aria-hidden="true" />
+              <span className="alert-body">{errorMsg}</span>
+            </div>
+          )}
+
+          <form className="login-form" onSubmit={handleSubmit}>
+            <div className="login-field-group">
+              <label className="sr-only" htmlFor="login-user">
+                Usuario o correo electrónico
+              </label>
+              <input
+                id="login-user"
+                type="text"
+                required
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
+                placeholder="Usuario o correo electrónico"
+                autoComplete="username"
+              />
+            </div>
+
+            <div className="login-field-group login-password-group">
+              <label className="sr-only" htmlFor="login-password">
+                Contraseña
+              </label>
+              <input
+                id="login-password"
+                type={showPassword ? 'text' : 'password'}
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Contraseña"
+                autoComplete="current-password"
+              />
+              <button
+                type="button"
+                className="login-password-toggle"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Ocultar contraseña' : 'Ver contraseña'}
+                title={showPassword ? 'Ocultar contraseña' : 'Ver contraseña'}
+              >
+                <i className={`pi ${showPassword ? 'pi-eye' : 'pi-eye-slash'}`} aria-hidden="true" />
+              </button>
+            </div>
+
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="button primary session-button login-submit-pill"
+            >
+              {isSubmitting ? (
+                <>
+                  <span className="isoj-spinner sm" aria-hidden="true" />
+                  <span>Ingresando…</span>
+                </>
+              ) : (
+                <span>Ingresar</span>
+              )}
+            </button>
+          </form>
+
+          <div className="login-divider" aria-hidden="true">
+            <span>o</span>
           </div>
-        )}
 
-        <form className="login-form" onSubmit={handleSubmit}>
-          <label htmlFor="login-user">Usuario o correo electrónico</label>
-          <div className="input-with-icon">
-            <i className="pi pi-user" aria-hidden="true" />
-            <input
-              id="login-user"
-              type="text"
-              required
-              value={identifier}
-              onChange={(e) => setIdentifier(e.target.value)}
-              placeholder="Tu usuario o correo"
-              autoComplete="username"
+          <div className="google-login-wrap">
+            <GoogleLogin
+              onSuccess={handleGoogleSuccess}
+              onError={handleGoogleError}
+              shape="rectangular"
+              size="large"
+              width="100%"
+              theme="outline"
+              text="signin_with"
             />
           </div>
-
-          <label htmlFor="login-password">Contraseña</label>
-          <div className="input-with-icon">
-            <i className="pi pi-lock" aria-hidden="true" />
-            <input
-              id="login-password"
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••••••"
-              autoComplete="current-password"
-            />
-          </div>
-
-          <button type="submit" disabled={isSubmitting} className="button primary session-button">
-            {isSubmitting ? (
-              <>
-                <span className="isoj-spinner sm" aria-hidden="true" />
-                <span>Iniciando sesión…</span>
-              </>
-            ) : (
-              <>
-                <i className="pi pi-sign-in" aria-hidden="true" />
-                <span>Iniciar sesión</span>
-              </>
-            )}
-          </button>
-        </form>
-
-        <div className="login-divider" aria-hidden="true">
-          <span>o</span>
-        </div>
-
-        <div className="google-login-wrap">
-          <GoogleLogin
-            onSuccess={handleGoogleSuccess}
-            onError={handleGoogleError}
-            shape="rectangular"
-            size="large"
-            width="100%"
-            theme="outline"
-            text="signin_with"
-          />
         </div>
       </section>
     </main>

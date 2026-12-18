@@ -63,7 +63,7 @@ export function TableFilters({
   return (
     <div className="table-filters">
       <label className="table-search">
-        <span>{label}</span>
+        {label && <span>{label}</span>}
         <span className="table-search-input-wrap">
           <i className="pi pi-search" aria-hidden="true" />
           <input

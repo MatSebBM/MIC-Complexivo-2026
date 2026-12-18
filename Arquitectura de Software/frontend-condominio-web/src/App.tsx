@@ -65,7 +65,10 @@ export function App() {
               </Route>
 
               <Route element={<ProtectedRoute allowedRoles={moduleAccess.finances.roles} />}>
-                <Route path="/finances" element={<FinancesView />} />
+                <Route path="/finances" element={<Navigate to="/finances/ingresos" replace />} />
+                <Route path="/finances/ingresos" element={<FinancesView section="ingresos" />} />
+                <Route path="/finances/egresos" element={<FinancesView section="egresos" />} />
+                <Route path="/finances/consultas" element={<FinancesView section="consultas" />} />
               </Route>
 
               <Route element={<ProtectedRoute allowedRoles={moduleAccess.occupancies.roles} />}>

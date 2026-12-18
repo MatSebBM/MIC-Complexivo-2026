@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { apiClient } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { PresupuestoGestion } from '../components/PresupuestoGestion';
@@ -81,22 +81,34 @@ interface RubroFinanciero {
   activo: boolean;
 }
 
-export const FinancesView: React.FC = () => {
+type FinanceSection = 'ingresos' | 'egresos' | 'consultas';
+type IngresosTab = 'validations' | 'alicuotas' | 'cartera' | 'expensas' | 'otros_ingresos';
+type EgresosTab = 'expenses' | 'rubros' | 'presupuesto';
+type ActiveFinanceTab = IngresosTab | EgresosTab | 'reports';
+
+export const FinancesView: React.FC<{ section?: FinanceSection }> = ({ section = 'ingresos' }) => {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get('tab');
-  const activeTab: 'validations' | 'obligations' | 'expenses' | 'budget' | 'reports' = [
-    'obligations',
-    'expenses',
-    'budget',
-    'reports',
-  ].includes(requestedTab || '')
-    ? (requestedTab as 'obligations' | 'expenses' | 'budget' | 'reports')
-    : 'validations';
+  const requestedAction = searchParams.get('action');
+  const returnTo = searchParams.get('returnTo');
 
-  const setActiveTab = (tab: 'validations' | 'obligations' | 'expenses' | 'budget' | 'reports') => {
+  const sectionTabs: Record<FinanceSection, ActiveFinanceTab[]> = {
+    ingresos: ['validations', 'alicuotas', 'cartera', 'expensas', 'otros_ingresos'],
+    egresos: ['expenses', 'rubros', 'presupuesto'],
+    consultas: ['reports'],
+  };
+
+  const allowedTabs = sectionTabs[section];
+  const activeTab: ActiveFinanceTab = allowedTabs.includes(requestedTab as ActiveFinanceTab)
+    ? (requestedTab as ActiveFinanceTab)
+    : allowedTabs[0];
+
+  const setActiveTab = (tab: ActiveFinanceTab) => {
     const next = new URLSearchParams(searchParams);
     next.set('tab', tab);
+    next.delete('action');
     setSearchParams(next);
   };
 
@@ -104,7 +116,6 @@ export const FinancesView: React.FC = () => {
   const [alicuotas, setAlicuotas] = useState<Alicuota[]>([]);
   const [payments, setPayments] = useState<PaymentProof[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
-  const [budgets, setBudgets] = useState<Record<string, unknown>[]>([]);
   const [viviendas, setViviendas] = useState<ViviendaCatastro[]>([]);
   const [rubros, setRubros] = useState<RubroFinanciero[]>([]);
   const [periodicReport, setPeriodicReport] = useState<Record<string, number> | null>(null);
@@ -115,7 +126,6 @@ export const FinancesView: React.FC = () => {
   const [gastosDesde, setGastosDesde] = useState('');
   const [gastosHasta, setGastosHasta] = useState('');
   const [gastosRubro, setGastosRubro] = useState('');
-  const [showPadron, setShowPadron] = useState(false);
 
   const alicuotasTable = useTableControls(
     alicuotas,
@@ -150,6 +160,16 @@ export const FinancesView: React.FC = () => {
   });
 
   useEffect(() => {
+    if (requestedAction === 'register') {
+      if (section === 'egresos' && activeTab === 'expenses') {
+        setCreateExpenseModalOpen(true);
+      } else if (section === 'ingresos' && activeTab === 'alicuotas' && user?.roles.includes('ADMIN')) {
+        setCreateAliModalOpen(true);
+      }
+    }
+  }, [requestedAction, section, activeTab, user?.roles]);
+
+  useEffect(() => {
     if (requestedTab === activeTab) return;
     const next = new URLSearchParams(searchParams);
     next.set('tab', activeTab);
@@ -159,13 +179,12 @@ export const FinancesView: React.FC = () => {
   const fetchData = async (showLoading = true) => {
     if (showLoading) setLoading(true);
     try {
-      const [sumRes, aliRes, payRes, expRes, budgetRes, reportRes, integrityRes, viviendaRes, rubroRes] =
+      const [sumRes, aliRes, payRes, expRes, reportRes, integrityRes, viviendaRes, rubroRes] =
         await Promise.all([
           apiClient.get('/finances/summary'),
           apiClient.get('/alicuotas'),
           apiClient.get('/payments'),
           apiClient.get('/expenses'),
-          apiClient.get('/sprint2/presupuestos'),
           apiClient.get('/sprint2/reportes/periodico', {
             params: {
               desde: `${new Date().getFullYear()}-01-01`,
@@ -180,7 +199,6 @@ export const FinancesView: React.FC = () => {
       setAlicuotas(aliRes.data);
       setPayments(payRes.data);
       setExpenses(expRes.data);
-      setBudgets(budgetRes.data);
       setPeriodicReport(reportRes.data);
       setDatosIncompletos(integrityRes.data.obligacionesSinIdentificar);
       setViviendas(viviendaRes.data.filter((v) => v.activa));
@@ -249,13 +267,26 @@ export const FinancesView: React.FC = () => {
     }
   };
 
+  const finishRegistration = () => {
+    if (returnTo) {
+      navigate(returnTo);
+      return;
+    }
+    if (requestedAction) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('action');
+      setSearchParams(next, { replace: true });
+    }
+  };
+
   const handleCreateAlicuota = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
       await apiClient.post('/alicuotas', newAli);
       setActionSuccess('Alícuota generada exitosamente');
       setCreateAliModalOpen(false);
-      void fetchData();
+      await fetchData();
+      finishRegistration();
     } catch {
       setActionError('Error al generar la alícuota');
     }
@@ -271,7 +302,17 @@ export const FinancesView: React.FC = () => {
       });
       setActionSuccess('Gasto registrado exitosamente');
       setCreateExpenseModalOpen(false);
-      void fetchData();
+      setNewExpense({
+        description: '',
+        category: 'MANTENIMIENTO',
+        amount: 100.0,
+        supplier: '',
+        invoiceNumber: '',
+        paymentMethod: 'TRANSFERENCIA',
+        rubroId: '',
+      });
+      await fetchData();
+      finishRegistration();
     } catch {
       setActionError('Error al registrar el gasto');
     }
@@ -394,51 +435,99 @@ export const FinancesView: React.FC = () => {
     }
   };
 
+  const openRegisterExpense = () => {
+    setCreateExpenseModalOpen(true);
+    void apiClient
+      .get<RubroFinanciero[]>('/sprint2/rubros')
+      .then(({ data }) => setRubros(data.filter((r) => ['EGRESO', 'FONDO_RESERVA'].includes(r.tipo))))
+      .catch(() => setActionError('No se pudo cargar el catálogo de rubros.'));
+  };
+
+  const sectionHeaders: Record<FinanceSection, { title: string; subtitle: string; icon: string }> = {
+    ingresos: {
+      title: 'Ingresos',
+      subtitle: '',
+      icon: 'pi-arrow-down-left',
+    },
+    egresos: {
+      title: 'Egresos',
+      subtitle: '',
+      icon: 'pi-arrow-up-right',
+    },
+    consultas: {
+      title: 'Consultas',
+      subtitle: '',
+      icon: 'pi-chart-bar',
+    },
+  };
+
+  const currentHeader = sectionHeaders[section];
+
   return (
     <div className="page-stack">
       <header className="protected-card page-header">
         <div className="page-header-title">
           <span className="page-header-icon" aria-hidden="true">
-            <i className="pi pi-wallet" />
+            <i className={`pi ${currentHeader.icon}`} />
           </span>
           <div>
-            <h1>Gestión Financiera y Alícuotas</h1>
-            <p>Consulta las cuotas, pagos, presupuesto y gastos del conjunto.</p>
+            <h1>{currentHeader.title}</h1>
+            {currentHeader.subtitle && <p>{currentHeader.subtitle}</p>}
           </div>
         </div>
         <div className="toolbar-actions">
-          <button
-            onClick={() => void handleApplyLateFees()}
-            className="button warning session-button"
-            type="button"
-          >
-            <i className="pi pi-percentage" aria-hidden="true" />
-            Aplicar mora configurada
-          </button>
-          {user?.roles.includes('ADMIN') && (
+          {section === 'ingresos' && (
+            <>
+              <button
+                onClick={() => void handleApplyLateFees()}
+                className="button warning session-button"
+                type="button"
+              >
+                <i className="pi pi-percentage" aria-hidden="true" />
+                Aplicar mora configurada
+              </button>
+              {user?.roles.includes('ADMIN') && (
+                <button
+                  onClick={() => setCreateAliModalOpen(true)}
+                  className="button primary session-button"
+                  type="button"
+                >
+                  <i className="pi pi-plus" aria-hidden="true" />
+                  Nueva alícuota
+                </button>
+              )}
+            </>
+          )}
+          {section === 'egresos' && (
             <button
-              onClick={() => setCreateAliModalOpen(true)}
-              className="button primary session-button"
+              onClick={openRegisterExpense}
+              className="button danger session-button"
               type="button"
             >
-              <i className="pi pi-plus" aria-hidden="true" />
-              Nueva alícuota
+              <i className="pi pi-receipt" aria-hidden="true" />
+              Registrar gasto
             </button>
           )}
-          <button
-            onClick={() => {
-              setCreateExpenseModalOpen(true);
-              void apiClient
-                .get<RubroFinanciero[]>('/sprint2/rubros')
-                .then(({ data }) => setRubros(data.filter((r) => ['EGRESO', 'FONDO_RESERVA'].includes(r.tipo))))
-                .catch(() => setActionError('No se pudo cargar el catálogo de rubros.'));
-            }}
-            className="button danger session-button"
-            type="button"
-          >
-            <i className="pi pi-receipt" aria-hidden="true" />
-            Registrar gasto
-          </button>
+          {section === 'consultas' && (
+            <>
+              <button
+                onClick={() => navigate('/finances/ingresos?tab=otros_ingresos&action=register&returnTo=/finances/consultas')}
+                className="button primary session-button"
+                type="button"
+              >
+                <i className="pi pi-plus" aria-hidden="true" />
+                Registrar ingreso
+              </button>
+              <button
+                onClick={() => navigate('/finances/egresos?tab=expenses&action=register&returnTo=/finances/consultas')}
+                className="button danger session-button"
+                type="button"
+              >
+                <i className="pi pi-receipt" aria-hidden="true" />
+                Registrar gasto
+              </button>
+            </>
+          )}
         </div>
       </header>
 
@@ -510,94 +599,137 @@ export const FinancesView: React.FC = () => {
       )}
 
       <section className="protected-card">
-        <div
-          className="etapas-tabs"
-          role="tablist"
-          aria-label="Secciones financieras"
-          onKeyDown={(event) => {
-            if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
-            event.preventDefault();
-            const tabs = ['validations', 'budget', 'reports', 'obligations', 'expenses'] as const;
-            const index = tabs.indexOf(activeTab);
-            const nextIndex =
-              event.key === 'Home'
-                ? 0
-                : event.key === 'End'
-                  ? tabs.length - 1
-                  : (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
-            setActiveTab(tabs[nextIndex]);
-            event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[nextIndex]?.focus();
-          }}
-        >
-          <button
-            className="etapas-tab"
-            onClick={() => setActiveTab('validations')}
-            type="button"
-            role="tab"
-            id="finance-validations-tab"
-            aria-selected={activeTab === 'validations'}
-            aria-controls="finance-validations-panel"
-            tabIndex={activeTab === 'validations' ? 0 : -1}
+        {section !== 'consultas' && (
+          <div
+            className="etapas-tabs"
+            role="tablist"
+            aria-label={`Secciones de ${section}`}
+            onKeyDown={(event) => {
+              if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
+              event.preventDefault();
+              const tabs = allowedTabs;
+              const index = tabs.indexOf(activeTab);
+              const nextIndex =
+                event.key === 'Home'
+                  ? 0
+                  : event.key === 'End'
+                    ? tabs.length - 1
+                    : (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+              setActiveTab(tabs[nextIndex]);
+              event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[nextIndex]?.focus();
+            }}
           >
-            <i className="pi pi-verified" aria-hidden="true" />
-            <span>Bandeja de validación</span>
-            {summary && summary.pendingValidationCount > 0 && (
-              <span className="status-badge danger">{summary.pendingValidationCount}</span>
+            {section === 'ingresos' && (
+              <>
+                <button
+                  className="etapas-tab"
+                  onClick={() => setActiveTab('validations')}
+                  type="button"
+                  role="tab"
+                  id="finance-validations-tab"
+                  aria-selected={activeTab === 'validations'}
+                  aria-controls="finance-validations-panel"
+                  tabIndex={activeTab === 'validations' ? 0 : -1}
+                >
+                  <i className="pi pi-verified" aria-hidden="true" />
+                  <span>Bandeja de validación</span>
+                </button>
+
+                <button
+                  className="etapas-tab"
+                  onClick={() => setActiveTab('alicuotas')}
+                  type="button"
+                  role="tab"
+                  id="finance-alicuotas-tab"
+                  aria-selected={activeTab === 'alicuotas'}
+                  aria-controls="finance-alicuotas-panel"
+                  tabIndex={activeTab === 'alicuotas' ? 0 : -1}
+                >
+                  <i className="pi pi-file" aria-hidden="true" />
+                  <span>Padrón de alícuotas</span>
+                </button>
+
+                <button
+                  className="etapas-tab"
+                  onClick={() => setActiveTab('cartera')}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'cartera'}
+                  tabIndex={activeTab === 'cartera' ? 0 : -1}
+                >
+                  <i className="pi pi-briefcase" aria-hidden="true" />
+                  <span>Cartera y cuentas</span>
+                </button>
+
+                <button
+                  className="etapas-tab"
+                  onClick={() => setActiveTab('expensas')}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'expensas'}
+                  tabIndex={activeTab === 'expensas' ? 0 : -1}
+                >
+                  <i className="pi pi-bolt" aria-hidden="true" />
+                  <span>Expensas y cuotas</span>
+                </button>
+
+                <button
+                  className="etapas-tab"
+                  onClick={() => setActiveTab('otros_ingresos')}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'otros_ingresos'}
+                  tabIndex={activeTab === 'otros_ingresos' ? 0 : -1}
+                >
+                  <i className="pi pi-dollar" aria-hidden="true" />
+                  <span>Otros ingresos</span>
+                </button>
+              </>
             )}
-          </button>
 
-          <button
-            className="etapas-tab"
-            onClick={() => setActiveTab('budget')}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'budget'}
-            tabIndex={activeTab === 'budget' ? 0 : -1}
-          >
-            <i className="pi pi-calculator" aria-hidden="true" />
-            <span>Presupuesto y rubros ({budgets.length})</span>
-          </button>
+            {section === 'egresos' && (
+              <>
+                <button
+                  className="etapas-tab"
+                  onClick={() => setActiveTab('expenses')}
+                  type="button"
+                  role="tab"
+                  id="finance-expenses-tab"
+                  aria-selected={activeTab === 'expenses'}
+                  aria-controls="finance-expenses-panel"
+                  tabIndex={activeTab === 'expenses' ? 0 : -1}
+                >
+                  <i className="pi pi-receipt" aria-hidden="true" />
+                  <span>Egresos y proveedores</span>
+                </button>
 
-          <button
-            className="etapas-tab"
-            onClick={() => setActiveTab('reports')}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'reports'}
-            tabIndex={activeTab === 'reports' ? 0 : -1}
-          >
-            <i className="pi pi-chart-bar" aria-hidden="true" />
-            <span>Informes económicos</span>
-          </button>
+                <button
+                  className="etapas-tab"
+                  onClick={() => setActiveTab('rubros')}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'rubros'}
+                  tabIndex={activeTab === 'rubros' ? 0 : -1}
+                >
+                  <i className="pi pi-tags" aria-hidden="true" />
+                  <span>Catálogo de rubros</span>
+                </button>
 
-          <button
-            className="etapas-tab"
-            onClick={() => setActiveTab('obligations')}
-            type="button"
-            role="tab"
-            id="finance-obligations-tab"
-            aria-selected={activeTab === 'obligations'}
-            aria-controls="finance-obligations-panel"
-            tabIndex={activeTab === 'obligations' ? 0 : -1}
-          >
-            <i className="pi pi-file" aria-hidden="true" />
-            <span>Padrón de alícuotas ({alicuotas.length})</span>
-          </button>
-
-          <button
-            className="etapas-tab"
-            onClick={() => setActiveTab('expenses')}
-            type="button"
-            role="tab"
-            id="finance-expenses-tab"
-            aria-selected={activeTab === 'expenses'}
-            aria-controls="finance-expenses-panel"
-            tabIndex={activeTab === 'expenses' ? 0 : -1}
-          >
-            <i className="pi pi-receipt" aria-hidden="true" />
-            <span>Egresos y proveedores ({expenses.length})</span>
-          </button>
-        </div>
+                <button
+                  className="etapas-tab"
+                  onClick={() => setActiveTab('presupuesto')}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === 'presupuesto'}
+                  tabIndex={activeTab === 'presupuesto' ? 0 : -1}
+                >
+                  <i className="pi pi-calculator" aria-hidden="true" />
+                  <span>Presupuesto anual</span>
+                </button>
+              </>
+            )}
+          </div>
+        )}
 
         {loading ? (
           <div className="loading-state">
@@ -611,7 +743,6 @@ export const FinancesView: React.FC = () => {
                 <div className="card-header-bar">
                   <div>
                     <h2>Comprobantes bancarios pendientes de cotejo</h2>
-                    <p className="card-subtitle">Confirma cada pago después de verificar su recepción.</p>
                   </div>
                 </div>
                 <div className="crud-table-scroll">
@@ -707,100 +838,124 @@ export const FinancesView: React.FC = () => {
               </div>
             )}
 
-            {activeTab === 'obligations' && (
-              <div id="finance-obligations-panel" role="tabpanel" aria-labelledby="finance-obligations-tab">
-                <section className="collapse-panel" data-open={showPadron}>
-                  <button
-                    type="button"
-                    className="collapse-trigger"
-                    aria-expanded={showPadron}
-                    onClick={() => setShowPadron((prev) => !prev)}
-                  >
-                    <span className="collapse-trigger-title">
-                      <i className="pi pi-file" aria-hidden="true" />
-                      Padrón de alícuotas emitidas
-                    </span>
-                    <span className="collapse-trigger-meta">
-                      <span className="collapse-summary">{alicuotas.length} registros emitidos</span>
-                      <i className="pi pi-chevron-down collapse-chevron" aria-hidden="true" />
-                    </span>
-                  </button>
-                  <div className="collapse-content" aria-hidden={!showPadron}>
-                    <div className="collapse-content-inner">
-                      <div className="collapse-body form-grid">
-                        <TableFilters table={alicuotasTable} placeholder="Buscar período, vivienda o residente…" />
-                        <div className="table-stage">
-                          <div className="crud-table-scroll">
-                            <table className="admin-records" aria-label="Padrón de alícuotas">
-                              <thead>
-                                <tr>
-                                  <th scope="col">Período</th>
-                                  <th scope="col">Vivienda</th>
-                                  <th scope="col">Residente</th>
-                                  <th scope="col">Vencimiento</th>
-                                  <th scope="col">Monto base</th>
-                                  <th scope="col">Recargo por mora</th>
-                                  <th scope="col">Total</th>
-                                  <th scope="col">Estado</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {alicuotasTable.rows.map((a) => (
-                                  <tr key={a.id}>
-                                    <td>
-                                      <strong>{a.period}</strong>
-                                    </td>
-                                    <td>
-                                      <span className="status-badge">{a.unitCode}</span>
-                                    </td>
-                                    <td>{a.residentName}</td>
-                                    <td>{a.dueDate}</td>
-                                    <td>${a.baseAmount.toFixed(2)}</td>
-                                    <td style={{ color: a.lateFee > 0 ? 'var(--danger)' : 'var(--muted)', fontWeight: a.lateFee > 0 ? 700 : 400 }}>
-                                      ${a.lateFee.toFixed(2)}
-                                    </td>
-                                    <td>
-                                      <strong>${a.totalAmount.toFixed(2)}</strong>
-                                    </td>
-                                    <td>
-                                      {a.status === 'PAGADO' && (
-                                        <span className="status-badge success">
-                                          <i className="pi pi-check-circle" aria-hidden="true" />
-                                          Pagado
-                                        </span>
-                                      )}
-                                      {a.status === 'PENDIENTE' && (
-                                        <span className="status-badge primary">
-                                          <i className="pi pi-clock" aria-hidden="true" />
-                                          Pendiente
-                                        </span>
-                                      )}
-                                      {a.status === 'VENCIDO' && (
-                                        <span className="status-badge danger">
-                                          <i className="pi pi-exclamation-circle" aria-hidden="true" />
-                                          Vencido
-                                        </span>
-                                      )}
-                                    </td>
-                                  </tr>
-                                ))}
-                                {!alicuotasTable.rows.length && (
-                                  <tr>
-                                    <td colSpan={8} className="table-empty-cell">
-                                      No hay alícuotas que coincidan.
-                                    </td>
-                                  </tr>
-                                )}
-                              </tbody>
-                            </table>
-                          </div>
-                        </div>
-                        <TablePagination table={alicuotasTable} />
-                      </div>
-                    </div>
+            {activeTab === 'alicuotas' && (
+              <div id="finance-alicuotas-panel" role="tabpanel" aria-labelledby="finance-alicuotas-tab" className="form-grid">
+                <div className="card-header-bar">
+                  <div>
+                    <h2>Padrón de alícuotas emitidas</h2>
                   </div>
-                </section>
+                  <div className="toolbar-actions">
+                    <TableFilters table={alicuotasTable} label="" placeholder="Buscar período, vivienda o residente…" />
+                    {user?.roles.includes('ADMIN') && (
+                      <button
+                        type="button"
+                        className="button primary compact"
+                        onClick={() => setCreateAliModalOpen(true)}
+                      >
+                        <i className="pi pi-plus" aria-hidden="true" />
+                        Registrar alícuota
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div className="table-stage">
+                  <div className="crud-table-scroll">
+                    <table className="admin-records" aria-label="Padrón de alícuotas">
+                      <thead>
+                        <tr>
+                          <th scope="col">Período</th>
+                          <th scope="col">Vivienda</th>
+                          <th scope="col">Residente</th>
+                          <th scope="col">Vencimiento</th>
+                          <th scope="col">Monto base</th>
+                          <th scope="col">Recargo por mora</th>
+                          <th scope="col">Total</th>
+                          <th scope="col">Estado</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {alicuotasTable.rows.map((a) => (
+                          <tr key={a.id}>
+                            <td>
+                              <strong>{a.period}</strong>
+                            </td>
+                            <td>
+                              <span className="status-badge">{a.unitCode}</span>
+                            </td>
+                            <td>{a.residentName}</td>
+                            <td>{a.dueDate}</td>
+                            <td>${a.baseAmount.toFixed(2)}</td>
+                            <td style={{ color: a.lateFee > 0 ? 'var(--danger)' : 'var(--muted)', fontWeight: a.lateFee > 0 ? 700 : 400 }}>
+                              ${a.lateFee.toFixed(2)}
+                            </td>
+                            <td>
+                              <strong>${a.totalAmount.toFixed(2)}</strong>
+                            </td>
+                            <td>
+                              {a.status === 'PAGADO' && (
+                                <span className="status-badge success">
+                                  <i className="pi pi-check-circle" aria-hidden="true" />
+                                  Pagado
+                                </span>
+                              )}
+                              {a.status === 'PENDIENTE' && (
+                                <span className="status-badge primary">
+                                  <i className="pi pi-clock" aria-hidden="true" />
+                                  Pendiente
+                                </span>
+                              )}
+                              {a.status === 'VENCIDO' && (
+                                <span className="status-badge danger">
+                                  <i className="pi pi-exclamation-circle" aria-hidden="true" />
+                                  Vencido
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                        {!alicuotasTable.rows.length && (
+                          <tr>
+                            <td colSpan={8} className="table-empty-cell">
+                              No hay alícuotas que coincidan.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+                <TablePagination table={alicuotasTable} />
+              </div>
+            )}
+
+            {activeTab === 'cartera' && (
+              <div>
                 <CarteraGestion viviendas={viviendas} onChange={() => void fetchData(false)} />
+              </div>
+            )}
+
+            {activeTab === 'expensas' && (
+              <div>
+                <PresupuestoGestion
+                  key={`${user?.activeConjunto?.id}-expensas`}
+                  viviendas={viviendas}
+                  mode="expensas"
+                  onRegistered={finishRegistration}
+                  onChange={() => void fetchData(false)}
+                />
+              </div>
+            )}
+
+            {activeTab === 'otros_ingresos' && (
+              <div>
+                <PresupuestoGestion
+                  key={`${user?.activeConjunto?.id}-otros_ingresos`}
+                  viviendas={viviendas}
+                  mode="otros_ingresos"
+                  initialForm={requestedAction === 'register' ? 'ingreso' : null}
+                  onRegistered={finishRegistration}
+                  onChange={() => void fetchData(false)}
+                />
               </div>
             )}
 
@@ -808,10 +963,20 @@ export const FinancesView: React.FC = () => {
               <div id="finance-expenses-panel" role="tabpanel" aria-labelledby="finance-expenses-tab">
                 <div className="card-header-bar">
                   <h2>Registro de egresos y caja chica</h2>
-                  <span className="status-badge primary">
-                    Total mostrado: $
-                    {gastosFiltrados.reduce((total, item) => total + Number(item.amount), 0).toFixed(2)}
-                  </span>
+                  <div className="toolbar-actions">
+                    <span className="status-badge primary">
+                      Total mostrado: $
+                      {gastosFiltrados.reduce((total, item) => total + Number(item.amount), 0).toFixed(2)}
+                    </span>
+                    <button
+                      type="button"
+                      className="button danger compact"
+                      onClick={openRegisterExpense}
+                    >
+                      <i className="pi pi-plus" aria-hidden="true" />
+                      Registrar gasto
+                    </button>
+                  </div>
                 </div>
                 <div className="form-grid-3" style={{ marginBottom: '1rem' }}>
                   <label className="crud-field">
@@ -887,27 +1052,32 @@ export const FinancesView: React.FC = () => {
                                 <>
                                   <button
                                     type="button"
-                                    className="button compact"
+                                    className="button icon-button success-icon"
+                                    title="Aprobar egreso"
+                                    aria-label="Aprobar egreso"
                                     onClick={() => void handleApproveExpense(e.id)}
                                   >
-                                    Aprobar
+                                    <i className="pi pi-check" aria-hidden="true" />
                                   </button>
                                   <button
                                     type="button"
-                                    className="button compact"
+                                    className="button icon-button"
+                                    title="Firmar egreso"
+                                    aria-label="Firmar egreso"
                                     onClick={() => void handleSignExpense(e.id)}
                                   >
-                                    Firmar
+                                    <i className="pi pi-pencil" aria-hidden="true" />
                                   </button>
                                 </>
                               )}
                               <button
                                 type="button"
-                                className="button compact"
+                                className="button icon-button"
+                                title="Reimprimir comprobante"
+                                aria-label="Reimprimir comprobante"
                                 onClick={() => imprimirEgreso(e)}
                               >
                                 <i className="pi pi-print" aria-hidden="true" />
-                                Reimprimir
                               </button>
                             </div>
                           </td>
@@ -924,11 +1094,25 @@ export const FinancesView: React.FC = () => {
               </div>
             )}
 
-            {activeTab === 'budget' && (
+            {activeTab === 'rubros' && (
               <div>
                 <PresupuestoGestion
-                  key={user?.activeConjunto?.id}
+                  key={`${user?.activeConjunto?.id}-rubros`}
                   viviendas={viviendas}
+                  mode="rubros"
+                  onRegistered={finishRegistration}
+                  onChange={() => void fetchData(false)}
+                />
+              </div>
+            )}
+
+            {activeTab === 'presupuesto' && (
+              <div>
+                <PresupuestoGestion
+                  key={`${user?.activeConjunto?.id}-presupuesto`}
+                  viviendas={viviendas}
+                  mode="presupuesto"
+                  onRegistered={finishRegistration}
                   onChange={() => void fetchData(false)}
                 />
               </div>

@@ -234,6 +234,25 @@ services:
     networks:
       - condominio-net
 
+  # ========================================================
+  # 10. Frontend Web (React 19 + Vite + Nginx)
+  # ========================================================
+  frontend-web:
+    build:
+      context: ./frontend-condominio-web
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: http://localhost:8000/api/v1
+        VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID:-}
+    container_name: frontend-condominio-web
+    restart: unless-stopped
+    ports:
+      - "5173:5173"
+    depends_on:
+      - kong-gateway
+    networks:
+      - condominio-net
+
 volumes:
   users_postgres_data:
   properties_postgres_data:
